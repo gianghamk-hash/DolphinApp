@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<script src="dolphin-alerts.js?v=1.1.156"></script>
+<script src="dolphin-alerts.js?v=1.1.155"></script>
 <meta charset="UTF-8">
-<script src="./dolphin-navigation.js?v=1.1.156" defer></script>
+<script src="./dolphin-navigation.js?v=1.1.155" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#123634">
 <title>Dolphin Bungalow - Staff</title>
@@ -103,12 +103,12 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
 .area-card{min-height:160px;padding:1.4rem .7rem 1.2rem;gap:.3rem}
 }
 </style>
-<script src="theme-system.js?v=1.1.156" defer></script>
+<script src="theme-system.js?v=1.1.155" defer></script>
 <script src="staff-online.js?v=crew-global-v9" defer></script>
 <script src="staff-sync.js" defer></script>
-<script src="dolphin-soundscape.js?v=1.1.156" defer></script>
+<script src="dolphin-soundscape.js?v=1.1.155" defer></script>
 <script src="master.js" defer></script>
-<script src="dolphin-ui.js?v=1.1.156" defer></script>
+<script src="dolphin-ui.js?v=1.1.155" defer></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#123634">
 <meta name="color-scheme" content="dark">
@@ -127,10 +127,10 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
 <link rel="icon" type="image/png" sizes="512x512" href="./pwa-icons/icon-512.png.png">
 <script src="./staff-id.js?v=crew-operational-auth-v1" defer></script>
 <script src="./dolphin-avatars.js?v=crew-global-v9" defer></script>
-<script src="./staff-prestige-client.js?v=1.1.156" defer></script>
+<script src="./staff-prestige-client.js?v=1.1.155" defer></script>
 <style>.bungalow-menu-photo{display:block;width:100%;aspect-ratio:1;background-image:url("./assets/bungalow-menu-cans-v2.svg");background-size:500% 200%;background-repeat:no-repeat;border-radius:12px;margin-bottom:12px;background-color:#050608}</style>
 <script src="dolphin-table-signs.js?v=bungalow-print-v1" defer></script>
-<script src="dolphin-request-translation.js?v=1.1.156"></script>
+<script src="dolphin-request-translation.js?v=1.1.155"></script>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-gold-500 selection:text-black relative z-0">
 
@@ -521,7 +521,7 @@ setInterval(checkDelayedOrders,15000);setInterval(checkAutoArchive,30000);
 renderAll();
 };
 
-window.updateWelcomeLabels=function(){[{arr:TABLES_B2,p:'b2'},{arr:TABLES_B3,p:'b3'},{arr:TABLES_B4,p:'b4'}].forEach(g=>g.arr.forEach(t=>{const l=document.querySelector(`label[for="w-t-${g.p}-${t}"]`);if(l){const a=state.tableAssignments[t];const canOrderRoom=window.isBungalowActivatedForOrder(t);const n=canOrderRoom&&a?a.customerName:null;const rt=canOrderRoom&&a&&a.restaurantTable?`(${a.restaurantTable})`:'';if(n)l.innerHTML=`<span>${t}</span><span class="block text-[8px] md:text-[10px] text-gold-400 font-black truncate w-full">${n.substring(0,8)} ${rt}</span>`;else l.innerHTML=`<span>${t}</span>`;}}));};
+window.updateWelcomeLabels=function(){[{arr:TABLES_B2,p:'b2'},{arr:TABLES_B3,p:'b3'},{arr:TABLES_B4,p:'b4'}].forEach(g=>g.arr.forEach(t=>{const l=document.querySelector(`label[for="w-t-${g.p}-${t}"]`);if(l){const a=state.tableAssignments[t];const n=a?a.customerName:null;const rt=a&&a.restaurantTable?`(${a.restaurantTable})`:'';if(n)l.innerHTML=`<span>${t}</span><span class="block text-[8px] md:text-[10px] text-gold-400 font-black truncate w-full">${n.substring(0,8)} ${rt}</span>`;else l.innerHTML=`<span>${t}</span>`;}}));};
 
 window.checkWelcomeForm=function(){const lc=document.querySelector('input[name="lang"]:checked');const tc=document.querySelector('input[name="table"]:checked');const b=document.getElementById('btn-start-order');if(lc){const t=WELCOME_TRANS[lc.value]||WELCOME_TRANS['VI'];document.getElementById('welcome-title').innerHTML=`${t.title}<br><span class="text-[10px] md:text-sm text-gold-400 font-medium normal-case mt-1 block opacity-90">${t.sub}</span>`;document.getElementById('welcome-step-1').innerHTML=`<span class="w-3 md:w-4 h-px bg-teal-600"></span>${t.step1}<span class="flex-1 h-px bg-teal-800/50"></span>`;document.getElementById('welcome-step-2').innerHTML=`<span class="w-3 md:w-4 h-px bg-teal-600"></span>${t.step2}<span class="flex-1 h-px bg-teal-800/50"></span>`;b.innerText=t.btn;}if(lc&&tc){b.disabled=false;b.classList.remove('bg-gradient-to-r','from-teal-800','to-teal-900','text-teal-500','cursor-not-allowed','border-teal-800/50');b.classList.add('bg-gradient-to-r','from-gold-400','to-gold-500','text-black');}};
 

@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.157",
+      "releaseDate": "2026-11-29T04:57:42.584Z",
+      "summary": "Update script versions in dolphin-bungalow.html",
+      "details": [
+        "Update script versions in dolphin-bungalow.html"
+      ]
+    },
+    {
       "version": "1.1.156",
       "releaseDate": "2026-11-29T04:39:07.733Z",
       "summary": "Update dolphin-bungalow.html",
@@ -390,14 +398,6 @@
       "summary": "feat(profile): real illustrated 2D chibi cards for Dolphin Crew Club",
       "details": [
         "feat(profile): real illustrated 2D chibi cards for Dolphin Crew Club"
-      ]
-    },
-    {
-      "version": "1.1.105",
-      "releaseDate": "2026-11-11T07:25:07.037Z",
-      "summary": "Feat/crew chibi profile dashboard (#252)",
-      "details": [
-        "Feat/crew chibi profile dashboard (#252)"
       ]
     }
   ]

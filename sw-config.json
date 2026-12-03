@@ -1,5 +1,5 @@
 {
-  "version": "1.1.162",
+  "version": "1.1.163",
   "releaseDate": "2026-12-03",
-  "notes": "Classify booking notes offline in Guest List (#303)"
+  "notes": "Make avatar sync manual and keep booking notes off Gemini (#304)"
 }

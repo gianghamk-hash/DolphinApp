@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.162",
+      "releaseDate": "2026-12-03T13:40:02.025Z",
+      "summary": "Classify booking notes offline in Guest List (#303)",
+      "details": [
+        "Classify booking notes offline in Guest List (#303)"
+      ]
+    },
+    {
       "version": "1.1.161",
       "releaseDate": "2026-12-03T12:36:42.612Z",
       "summary": "Remove mascot from Dolphin landing (#302)",
@@ -390,14 +398,6 @@
       "summary": "fix(profile): show avatar FX above illustrated Crew card (#258)",
       "details": [
         "fix(profile): show avatar FX above illustrated Crew card (#258)"
-      ]
-    },
-    {
-      "version": "1.1.112",
-      "releaseDate": "2026-11-12T00:57:45.493Z",
-      "summary": "fix(guests): add VISA to Premium Lounge payment selector (#257)",
-      "details": [
-        "fix(guests): add VISA to Premium Lounge payment selector (#257)"
       ]
     }
   ]

@@ -1,7 +1,7 @@
 {
-  "version": "1.1.162",
-  "buildDate": "2026-12-03T13:40:02.025Z",
-  "commit": "c6c3a35",
-  "notes": "Classify booking notes offline in Guest List (#303)",
+  "version": "1.1.163",
+  "buildDate": "2026-12-03T14:03:20.148Z",
+  "commit": "03fe5ad",
+  "notes": "Make avatar sync manual and keep booking notes off Gemini (#304)",
   "forceUpdate": false
 }

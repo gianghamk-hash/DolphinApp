@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script src="./order-history.js"></script>
 <meta charset="UTF-8">
 <script src="./dolphin-navigation.js?v=1.1.158" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -844,13 +845,13 @@ window.executeArchive = async () => {
   if (!db) return toast('Chưa kết nối đám mây!', '❌');
   const date = $('a-date').value, shift = $('a-shift').value;
   if (!date) return toast('Vui lòng chọn ngày!', '⚠️');
-  if(Date.parse(date+'T23:59:59')<Date.now()-30*86400000)return toast('Lịch sử chỉ tra cứu trong 30 ngày gần nhất','⚠️');
+  if(!DolphinOrderHistory.includes(date))return toast('Chọn ngày đóng ca trong 5 ngày gần nhất','⚠️');
   closeM('m-archive'); toast('Đang lưu trữ...', '☁️');
   try {
     const snaps = await getDocs(collection(db, COL_LIVE));
     const list = snaps.docs.map(d => d.data());
     if (!list.length) return toast('Không có dữ liệu bàn để lưu trữ!', '⚠️');
-    await addDoc(collection(db, COL_HISTORY), { date, shift, timestamp: Date.now(), expireAt:Timestamp.fromMillis(Date.now()+90*86400000), bookings: list });
+    await addDoc(collection(db, COL_HISTORY), { date, shift, timestamp: Date.now(), expireAt:Timestamp.fromMillis(DolphinOrderHistory.expiresAt(date)), bookings: list });
     await Promise.all(snaps.docs.map(d => deleteDoc(d.ref)));
     toast(`Đã đóng ${shift} - lưu ${list.length} bàn`, '✨');
   } catch (e) { toast('Lỗi lưu trữ: ' + e.message, '❌'); }
@@ -861,6 +862,7 @@ window.fetchHistory = async (next=false) => {
   if (!db) return;
   const date = $('h-date').value, shift = $('h-shift').value, kw = norm($('h-search').value), body = $('h-body');
   if (!date) return toast('Vui lòng chọn ngày!', '⚠️');
+  if (!DolphinOrderHistory.includes(date)) return toast('Lịch sử chỉ tra cứu trong 5 ngày gần nhất', '⚠️');
   if(!next)body.innerHTML = '<tr><td colspan="9" class="text-center py-10 text-gold-400 font-bold animate-pulse">Đang tải...</td></tr>';
   try {
     const q = shift === 'Cả Ngày' ? query(collection(db, COL_HISTORY), where('date', '==', date))

@@ -7,7 +7,7 @@ const {spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 test('patch releases update profile assets and metadata, preserve history and respect dry-run',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dolphin-release-'));
- const pages=['index.html','dolphin-bungalow.html','dolphin-lounge.html','dolphin-restaurant.html','dolphin-show.html','dolphin-profile.html','ranking/index.html','caro/index.html'];
+ const pages=['index.html','dolphin-bungalow.html','dolphin-lounge.html','dolphin-restaurant.html','dolphin-show.html','dolphin-profile.html','ranking/index.html'];
  const metadata=['version.json','sw-config.json','changelog.json','changelog-history.json'];
  try{
   fs.copyFileSync(path.join(root,'bump-version.js'),path.join(dir,'bump-version.js'));

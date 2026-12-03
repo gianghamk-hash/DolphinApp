@@ -24,8 +24,6 @@
 </script>
 <style>
   /* ═══ ẨN WIDGET TRÊN MANAGER.APK ═══ */
-  html[data-app="manager"] #dolphinMusicBtn,
-  html[data-app="manager"] #dolphinMusicPopup,
   html[data-app="manager"] #mgrDash {
     display: none !important;
     visibility: hidden !important;
@@ -150,107 +148,6 @@
   #halongClock .hclock-loc{padding-left:8px}
   #halongClock .hclock-loc-text{font-size:.6rem}
 }
-
-/* ============ NÚT NHẠC FLOATING (kéo thả tự do) ============ */
-#dolphinMusicBtn{
-  position:fixed;top:14px;right:14px;z-index:9997;
-  width:52px;height:52px;border-radius:50%;
-  background:rgba(18,54,52,.92);
-  border:2px solid rgba(244,184,66,.7);
-  color:#FBD77A;font-size:22px;
-  cursor:grab;
-  display:flex;align-items:center;justify-content:center;
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
-  box-shadow:0 6px 20px rgba(0,0,0,.5);
-  transition:transform .15s,box-shadow .15s,background .2s;
-  padding:0;
-  user-select:none;-webkit-user-select:none;touch-action:none;
-  -webkit-tap-highlight-color:transparent;
-  font-family:inherit;
-}
-#dolphinMusicBtn:active{cursor:grabbing}
-#dolphinMusicBtn.dragging{
-  cursor:grabbing;
-  transform:scale(1.12);
-  box-shadow:0 12px 32px rgba(0,0,0,.7),0 0 0 4px rgba(244,184,66,.35);
-  transition:none;
-}
-#dolphinMusicBtn.active{
-  background:linear-gradient(135deg,#FBD77A,#F4B842);
-  color:#123634;font-weight:900;
-  box-shadow:0 0 20px rgba(244,184,66,.9);
-  animation:musicPulse 1.6s ease-in-out infinite;
-}
-@keyframes musicPulse{
-  0%,100%{box-shadow:0 0 20px rgba(244,184,66,.9),0 0 0 0 rgba(244,184,66,.5)}
-  50%{box-shadow:0 0 28px rgba(244,184,66,1),0 0 0 6px rgba(244,184,66,.15)}
-}
-@media(prefers-reduced-motion:reduce){ #dolphinMusicBtn.active{animation:none} }
-
-/* ============ MUSIC POPUP ============ */
-#dolphinMusicPopup{
-  display:none;
-  position:fixed;
-  background:rgba(18,54,52,.97);
-  border:2px solid rgba(244,184,66,.5);
-  border-radius:14px;padding:14px;
-  box-shadow:0 12px 40px rgba(0,0,0,.75),0 0 30px rgba(244,184,66,.2);
-  min-width:250px;max-width:88vw;
-  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-  z-index:9998;
-  animation:popupIn .2s ease-out;
-  font-family:'Nunito',sans-serif;
-}
-@keyframes popupIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
-#dolphinMusicPopup.show{display:block}
-#dolphinMusicPopup .dmp-title{
-  font-size:11px;font-weight:900;color:#FBD77A;
-  text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px;
-  display:flex;align-items:center;gap:6px;
-}
-#dolphinMusicPopup .dmp-row{
-  display:flex;align-items:center;gap:10px;margin-bottom:10px;
-}
-#dolphinMusicPopup .dmp-row input[type=range]{
-  flex:1;height:4px;-webkit-appearance:none;appearance:none;
-  background:linear-gradient(90deg,#FBD77A,#F4B842);
-  border-radius:99px;outline:none;cursor:pointer;
-}
-#dolphinMusicPopup .dmp-row input[type=range]::-webkit-slider-thumb{
-  -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
-  background:#fff;box-shadow:0 0 10px rgba(244,184,66,.9);cursor:pointer;
-}
-#dolphinMusicPopup .dmp-pct{
-  font-size:11px;color:#FBD77A;font-weight:900;min-width:36px;text-align:right;
-}
-#dolphinMusicPopup .dmp-hint{
-  font-size:10px;color:#bfe9dc;opacity:.75;text-align:center;line-height:1.45;
-  margin-bottom:10px;
-}
-#dolphinMusicPopup .dmp-hint b{color:#FBD77A}
-#dolphinMusicPopup .dmp-btn{
-  display:flex;align-items:center;justify-content:center;gap:6px;
-  width:100%;padding:9px;
-  border-radius:9px;font-weight:800;font-size:11px;
-  cursor:pointer;font-family:inherit;
-  transition:background .15s,transform .1s;
-  margin-top:8px;
-  border:1px solid transparent;
-}
-#dolphinMusicPopup .dmp-btn:active{transform:scale(.97)}
-#dolphinMusicPopup .dmp-btn-refresh{
-  background:rgba(55,137,123,.4);
-  border-color:rgba(55,137,123,.6);
-  color:#bfe9dc;
-}
-#dolphinMusicPopup .dmp-btn-refresh:hover{background:rgba(55,137,123,.6)}
-#dolphinMusicPopup .dmp-btn-refresh:disabled{opacity:.5;cursor:wait}
-#dolphinMusicPopup .dmp-btn-reset{
-  background:rgba(244,184,66,.12);
-  border-color:rgba(244,184,66,.4);
-  color:#FBD77A;
-}
-#dolphinMusicPopup .dmp-btn-reset:hover{background:rgba(244,184,66,.25)}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden}
@@ -631,13 +528,11 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 <script src="royal-leaders.js?v=crew-global-v9" defer></script>
 <script src="avatar-system.js" defer></script>
 <script src="master.js" defer></script>
-<script src="dolphin-ui.js?v=manager-summary-removed-v3" defer></script>
+<script src="dolphin-ui.js?v=shared-order-alerts" defer></script>
 <script src="changelog-popup.js?v=1.1.158" defer></script>
 <script src="staff-id.js?v=crew-operational-auth-v1" defer></script>
 <script src="staff-access.js?v=crew-name-policy-v1" defer></script>
 <script src="dolphin-avatars.js?v=crew-global-v10" defer></script>
-<script src="staff-online.js?v=crew-global-v9" defer></script>
-<script src="dolphin-soundscape.js?v=1.1.158" defer></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#123634">
 <meta name="color-scheme" content="dark">
@@ -661,7 +556,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 <script src="./crew-dolphin-brief.js?v=vn-companion-v1" defer></script>
 <script src="./crew-dolphin-wheel.js?v=wheel-v1" defer></script>
 <script src="./crew-dolphin-companion.js?v=smooth-v2" defer></script>
-<script src="./crew-dolphin-play.js?v=play-v1" defer></script>
 <script src="./crew-dolphin-landing.js?v=vn-companion-v1" defer></script>
 <link rel="stylesheet" href="./crew-dolphin-living.css?v=living-v1">
 <script src="./crew-dolphin-living.js?v=vn-companion-v1" defer></script>
@@ -790,12 +684,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
           <h3 class="area-title-en">BẢNG XẾP HẠNG</h3>
           <p class="area-title-vi">TOP NHÂN VIÊN XUẤT SẮC</p>
         </button>
-        <button type="button" class="area-card" onclick="openApp('giaitri')" aria-label="Giải trí">
-          <span class="area-badge">CARO · NHẠC</span>
-          <span class="area-icon">🎮</span>
-          <h3 class="area-title-en">GIẢI TRÍ</h3>
-          <p class="area-title-vi">CỜ CARO · NGHE NHẠC</p>
-        </button>
         <button type="button" class="area-card" onclick="openApp('guests')" aria-label="Danh sách khách">
           <span class="area-badge">HÔM NAY</span>
           <span class="area-icon">📋</span>
@@ -820,25 +708,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
   </div>
 </div>
 
-<!-- ═══════ NÚT NHẠC FLOATING (kéo thả tự do) ═══════ -->
-<button type="button" id="dolphinMusicBtn" title="Nhạc nền">🔇</button>
-
-<div id="dolphinMusicPopup">
-  <div class="dmp-title">🎵 Nhạc nền</div>
-  <div class="dmp-row">
-    <span style="font-size:14px">🔊</span>
-    <input type="range" id="dmpVol" min="0" max="100" value="30">
-    <span class="dmp-pct" id="dmpVolPct">30%</span>
-  </div>
-  <div class="dmp-hint">Đổi bài hát trong app <b>🎮 Giải Trí</b></div>
-  <button type="button" class="dmp-btn dmp-btn-refresh" id="dmpRefresh">
-    <span>🔄</span><span>Cập nhật danh sách nhạc</span>
-  </button>
-  <button type="button" class="dmp-btn dmp-btn-reset" id="dmpReset">
-    <span>↺</span><span>Về vị trí mặc định</span>
-  </button>
-</div>
-
 <div id="app-view" class="hidden">
   <div id="home-controls">
     <button type="button" id="btn-home" onclick="activateHomeBtn()" title="Quay lại trang chủ">
@@ -856,238 +725,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
   <iframe id="app-frame" allow="microphone; camera; geolocation; autoplay; clipboard-read; clipboard-write; fullscreen" title="Dolphin App"></iframe>
 </div>
 
-<!-- ═══════ MUSIC BUTTON — DRAG + POPUP ═══════ -->
-<script>
-(function(){
-  'use strict';
-  var BTN = null, POPUP = null;
-  var POS_KEY = 'dolphinMusicBtnPos';
-  var popupOpen = false;
-
-  function $(id){ return document.getElementById(id); }
-  function loadPos(){
-    try { var s = localStorage.getItem(POS_KEY); return s ? JSON.parse(s) : null; }
-    catch(e){ return null; }
-  }
-  function savePos(x, y){
-    try { localStorage.setItem(POS_KEY, JSON.stringify({ x: x, y: y })); } catch(e){}
-  }
-  function clearPos(){
-    try { localStorage.removeItem(POS_KEY); } catch(e){}
-  }
-  function clampPos(x, y){
-    var w = BTN.offsetWidth, h = BTN.offsetHeight;
-    var vw = window.innerWidth, vh = window.innerHeight;
-    x = Math.max(6, Math.min(x, vw - w - 6));
-    y = Math.max(6, Math.min(y, vh - h - 6));
-    return { x: x, y: y };
-  }
-  function applyPos(x, y){
-    var c = clampPos(x, y);
-    BTN.style.left = c.x + 'px';
-    BTN.style.top = c.y + 'px';
-    BTN.style.right = 'auto';
-    BTN.style.bottom = 'auto';
-  }
-  function resetPos(){
-    clearPos();
-    BTN.style.left = '';
-    BTN.style.top = '';
-    BTN.style.right = '14px';
-    BTN.style.top = '14px';
-    BTN.style.bottom = 'auto';
-  }
-
-  function positionPopup(){
-    if (!POPUP || !BTN) return;
-    var rect = BTN.getBoundingClientRect();
-    var pw = POPUP.offsetWidth || 250;
-    var ph = POPUP.offsetHeight || 200;
-    var vw = window.innerWidth, vh = window.innerHeight;
-    var px = rect.left + rect.width - pw;
-    var py = rect.top + rect.height + 10;
-    if (px < 8) px = 8;
-    if (px + pw > vw - 8) px = vw - pw - 8;
-    if (py + ph > vh - 8) py = rect.top - ph - 10;
-    if (py < 8) py = 8;
-    POPUP.style.left = px + 'px';
-    POPUP.style.top = py + 'px';
-    POPUP.style.right = 'auto';
-    POPUP.style.bottom = 'auto';
-  }
-
-  function openPopup(){
-    POPUP.classList.add('show');
-    popupOpen = true;
-    positionPopup();
-    syncPopupUI();
-  }
-  function closePopup(){
-    POPUP.classList.remove('show');
-    popupOpen = false;
-  }
-
-  function syncBtn(){
-    if (!BTN || !window.DolphinSound) return;
-    var on = window.DolphinSound.isEnabled();
-    BTN.textContent = on ? '🔊' : '🔇';
-    BTN.classList.toggle('active', on);
-  }
-
-  function syncPopupUI(){
-    if (!window.DolphinSound) return;
-    var v = Math.round(window.DolphinSound.getVolume() * 100);
-    var inp = $('dmpVol');
-    var pct = $('dmpVolPct');
-    if (inp && document.activeElement !== inp) inp.value = v;
-    if (pct) pct.textContent = v + '%';
-  }
-
-  window.__giaitriSyncMusicUI = function(){
-    syncBtn();
-    if (popupOpen) syncPopupUI();
-  };
-
-  function getPoint(e){
-    if (e.touches && e.touches[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    if (e.changedTouches && e.changedTouches[0]) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
-    return { x: e.clientX, y: e.clientY };
-  }
-
-  function init(){
-    BTN = $('dolphinMusicBtn');
-    POPUP = $('dolphinMusicPopup');
-    if (!BTN || !POPUP) return;
-
-    var saved = loadPos();
-    if (saved) applyPos(saved.x, saved.y);
-
-    var volInp = $('dmpVol');
-    if (volInp){
-      volInp.addEventListener('input', function(){
-        if (!window.DolphinSound) return;
-        var v = parseInt(this.value, 10);
-        window.DolphinSound.setVolume(v / 100);
-        var pct = $('dmpVolPct');
-        if (pct) pct.textContent = v + '%';
-      });
-    }
-
-    var refreshBtn = $('dmpRefresh');
-    if (refreshBtn){
-      refreshBtn.addEventListener('click', function(e){
-        e.stopPropagation();
-        if (!window.DolphinSound || !window.DolphinSound.refreshTracks) return;
-        refreshBtn.disabled = true;
-        refreshBtn.innerHTML = '<span>⏳</span><span>Đang cập nhật...</span>';
-        window.DolphinSound.refreshTracks().then(function(tracks){
-          refreshBtn.disabled = false;
-          refreshBtn.innerHTML = '<span>🔄</span><span>Cập nhật danh sách nhạc</span>';
-          if (window.showToast){
-            window.showToast('Đã cập nhật ' + (tracks ? tracks.length : 0) + ' bài', '✅');
-          }
-        }).catch(function(){
-          refreshBtn.disabled = false;
-          refreshBtn.innerHTML = '<span>🔄</span><span>Cập nhật danh sách nhạc</span>';
-          if (window.showToast) window.showToast('Cập nhật thất bại', '❌');
-        });
-      });
-    }
-
-    var resetBtn = $('dmpReset');
-    if (resetBtn){
-      resetBtn.addEventListener('click', function(e){
-        e.stopPropagation();
-        resetPos();
-        if (popupOpen) positionPopup();
-        if (window.showToast) window.showToast('Đã về vị trí mặc định', '↺');
-      });
-    }
-
-    var drag = { active: false, moved: false, startX: 0, startY: 0, origX: 0, origY: 0 };
-
-    function onStart(e){
-      var pt = getPoint(e);
-      drag.active = true;
-      drag.moved = false;
-      drag.startX = pt.x;
-      drag.startY = pt.y;
-      var rect = BTN.getBoundingClientRect();
-      drag.origX = rect.left;
-      drag.origY = rect.top;
-      BTN.style.transition = 'none';
-    }
-    function onMove(e){
-      if (!drag.active) return;
-      var pt = getPoint(e);
-      var dx = pt.x - drag.startX;
-      var dy = pt.y - drag.startY;
-      if (!drag.moved && (Math.abs(dx) + Math.abs(dy)) < 8) return;
-      drag.moved = true;
-      if (e.cancelable) e.preventDefault();
-      var c = clampPos(drag.origX + dx, drag.origY + dy);
-      BTN.style.left = c.x + 'px';
-      BTN.style.top = c.y + 'px';
-      BTN.style.right = 'auto';
-      BTN.classList.add('dragging');
-    }
-    function onEnd(){
-      if (!drag.active) return;
-      drag.active = false;
-      BTN.style.transition = '';
-      BTN.classList.remove('dragging');
-      if (!drag.moved) return;
-      savePos(BTN.offsetLeft, BTN.offsetTop);
-      if (popupOpen) positionPopup();
-    }
-
-    BTN.addEventListener('touchstart', onStart, { passive: true });
-    document.addEventListener('touchmove', onMove, { passive: false });
-    document.addEventListener('touchend', onEnd);
-    document.addEventListener('touchcancel', onEnd);
-
-    BTN.addEventListener('mousedown', function(e){
-      e.preventDefault();
-      onStart(e);
-    });
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onEnd);
-
-    BTN.addEventListener('click', function(e){
-      if (drag.moved){ e.preventDefault(); e.stopPropagation(); drag.moved = false; return; }
-      e.stopPropagation();
-      if (window.DolphinSound && !window.DolphinSound.isEnabled()){
-        window.DolphinSound.enable();
-        syncBtn();
-      }
-      if (popupOpen) closePopup();
-      else openPopup();
-    });
-
-    document.addEventListener('click', function(e){
-      if (!popupOpen) return;
-      if (e.target.closest('#dolphinMusicPopup')) return;
-      if (e.target.closest('#dolphinMusicBtn')) return;
-      closePopup();
-    });
-
-    window.addEventListener('resize', function(){
-      var pos = loadPos();
-      if (pos) applyPos(pos.x, pos.y);
-      if (popupOpen) positionPopup();
-    });
-
-    syncBtn();
-    setInterval(syncBtn, 1500);
-  }
-
-  if (document.readyState === 'loading'){
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
-</script>
 
 <!-- ═══════ APP LOGIC ═══════ -->
 <script>
@@ -1099,7 +736,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
     bungalow:   'dolphin-bungalow.html',
     restaurant: 'dolphin-restaurant.html',
     show:       'dolphin-show.html',
-    giaitri:    'giaitri/index.html',
     dashboard:  'manager/dashboard.html',
     ranking:    'ranking/index.html',
     guests:     'dolphin-guests.html',
@@ -1243,11 +879,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
     }, 600);
   })();
 
-  window.clearAreaBadge = function(area){
-    var el = document.getElementById('badge-' + area);
-    if (el) el.classList.remove('show');
-  };
-
   if (navigator.userAgent.indexOf('DolphinManager') >= 0) {
     var cardDash = document.getElementById('card-dashboard');
     if (cardDash) cardDash.style.display = 'flex';
@@ -1276,7 +907,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
       try { history.pushState({area: area}, '', '#' + area); } catch(e) { location.hash = area; }
     }
     currentApp = area;
-    if (window.clearAreaBadge) window.clearAreaBadge(area);
 
     var frame = document.getElementById('app-frame');
     var view = document.getElementById('app-view');
@@ -1573,7 +1203,7 @@ try {
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, query, where, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const cfg = {
   apiKey: "AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ",
@@ -1581,12 +1211,10 @@ const cfg = {
   projectId: "dolphin-f6d67"
 };
 const WATCH_ORDERS = [
-  { name: 'bun_orders', label: 'Bungalow', icon: '🌴' },
-  { name: 'lounge_orders', label: 'Lounge', icon: '🍸' },
-  { name: 'res_orders', label: 'Restaurant', icon: '🍽️' }
+  { name: 'bun_orders', label: 'Bungalow', icon: '🌴', area: 'bungalow' },
+  { name: 'lounge_orders', label: 'Lounge', icon: '🍸', area: 'lounge' },
+  { name: 'res_orders', label: 'Restaurant', icon: '🍽️', area: 'restaurant' }
 ];
-const NOTIFICATION_ORDER_DAYS = 14;
-const NOTIFICATION_ORDER_LIMIT = 180;
 const NOTIFICATION_CALL_LIMIT = 80;
 const WATCH_CALLS = [
   { name: 'bun_calls', label: 'Bungalow', icon: '🌴' },
@@ -1631,6 +1259,17 @@ function bell(){
   } catch(e){ console.warn('[Notif]', e); }
 }
 
+function setBadge(area, count){
+  const el = document.getElementById('badge-' + area);
+  if (!el) return;
+  const t = el.querySelector('.nb-text');
+  if (count > 0){
+    if (t) t.textContent = count > 99 ? '99+' : String(count);
+    el.classList.add('show');
+  } else el.classList.remove('show');
+}
+
+
 function showNotif(cfg, data, type){
   const n = document.getElementById('orderNotif');
   const t = document.getElementById('orderNotifTitle');
@@ -1673,6 +1312,7 @@ try {
   const auth = getAuth(app);
   const db = getFirestore(app);
   const notificationFeeds=new Map();
+  const pendingOrderTimes=window.dolphinPendingOrderTimes={};
   function feedFor(name){if(!notificationFeeds.has(name))notificationFeeds.set(name,DolphinAlerts.createFeed(notificationStartedAt));return notificationFeeds.get(name);}
   let notificationStops = [];
   let notificationRunning = false;
@@ -1686,13 +1326,14 @@ try {
     notificationRunning = true;window.dolphinOrderNotificationsReady=true;
     WATCH_ORDERS.forEach(c => {
       const detect=feedFor(c.name);
-      const recent = query(
-        collection(db, c.name),
-        where('timestamp', '>=', Date.now() - NOTIFICATION_ORDER_DAYS * 86400000),
-        orderBy('timestamp', 'desc'),
-        limit(NOTIFICATION_ORDER_LIMIT)
-      );
-      notificationStops.push(onSnapshot(recent,{includeMetadataChanges:true}, snap => {
+      const pending = query(collection(db, c.name), where('status', '==', 'pending'));
+      notificationStops.push(onSnapshot(pending,{includeMetadataChanges:true}, snap => {
+        setBadge(c.area, snap.size);
+        pendingOrderTimes[c.area]=snap.docs.map(doc => {
+          const stamp=doc.data().timestamp;
+          return stamp?.toMillis?.() ?? Number(stamp);
+        });
+        window.dispatchEvent(new Event('dolphin-pending-orders'));
         detect(snap).forEach(d => { bell(); showNotif(c,d,'order'); });
       }, err => {window.dolphinOrderNotificationsReady=false;DolphinAlerts.connectionError(err);}));
     });
@@ -1711,44 +1352,6 @@ try {
     startNotificationStreams();
   }).catch(err => console.warn('[Notif]', err));
 } catch(e){ console.warn('[Notif]', e); }
-</script>
-
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, onSnapshot }
-  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-const cfg = {
-  apiKey: "AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ",
-  authDomain: "dolphin-f6d67.firebaseapp.com",
-  projectId: "dolphin-f6d67"
-};
-const MAP = { 'bun_orders': 'bungalow', 'lounge_orders': 'lounge', 'res_orders': 'restaurant' };
-
-function setBadge(area, count){
-  const el = document.getElementById('badge-' + area);
-  if (!el) return;
-  if (document.body.classList.contains('app-mode')){ el.classList.remove('show'); return; }
-  const t = el.querySelector('.nb-text');
-  if (count > 0){
-    if (t) t.textContent = count > 99 ? '99+' : String(count);
-    el.classList.add('show');
-  } else el.classList.remove('show');
-}
-
-try {
-  const app = initializeApp(cfg, 'dolphin-shell');
-  const auth = getAuth(app);
-  const db = getFirestore(app);
-  DolphinAlerts.signIn(auth,signInAnonymously).then(() => {
-    Object.keys(MAP).forEach(col => {
-      const q = query(collection(db, col), where('status', '==', 'pending'));
-      onSnapshot(q, snap => setBadge(MAP[col], snap.size),
-        err => console.warn('[Badge]', col, err));
-    });
-  }).catch(err => console.warn('[Badge]', err));
-} catch(e){ console.warn('[Badge]', e); }
 </script>
 
   <!-- ═══════ REMINDER WATCHER + NOTIF PERMISSION ═══════ -->

@@ -84,19 +84,13 @@ exports.staffUpdateMyProfile=onCall(opts,async req=>{
   if(submitted!==profile.name)throw new HttpsError('permission-denied','Họ tên đã đăng ký không thể thay đổi.');
  }
  const data=validate({name:profile.name,avatar:req.data?.avatar||profile.avatar});
- let avatarReallyChanged=false;
  const result=await getDatabase().ref('staffRegistry/'+profile.employeeId).transaction(v=>{
   if(v===null)return null; // Allow RTDB cold-instance retry.
   if(!v.active)return;
   if(data.avatar!==v.avatar&&(avatarThreshold.get(data.avatar)||1)>require('./staff-xp-engine.cjs').levelForXP(Math.max(0,Number(v.xp)||0)))return;
-  avatarReallyChanged=data.avatar!==v.avatar;
   return {...v,avatar:data.avatar,profileVersion:(v.profileVersion||0)+1,updatedAt:Date.now(),updatedBy:uid};
  });
  if(!result.committed||!result.snapshot.val()?.active)throw new HttpsError('permission-denied','Hồ sơ không còn hoạt động.');
- if(avatarReallyChanged){
-  try{await require('./staff-daily-missions')._award(profile.employeeId,'avatar_changed');}
-  catch(e){console.warn('[Crew Daily] Avatar saved; mission award unavailable:',e?.message||e);}
- }
  return response(result.snapshot.val());
 });
 /* One-time mandatory remediation for pre-existing invalid/duplicate names.
@@ -237,20 +231,12 @@ exports.staffRenameManager=onCall(opts,async req=>{
   throw new HttpsError(duplicate?'already-exists':'aborted',duplicate?'Tên đã được sử dụng.':'Hồ sơ vừa thay đổi. Hãy thử lại.');
  const updated=result.snapshot.val()[id],version=Number(updated.profileVersion)||0;
  const identities=(await db.ref('staffIdentity').once('value')).val()||{};
- const ranks=(await db.ref('tacticsRankVerified').once('value')).val()||{};
  const jobs=[];
  for(const [device,value] of Object.entries(identities))if(value?.employeeId===id){
   jobs.push(db.ref('staffIdentity/'+device).transaction(v=>{
    if(v===null)return null;
    if(v.employeeId!==id||Number(v.profileVersion||0)>version)return;
    return {...v,name:updated.name,profileVersion:version,updatedAt:Date.now()};
-  },undefined,false));
- }
- for(const [device,value] of Object.entries(ranks))if(value?.employeeId===id){
-  jobs.push(db.ref('tacticsRankVerified/'+device).transaction(v=>{
-   if(v===null)return null;
-   if(v.employeeId!==id||Number(v.profileVersion||0)>version)return;
-   return {...v,player:updated.name,profileVersion:version};
   },undefined,false));
  }
  jobs.push(db.ref('staffPrestige/legends/'+id).transaction(v=>{
@@ -260,8 +246,6 @@ exports.staffRenameManager=onCall(opts,async req=>{
  },undefined,false));
  await Promise.all(jobs);
  await require('./staff-prestige')._rebuildPrestige();
- if(avatarChanged)try{await require('./staff-daily-missions')._award(id,'avatar_changed');}
- catch(e){console.warn('[Crew Daily] Manager avatar saved; mission award unavailable:',e?.message||e);}
  return {...response(updated),managerSession:true};
 });
 exports.staffListPendingApprovals=onCall(opts,async req=>{

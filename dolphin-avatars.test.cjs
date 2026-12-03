@@ -19,7 +19,7 @@ test('avatar HTML safely escapes names, IDs and display content',()=>{
  assert.ok(!html.includes('<img'));assert.ok(!html.includes('<script>'));assert.ok(html.includes('&quot;bad'));
 });
 test('all requested app surfaces load the shared renderer and carry staff-avatar markers',()=>{
- for(const file of ['dolphin-bungalow.html','dolphin-lounge.html','dolphin-show.html','dolphin-restaurant.html','ranking/index.html','giaitri/index.html']){
+ for(const file of ['dolphin-bungalow.html','dolphin-lounge.html','dolphin-show.html','dolphin-restaurant.html','ranking/index.html']){
   const source=fs.readFileSync(__dirname+'/'+file,'utf8');assert.ok(source.includes('dolphin-avatars.js'),file);assert.ok(source.includes('data-staff-avatar'),file);
  }
  const profile=fs.readFileSync(__dirname+'/dolphin-profile.html','utf8');assert.ok(!profile.includes('id="department"'));

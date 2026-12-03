@@ -72,20 +72,18 @@ test('New or switched Staff ID never exposes the previous employee history',()=>
  assert.equal(none.levels.every(x=>x.state==='locked'),true);
  assert.equal(api.model(null).ready,false);
 });
-test('2D ocean atlases exist and all old data binding targets are retained without duplicate panels',()=>{
+test('the compact profile preserves its data bindings and loads its current icon atlases',()=>{
  const html=read('dolphin-profile.html'),css=read('crew-2d-icons.css');
- const atlasNames=['assets/crew-profile-icons.webp','assets/crew-journey-icons.webp'];
+ const atlasNames=['assets/crew-profile-icons-v2.webp','assets/crew-cosmetic-icons-v2.webp'];
  for(const file of atlasNames){
   const body=fs.readFileSync(path.join(root,file));
   assert.equal(body.subarray(0,4).toString(),'RIFF');
   assert.equal(body.subarray(8,12).toString(),'WEBP');
-  assert(body.length>15000&&body.length<80000,'Icon atlas must stay fast on staff devices');
+  assert(body.length<80000,'Icon atlas must stay fast on staff devices');
   assert(css.includes(file));
  }
- assert.match(html,/crew-ocean-journey\.js\?v=journey-v1/);
- assert.match(html,/crew-2d-icons\.css\?v=journey-v1/);
- assert.match(html,/crew-journey-regions/);
- assert.match(html,/crew-journey-dialog/);
+ assert.doesNotMatch(html,/crew-ocean-journey\.js|crew-journey-regions|crew-journey-dialog/);
+ assert.match(html,/crew-2d-icons\.css/);
  assert.equal(html.includes('class="quick-actions"'),false);
  assert.equal(html.includes('class="card reward-preview"'),false);
  for(const id of ['profile-avatar','profile-name','staff-xp-summary','staff-next-reward',

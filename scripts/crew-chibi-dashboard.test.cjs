@@ -25,19 +25,15 @@ function harness(ownerId='DOL-0002'){
 }
 const payload=(employeeId='DOL-0002',xp=4102.5,level=2)=>({
  employeeId,name:'Nhân viên thử nghiệm',xp,level,rank:'Bronze',
- dailyMissions:{tasks:[{id:'checkin',done:true},{id:'order',done:false}],completedCount:1,total:2,todayXP:600},
  unlocked:['avatar-bronze','basic-profile']
 });
 test('live staff profile XP and Level are projected, never hardcoded from mockup',()=>{
  const h=harness();
  let p=h.api.model(payload());
  assert.equal(p.xp,4102.5);assert.equal(p.level,2);assert.equal(p.employeeId,'DOL-0002');
- assert.equal(p.completed,1);assert.equal(p.total,2);
  h.api.render(payload());
  assert.match(h.node('crew-chibi-current-xp').textContent,/4.102,5 XP/);
  assert.equal(h.node('crew-chibi-current-level').textContent,'Lv. 2');
- assert.equal(h.node('crew-chibi-current-daily').textContent,'1/2');
- assert.equal(h.node('crew-chibi-daily-count').textContent,'1/2');
  assert.match(h.node('crew-dashboard-xp-detail').textContent,/DOL-0002/);
  assert.equal(h.node('crew-dashboard-achievements').children.length,5);
  assert.doesNotMatch(h.node('crew-dashboard-xp-detail').textContent,/78,450|42/);
@@ -49,35 +45,31 @@ test('unlinked and switched accounts never render stale employee statistics',()=
  h.api.render(p);
  assert.equal(h.node('crew-chibi-current-level').textContent,'—');
  assert.equal(h.node('crew-chibi-current-xp').textContent,'—');
- assert.equal(h.node('crew-chibi-daily-count').hidden,true);
  h.events['dolphin-my-progress-updated']({detail:payload()});
  assert.equal(h.node('crew-chibi-current-level').textContent,'Lv. 2');
  h.events['dolphin-staff-id-changed']();
  assert.equal(h.node('crew-chibi-current-level').textContent,'—');
 });
-test('XP zero shows Level 1, and tasks without verified data show placeholders',()=>{
+test('XP zero shows Level 1',()=>{
  const h=harness(),p={employeeId:'DOL-0002',name:'New Crew',xp:0,level:1,rank:'Bronze'};
  const result=h.api.render(p);
  assert.equal(result.xp,0);
  assert.equal(h.node('crew-chibi-current-xp').textContent,'0 XP');
  assert.equal(h.node('crew-chibi-current-level').textContent,'Lv. 1');
- assert.equal(h.node('crew-chibi-current-daily').textContent,'—');
- assert.equal(h.node('crew-chibi-daily-count').hidden,true);
 });
 test('invalid identity, NaN and inconsistent Levels never appear on the profile',()=>{
  const h=harness();
  for(const values of [{...payload(),level:0},{...payload(),level:101},{...payload(),xp:-3},{...payload(),xp:NaN},{...payload(),employeeId:''}])
   assert.equal(h.api.model(values),null);
 });
-test('eight visual card controls, daily modal and official existing actions exist once',()=>{
+test('seven visual card controls and existing profile actions exist once',()=>{
  const tiles=html.match(/data-crew-tile="[^"]+"/g)||[];
- assert.equal(tiles.length,8);
- for(const action of ['profile','daily','xp','achievements','work','revenue','ranking','rewards'])
+ assert.equal(tiles.length,7);
+ for(const action of ['profile','xp','achievements','work','revenue','ranking','rewards'])
   assert.equal(tiles.filter(x=>x.includes('"'+action+'"')).length,1);
- for(const id of ['crew-daily-dialog','crew-xp-dialog','crew-achievements-dialog',
-  'crew-work-dialog','crew-revenue-dialog','profile-edit-dialog','devices-dialog','rewards-dialog','style-dialog','staff-daily-card'])
+ for(const id of ['crew-xp-dialog','crew-achievements-dialog',
+  'crew-work-dialog','crew-revenue-dialog','profile-edit-dialog','devices-dialog','rewards-dialog','style-dialog'])
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,id);
- assert.match(html,/data-crew-tile="daily" data-open-dialog="crew-daily-dialog"/);
  assert.match(html,/data-crew-tile="profile" data-open-dialog="profile-edit-dialog"/);
  assert.match(html,/data-crew-tile="rewards" data-open-dialog="rewards-dialog"/);
  assert.match(html,/data-crew-tile="ranking" href="\.\/ranking\/index\.html#level"/);
@@ -97,7 +89,7 @@ test('the display illustration contains no literal personal identity or mockup r
  assert.match(css,/assets\/dolphin-chibi-ship\.svg/);
  assert(!css.includes('crew-chibi-function-art.svg'),'Cards must not be rendered from the old CSS sprite');
  assert(worker.includes('crew-chibi-dashboard.js'));
- for(const name of ['profile','daily','xp','achievements','work','revenue','ranking','rewards']){
+ for(const name of ['profile','xp','achievements','work','revenue','ranking','rewards']){
   assert(html.includes('data-crew-tile="'+name+'"'));
   assert(html.includes('class="crew-chibi-art"'));
   assert(worker.includes('assets/crew-card-'+name+'.webp'));

@@ -1,4 +1,4 @@
-/* Dolphin Companion · Landing. Presentation only: XP, identity and check-in are server owned. */
+/* Dolphin Companion · Landing. Presentation only: XP and identity are server owned. */
 (function(root){
  'use strict';
  const TZ='Asia/Ho_Chi_Minh';
@@ -22,35 +22,24 @@
   const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',hourCycle:'h23'}).format(date));
   return Number.isFinite(h)?h%24:0;
  }
- function dayVN(date){
-  const parts=new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
-  const obj=Object.fromEntries(parts.filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
-  return obj.year+'-'+obj.month+'-'+obj.day;
- }
  function slot(hour){return greetingSlots.find(s=>hour>=s.start&&hour<s.end)||greetingSlots[4];}
- function pendingCheckin(profile,date){
-  const daily=profile&&profile.dailyMissions;
-  if(!daily||!Array.isArray(daily.tasks)||daily.date&&daily.date!==dayVN(date))return false;
-  const task=daily.tasks.find(t=>t.id==='checkin');
-  return !!task&&task.done===false;
- }
  function cubic(p,t){
   const u=1-t;
   return {x:u*u*u*p[0].x+3*u*u*t*p[1].x+3*u*t*t*p[2].x+t*t*t*p[3].x,
     y:u*u*u*p[0].y+3*u*u*t*p[1].y+3*u*t*t*p[2].y+t*t*t*p[3].y};
  }
- const logic=Object.freeze({hourVN,dayVN,slot,pendingCheckin,cubic,faceForMovement});
+ const logic=Object.freeze({hourVN,slot,cubic,faceForMovement});
  if(typeof module==='object'&&module.exports)module.exports=logic;
  root.DolphinLandingCompanionLogic=logic;
  const doc=root.document;
  if(!doc)return;
  const modelURL=new URL('./crew-dolphin-landing-3d.js?v=rig-v3',doc.currentScript?.src||doc.baseURI);
- const state={stage:null,flight:null,sprite:null,bubble:null,bubbleText:null,bubbleAction:null,
+ const state={stage:null,flight:null,sprite:null,bubble:null,bubbleText:null,
   profile:null,form:null,path:null,position:null,exit:null,frame:0,turn:0,
-  tapTimer:0,nextChat:0,nextWeather:0,briefSerial:0,seen:new Set(),poseTimer:0,outfit:null,play:null,art:null,model:null,modelRequested:false,
-  lastWelcome:0,lastHint:'',pendingHint:'',lastSlot:'',touchCount:0,lastSecret:0,facing:1,
+  tapTimer:0,nextChat:0,nextWeather:0,briefSerial:0,seen:new Set(),poseTimer:0,outfit:null,art:null,model:null,modelRequested:false,
+  lastWelcome:0,lastSlot:'',touchCount:0,lastSecret:0,facing:1,
   obstacles:null,obstaclesAt:0,nextRouteAt:0,
-  reactionTimer:0,talkTimer:0,hintTimer:0,press:null,enabled:false};
+  reactionTimer:0,talkTimer:0,press:null,enabled:false};
  const $=id=>doc.getElementById(id);
  function identity(){
   const id=root.DolphinStaffId?.get?.();
@@ -79,7 +68,7 @@
  function protect(){
   const now=Date.now();
   if(state.obstacles&&now-state.obstaclesAt<200)return state.obstacles;
-  const els=doc.querySelectorAll('#landing .logo-img,#landing .welcome-lbl,#landing .area-card,#landing .dcl-living-panel,#halongClock,#announcementBar,#notifPermBtn,#dolphinMusicBtn');
+  const els=doc.querySelectorAll('#landing .logo-img,#landing .welcome-lbl,#landing .area-card,#landing .dcl-living-panel,#halongClock,#announcementBar,#notifPermBtn');
   state.obstacles=[...els].map(el=>{
    const rect=el.getBoundingClientRect();
    if(!rect.width||!rect.height)return null;
@@ -190,21 +179,15 @@
   const by=clamp(py-pet/2-94,8,b.h-100);
   state.bubble.style.left=bx+'px';state.bubble.style.top=by+'px';
  }
- function playground(bounds=size(),rects=protect()){
-  return {pos:state.position,pet:bounds.pet,index:state.form?.index,facing:state.facing,
-   safe:(point,diameter)=>allowedNode(point,{...bounds,pet:diameter},rects),
-   nodes:()=>waypointList(bounds,rects)};
- }
  function tick(now){
   state.frame=0;
   if(!canShow()||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){syncVisibility();return;}
   state.frame=root.requestAnimationFrame(tick);
   const bounds=size(),rects=protect();
   if(state.entering)return;
-  if((state.tapTimer||now<state.hoverUntil)&&!state.stage.dataset.play&&state.position&&allowedNode(state.position,bounds,rects)){
+  if((state.tapTimer||now<state.hoverUntil)&&state.position&&allowedNode(state.position,bounds,rects)){
    move(state.position.x,state.position.y,0,0,now);state.path=null;return;
   }
-  if(state.play?.tick(now,playground(bounds,rects)))return;
   if(!state.path&&now>=state.nextRouteAt&&!startPath(now,bounds,rects))state.nextRouteAt=now+300;
   if(!state.path){
    if(state.position&&allowedNode(state.position,bounds,rects))move(state.position.x,state.position.y,0,0,now);
@@ -249,7 +232,7 @@
   const active=canShow();
   state.stage.hidden=!active;
   if(!active){clearTimeout(state.tapTimer);state.tapTimer=0;state.press=null;
-   state.briefSerial++;state.play?.reset();stop();return;}
+   state.briefSerial++;stop();return;}
   if(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
    stop();
    const position=park(size(),protect());
@@ -267,40 +250,23 @@
     const friend=root.DolphinLivingBridge?.preferences()?.nickname;
     talk((friend?friend+' đây! ':'')+(typeof name==='string'&&name.trim()?name.trim():'Bạn')+' ơi! '+slot(hourVN(new Date())).text,'hello',4600);
    }},650);
-   scheduleCheckin();
   }
  }
- function talk(message,emotion,duration,action,source){
+ function talk(message,emotion,duration,source){
   if(!canShow())return;
   root.clearTimeout(state.talkTimer);
-  if(action==='checkin')state.play?.reset();
   state.source.hidden=!source;
   if(source){state.source.href=source.url;state.source.textContent=source.source;}
   else state.source.removeAttribute('href');
   state.bubbleText.textContent=message;
-  state.bubbleAction.hidden=action!=='checkin';
   state.bubble.hidden=false;
   if(emotion)react(emotion,duration||1900);
-  state.talkTimer=root.setTimeout(()=>{state.bubble.hidden=true;state.bubbleAction.hidden=true;},duration||4600);
+  state.talkTimer=root.setTimeout(()=>{state.bubble.hidden=true;},duration||4600);
  }
  function react(kind,ms){
   root.clearTimeout(state.reactionTimer);
   state.flight.dataset.reaction=kind;
   state.reactionTimer=root.setTimeout(()=>{delete state.flight.dataset.reaction;},ms||1600);
- }
- function scheduleCheckin(){
-  if(!state.form||!pendingCheckin(state.profile,new Date()))return;
-  const key=state.form.employeeId+'|'+dayVN(new Date());
-  if(key===state.lastHint||key===state.pendingHint)return;
-  state.pendingHint=key;
-  root.clearTimeout(state.hintTimer);
-  state.hintTimer=root.setTimeout(()=>{
-   state.pendingHint='';
-   if(state.form&&state.form.employeeId===key.split('|')[0]&&pendingCheckin(state.profile,new Date())&&canShow()){
-    state.lastHint=key;
-    talk('Bạn chưa điểm danh hôm nay! Mở Hồ sơ để nhận thưởng nhé!','cheerful',6500,'checkin');
-   }
-  },8900);
  }
  function secretMessage(index){
   if(index===9)return 'Bí mật Eternal Dolphin: Chúng mình sẽ luôn cùng tỏa sáng giữa các vì sao!';
@@ -320,7 +286,6 @@
   const who=identity();
   const next=who&&root.DolphinCompanion?.model?.(progress,who.employeeId)||null;
   const prev=state.form;
-  state.profile=next?progress:null;
   state.form=next;
   if(!next||who.employeeId!==prev?.employeeId){
    clearTimeout(state.tapTimer);state.tapTimer=0;state.briefSerial++;state.seen.clear();state.smallTalk=0;
@@ -328,9 +293,8 @@
    state.nextChat=Date.now()+60000;state.nextWeather=Date.now()+20000;
   }
   if(!next){
-   state.lastWelcome=0;state.touchCount=0;state.lastHint='';state.pendingHint='';state.bubble.hidden=true;
-   delete state.flight.dataset.reaction;
-   root.clearTimeout(state.hintTimer);root.clearTimeout(state.reactionTimer);root.clearTimeout(state.talkTimer);
+   state.lastWelcome=0;state.touchCount=0;state.bubble.hidden=true;
+   delete state.flight.dataset.reaction;root.clearTimeout(state.reactionTimer);root.clearTimeout(state.talkTimer);
    syncVisibility();return;
   }
   state.flight.setAttribute('aria-label',next.name+' · Level '+next.currentLevel+' · '+state.flight.title+' · Enter để mở vòng chọn');
@@ -339,9 +303,8 @@
   const current=slot(hourVN(new Date()));
   state.flight.dataset.mood=petMood(current.mood);state.lastSlot=current.key;
   const same=prev&&prev.employeeId===next.employeeId;
-  if(!same||next.currentLevel!==prev.currentLevel||next.xp<prev.xp)state.play?.reset();
   if(!same){
-   state.lastWelcome=0;state.lastHint='';state.pendingHint='';state.touchCount=0;state.lastSecret=0;
+   state.lastWelcome=0;state.touchCount=0;state.lastSecret=0;
    state.position=null;state.path=null;state.facing=1;
    delete state.flight.dataset.positioned;
    delete state.flight.dataset.reaction;
@@ -358,13 +321,11 @@
    react('xp',1300);
   }
   syncVisibility();
-  if(same)scheduleCheckin();
  }
  function setMood(){
   const current=slot(hourVN(new Date()));
   state.lastSlot=current.key;state.flight.dataset.mood=petMood(current.mood);
   dress();
-  if(state.form&&canShow())scheduleCheckin();
   syncVisibility();
  }
  function petMood(fallback){
@@ -379,14 +340,14 @@
  }
  async function bulletin(kind,manual=false){
   const api=root.DolphinBrief;
-  if(!api||!canShow()||(!manual&&(!state.bubble.hidden||state.stage.dataset.play)))return;
+  if(!api||!canShow()||(!manual&&(!state.bubble.hidden)))return;
   const serial=++state.briefSerial,owner=state.form.employeeId;
   const data=await api.read();
-  if(serial!==state.briefSerial||!canShow()||owner!==state.form?.employeeId||(!manual&&(!state.bubble.hidden||state.stage.dataset.play)))return;
+  if(serial!==state.briefSerial||!canShow()||owner!==state.form?.employeeId||(!manual&&(!state.bubble.hidden)))return;
   const item=kind==='weather'?api.weather(data):api.trending(data,state.seen);
   const nickname=root.DolphinLivingBridge?.preferences()?.nickname;
   const name=identity()?.name?.trim().split(/\s+/).pop();
-  if(item)talk((name?name+' ơi, ':'')+item.text,'hello',12000,null,item);
+  if(item)talk((name?name+' ơi, ':'')+item.text,'hello',12000,item);
   else if(manual)talk(kind==='weather'?'Mình chưa lấy được thời tiết mới ở Hạ Long.':'Mình chưa tìm thấy chủ đề mới để kể bạn nghe.','hello',4000);
   else if(kind==='chat'){
    const prompts=['Ca làm hôm nay có điều gì vui không?','Nếu được đặt tên cho một hòn đảo ngoài vịnh, bạn sẽ gọi là gì?','Trên tàu hôm nay có khoảnh khắc nào làm bạn mỉm cười không?'];
@@ -395,7 +356,7 @@
   }
  }
  function checkBulletin(){
-  if(!canShow()||state.stage.dataset.play||!state.bubble.hidden)return;
+  if(!canShow()||!state.bubble.hidden)return;
   const now=Date.now();
   if(now>=state.nextChat){state.nextChat=now+300000;void bulletin('chat');}
   else if(now>=state.nextWeather){state.nextWeather=now+3600000;void bulletin('weather');}
@@ -444,13 +405,12 @@
   state.bubble=doc.createElement('div');state.bubble.className='dcl-bubble';state.bubble.hidden=true;
   state.bubble.setAttribute('role','status');state.bubble.setAttribute('aria-live','polite');
   state.bubbleText=doc.createElement('span');state.bubbleText.className='dcl-bubble-text';
-  state.bubbleAction=doc.createElement('button');state.bubbleAction.type='button';state.bubbleAction.hidden=true;
-  state.bubbleAction.className='dcl-action';state.bubbleAction.textContent='Điểm danh';
-  state.bubbleAction.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
-   if(canShow())root.openApp?.('profile');
-  });
-  state.source=doc.createElement('a');state.source.className='dcl-bubble-source';state.source.hidden=true;state.source.target='_blank';state.source.rel='noopener noreferrer';
-  state.bubble.append(state.bubbleText,state.source,state.bubbleAction);
+  state.source=doc.createElement('a');
+  state.source.className='dcl-bubble-source';
+  state.source.hidden=true;
+  state.source.target='_blank';
+  state.source.rel='noopener noreferrer';
+  state.bubble.append(state.bubbleText,state.source);
   const installed=root.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||/Dolphin(?:Staff|Manager)\//i.test(navigator.userAgent);
   const tapDevice=installed||navigator.userAgentData?.mobile===true||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   state.flight.toggleAttribute('data-installed',installed);
@@ -462,17 +422,6 @@
   root.addEventListener('dolphin-theme-changed',dress);
   root.setInterval(checkBulletin,5000);
   state.stage.append(state.flight,state.bubble);landing.append(state.stage);
-  state.play=root.DolphinLandingPlay?.create({stage:state.stage,flight:state.flight,landing,
-   snapshot:playground,canPlay:canShow,
-   showPlayArea(){landing.scrollTo({top:0,behavior:'instant'});state.obstacles=null;},
-   clearPath(){state.path=null;state.exit=null;state.nextRouteAt=0;},
-   place(point,dx,dy,now){state.position=point;move(point.x,point.y,dx,dy,
-    root.matchMedia('(prefers-reduced-motion: reduce)').matches?undefined:now);}
-  });
-  landing.addEventListener('dolphin-play-invite',event=>{
-   syncVisibility();
-   if(state.play?.invite(true,event.detail))event.preventDefault();
-  });
   // Dialogs are created by the living companion after the landing initializes.
   doc.addEventListener('toggle',e=>{if(e.target.tagName==='DIALOG')syncVisibility();},true);
   doc.addEventListener('close',e=>{if(e.target.tagName==='DIALOG')syncVisibility();},true);
@@ -488,7 +437,7 @@
    if(!state.press)return;
    const movement=Math.hypot(e.clientX-state.press.x,e.clientY-state.press.y);
    const second=state.press.second;state.press=null;
-   if(movement>=24||state.play?.consumedHold())return;
+   if(movement>=24)return;
    if(tapDevice||e.pointerType==='touch'||e.pointerType==='pen'||second)state.openOnClick=true;
    else state.tapTimer=setTimeout(()=>{state.tapTimer=0;touchPet();},330);
   });
@@ -509,15 +458,13 @@
   doc.addEventListener('visibilitychange',syncVisibility);
   root.addEventListener('focus',syncVisibility);
   root.addEventListener('resize',()=>{
-   state.play?.reset();
    state.position=null;state.path=null;state.obstaclesAt=0;state.nextRouteAt=0;
    delete state.flight.dataset.positioned;
    syncVisibility();
   });
   const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)');
-  reduced?.addEventListener?.('change',()=>{state.play?.reset();syncVisibility();});
+  reduced?.addEventListener?.('change',()=>{syncVisibility();});
   landing.addEventListener('scroll',()=>{
-   state.play?.scroll();
    state.obstaclesAt=0;state.nextRouteAt=0;
    if(reduced?.matches)syncVisibility();
   },{passive:true});

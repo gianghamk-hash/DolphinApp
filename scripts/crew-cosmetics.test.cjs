@@ -44,11 +44,10 @@ test('premium animations are accessible and contained on narrow/mobile screens',
 });
 
 const rankingHTML=read('ranking/index.html');
-const online=read('staff-online.js');
 const worker=read('service-worker.js');
 test('V3 rarity makes each equipped avatar visually distinct on every surface',()=>{
  assert.match(css,/CREW CLUB LEGENDARY FRAMES V3/);
- for(const name of ['hero-avatar','level-avatar','leader-tile-icon','dolphin-staff-avatar','drr-frame','sow-avatar']){
+ for(const name of ['hero-avatar','level-avatar','leader-tile-icon','dolphin-staff-avatar','drr-frame']){
   assert.ok(css.includes('.'+name),'V3 must style '+name);
  }
  for(const key of ['bronze','silver','gold','mythic']){
@@ -57,16 +56,8 @@ test('V3 rarity makes each equipped avatar visually distinct on every surface',(
  assert.match(css,/--crew-fx-glyph:"♛"/);
  assert.match(css,/--crew-fx-glyph:"✧"/);
  assert.match(css,/crew-v3-orbit/);
- assert.match(css,/#staffOnlineWidget\.open \.sow-avatar\[data-frame="mythic"\]/);
  assert.match(css,/#section-level:not\(\[style\*="none"\]\) \.level-avatar\[data-frame="mythic"\]/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
-});
-test('online people use linked Staff ID directory for equipped frame and title',()=>{
- assert.match(online,/function onlineCosmetics\(staff\)/);
- assert.match(online,/staff\.staffId\s*\?\s*window\.DolphinAvatars\?\.profile\?\./);
- assert.match(online,/data-frame="'\+effect\.frame/);
- assert.match(online,/sow-title/);
- assert.match(online,/DolphinAvatars\?\.subscribe\?\.\(renderList\)/);
 });
 test('all ranking tabs and the Emperor read a shared equipped frame',()=>{
  assert.match(ranking,/function equippedFrame\(person\)/);
@@ -104,7 +95,6 @@ test('V4 ring satellites have different physical counts and opposite directions'
  assert.match(avatarJs,/decorateFrames\(\);/);
  assert.match(profile,/window\.DolphinFrameFX\?\.refresh\?\.\(\)/);
  assert.match(ranking,/window\.DolphinFrameFX\?\.refresh\?\.\(\)/);
- assert.match(online,/window\.DolphinFrameFX\?\.refresh\?\.\(\)/);
 });
 
 
@@ -166,21 +156,19 @@ test('every public crew surface supports new frames, motions and real mythical r
  const avatar=read('dolphin-avatars.js');
  const rank=read('ranking/staff-prestige-ranking.js');
  const rankingPage=read('ranking/index.html');
- const online=read('staff-online.js');
  const landing=read('royal-leaders.js');
  for(const id of ['emerald','sapphire','nebula']){
-  for(const source of [avatar,rank,rankingPage,online,landing])assert.ok(source.includes(id),id+' missing in crew renderer');
+  for(const source of [avatar,rank,rankingPage,landing])assert.ok(source.includes(id),id+' missing in crew renderer');
  }
  for(const id of ['comet','tide','vortex','phoenix','supernova']){
   assert.ok(landing.includes(id),id+' missing in podium allowlist');
   assert.ok(css.includes('data-avatar-motion="'+id+'"'),id+' missing live CSS');
  }
  assert.ok(rank.includes('avatar.dataset.avatarMotion=p.selectedAvatarMotion'),'level board must supply motion');
- assert.match(online,/data-avatar-motion/);
  assert.match(rank,/leader-emperor-avatar'\)\.dataset\.avatarMotion/);
  assert.match(avatar,/const mythicAvatars=new Set/);
  assert.match(avatar,/const royalAvatars=new Set/);
  assert.match(css,/crew-avatar-insignia::before/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
- for(const name of ['.sow-avatar','.drr-frame','.leader-tile-icon'])assert.ok(css.includes(name));
+ for(const name of ['.drr-frame','.leader-tile-icon'])assert.ok(css.includes(name));
 });

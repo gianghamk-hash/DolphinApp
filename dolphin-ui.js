@@ -13,16 +13,10 @@
   /* ============================================================
      CONFIG
      ============================================================ */
-  var FIREBASE_CONFIG = {
-    apiKey: "AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ",
-    authDomain: "dolphin-f6d67.firebaseapp.com",
-    projectId: "dolphin-f6d67"
-  };
-
   var AREAS = [
-    { key:'lounge',     col:'lounge_orders', label:'Lounge',     icon:'🍸', app:'lounge' },
-    { key:'bungalow',   col:'bun_orders',    label:'Bungalow',   icon:'🌴', app:'bungalow' },
-    { key:'restaurant', col:'res_orders',    label:'Restaurant', icon:'🍽️', app:'restaurant' }
+    { key:'lounge', label:'Lounge',     icon:'🍸', app:'lounge' },
+    { key:'bungalow',    label:'Bungalow',   icon:'🌴', app:'bungalow' },
+    { key:'restaurant',    label:'Restaurant', icon:'🍽️', app:'restaurant' }
   ];
 
   var DELAY_MS      = 5 * 60 * 1000;
@@ -53,7 +47,6 @@
     if (p.indexOf('bungalow') >= 0)   return 'bungalow';
     if (p.indexOf('restaurant') >= 0) return 'restaurant';
     if (p.indexOf('ranking') >= 0)    return 'ranking';
-    if (p.indexOf('caro') >= 0)       return 'caro';
     if (p.indexOf('show') >= 0)       return 'show';
     if (p.indexOf('dashboard') >= 0)  return 'manager';
     return 'default';
@@ -478,12 +471,11 @@
     return el;
   }
 
-  var delayedCache = {};
-
   function updateDelayAlert(){
     var total = 0, breakdown = [], topArea = null, topCount = 0;
+    var now=Date.now(), pending=window.dolphinPendingOrderTimes || {};
     AREAS.forEach(function(a){
-      var c = delayedCache[a.key] ? delayedCache[a.key].count : 0;
+      var c = (pending[a.key] || []).filter(function(time){return time > 0 && now - time > DELAY_MS;}).length;
       total += c;
       if (c > 0){
         breakdown.push({ label:a.label, icon:a.icon, count:c, app:a.app });
@@ -511,7 +503,6 @@
     bungalow:   ['🌴', '🥥', '🏝️'],
     restaurant: ['🍽️', '🥂', '✨'],
     ranking:    ['🏆', '👑', '⭐'],
-    caro:       ['🎮', '🎯', '✨'],
     show:       ['🎭', '🌟', '✨'],
     manager:    ['📊', '📈', '✨'],
     default:    ['🌊', '✨', '💫']
@@ -551,56 +542,7 @@
   }
 
   /* ============================================================
-     FIREBASE LISTENERS
-     ============================================================ */
-  function initFirebase(){
-    Promise.all([
-      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
-      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"),
-      import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js")
-    ]).then(function(mods){
-      var fbApp = mods[0], fbAuth = mods[1], fbStore = mods[2];
-      var app;
-      try { app = fbApp.getApp('dolphin-ui'); }
-      catch(e){ app = fbApp.initializeApp(FIREBASE_CONFIG, 'dolphin-ui'); }
-      var auth = fbAuth.getAuth(app);
-      var db   = fbStore.getFirestore(app);
-
-      function onReady(){
-        if (hasLanding() && !isIframe()){
-          listenOrders(fbStore, db);
-        }
-      }
-
-      if (auth.currentUser) onReady();
-      else fbAuth.signInAnonymously(auth).then(onReady).catch(function(err){
-        console.warn('[DolphinUI] auth error:', err);
-      });
-    }).catch(function(err){
-      console.warn('[DolphinUI] Firebase init fail:', err);
-    });
-  }
-
-  function listenOrders(fbStore, db){
-    AREAS.forEach(function(a){
-      fbStore.onSnapshot(fbStore.collection(db, a.col), function(snap){
-        var now = Date.now();
-        var delayed = 0;
-        snap.forEach(function(doc){
-          var o = doc.data() || {};
-          if (o.status === 'pending' && o.timestamp && (now - o.timestamp) > DELAY_MS) delayed++;
-        });
-        delayedCache[a.key] = { count: delayed };
-        updateDelayAlert();
-      }, function(err){
-        console.warn('[DolphinUI] listen error', a.col, err);
-      });
-    });
-    setInterval(updateDelayAlert, ALERT_POLL_MS);
-  }
-
-  /* ============================================================
-     ✅ ẨN WIDGET NHẠC + THÔNG BÁO TRÊN MANAGER.APK
+     ✅ ẨN WIDGET THÔNG BÁO TRÊN MANAGER.APK
      ============================================================ */
   function hideManagerWidgets(){
     if (!isManager()) return;
@@ -610,29 +552,16 @@
       var s = document.createElement('style');
       s.id = 'mgrHideWidgetsStyle';
       s.textContent = [
-        /* Sound widget */
-        '#sound-widget, #soundWidget, .sound-widget,',
-        '#dolphin-sound-widget, #dolphinSoundWidget,',
-        '[data-dolphin="sound-widget"], [data-dolphin="sound"],',
-        '[class*="soundscape-widget"], [class*="sound-widget"],',
         /* Notification toggle */
         '#notif-toggle, #notifToggle, .notif-toggle,',
         '#notification-toggle, #notificationToggle,',
         '.notification-toggle, [data-dolphin="notification"],',
-        '[class*="notif-toggle"], [id*="notif-toggle"],',
-        /* Music play button */
-        '#music-btn, #musicBtn, .music-play-btn,',
-        '#play-music, #playMusicBtn, [data-dolphin="music"],',
-        '[class*="music-play"], [id*="music-play"],',
-        '[id*="musicBtn"], [class*="musicBtn"] {',
+        '[class*="notif-toggle"], [id*="notif-toggle"] {',
         '  display: none !important;',
         '  visibility: hidden !important;',
         '  pointer-events: none !important;',
         '  opacity: 0 !important;',
         '}',
-        /* Sound button dạng chung */
-        'button[onclick*="sound"], button[onclick*="Sound"],',
-        'button[onclick*="music"], button[onclick*="Music"],',
         'button[onclick*="notif"], button[onclick*="Notif"] {',
         '  display: none !important;',
         '}'
@@ -642,12 +571,8 @@
 
     // ─── DOM-based hide với retry (widget render muộn) ───
     var selectors = [
-      '#sound-widget', '#soundWidget', '.sound-widget',
-      '#dolphin-sound-widget', '#dolphinSoundWidget',
       '#notif-toggle', '#notifToggle', '#notification-toggle',
       '.notif-toggle', '.notification-toggle',
-      '#music-btn', '#musicBtn', '#play-music', '#playMusicBtn',
-      '.music-play-btn'
     ];
 
     function hideAll(){
@@ -698,14 +623,16 @@
      ============================================================ */
   function init(){
     if (hasLanding() && !isIframe()){
-      // ✅ Ẩn widget nhạc + thông báo trên Manager.apk
+      // ✅ Ẩn widget thông báo trên Manager.apk
       if (isManager()) hideManagerWidgets();
 
       injectAlertStyles();
       ensureAlertEl();
       // Clean up any stale widget inserted by an older cached Manager script.
       document.getElementById('mgrDash')?.remove();
-      initFirebase();
+      window.addEventListener('dolphin-pending-orders', updateDelayAlert);
+      updateDelayAlert();
+      setInterval(updateDelayAlert, ALERT_POLL_MS);
     } else {
       injectEmptyStates();
     }

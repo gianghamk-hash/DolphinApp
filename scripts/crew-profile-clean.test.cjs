@@ -7,11 +7,11 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 test('Profile retains one Character Card, uses chibi tiles and removes Ocean Journey',()=>{
  const html=read('dolphin-profile.html');
  for(const id of ['crew-profile-banner','staff-progress-card','staff-reward-highlights',
-  'staff-daily-card','devices-dialog','rewards-dialog','profile-edit-dialog',
-  'style-dialog','crew-admin-sandbox','crew-manager-approvals','crew-daily-dialog']){
+  'devices-dialog','rewards-dialog','profile-edit-dialog',
+  'style-dialog','crew-admin-sandbox','crew-manager-approvals']){
    assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,'Missing/duplicated '+id);
  }
- assert.equal((html.match(/data-crew-tile=/g)||[]).length,8);
+ assert.equal((html.match(/data-crew-tile=/g)||[]).length,7);
  assert.match(html,/data-open-dialog="devices-dialog"/);
  assert.match(html,/href=".\/ranking\/index\.html#level"/);
  assert.match(html,/data-open-dialog="rewards-dialog"/);

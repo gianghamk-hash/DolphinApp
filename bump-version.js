@@ -32,7 +32,6 @@ const HTML_FILES = [
   'dolphin-show.html',
   'dolphin-profile.html',
   'ranking/index.html',
-  'caro/index.html',
 ];
 
 /* Regex match ?v= trong script/link tag */

@@ -28,6 +28,8 @@ for(const name of ['index.html','dolphin-profile.html'])
     .find(id=>rules.offer(id,today,9,''));
   assert.ok(owner,'at least one deterministic cosmetic treasure is available today');
   const page=await context.newPage(),errors=[];
+  // Park the companion so pointer tests can target a stationary control.
+  await page.emulateMedia({reducedMotion:'reduce'});
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin+'/index.html');
   await page.evaluate(id=>{
@@ -37,11 +39,10 @@ for(const name of ['index.html','dolphin-profile.html'])
    window.DolphinPrestige={getMine:()=>window.progress,call:()=>{throw Error('Pet cannot mutate XP')}};
    document.documentElement.classList.add('dolphin-access-allowed');
   },owner);
-  for(const script of ['crew-dolphin-brief.js','crew-dolphin-wardrobe.js','crew-dolphin-wheel.js','crew-dolphin-companion.js','crew-dolphin-play.js','crew-dolphin-landing.js','crew-dolphin-living.js'])
+  for(const script of ['crew-dolphin-brief.js','crew-dolphin-wardrobe.js','crew-dolphin-wheel.js','crew-dolphin-companion.js','crew-dolphin-landing.js','crew-dolphin-living.js'])
    await page.addScriptTag({url:origin+'/'+script});
   const wheel=page.locator('.dcl-wheel'),pet=page.locator('.dcl-flight');
-  const stage=page.locator('#dolphinLandingCompanion'),ball=stage.locator('.dcl-water-ball');
-  const play=page.getByRole('button',{name:'Chuyền bóng nước',exact:true});
+  const stage=page.locator('#dolphinLandingCompanion');
   assert.equal(await page.locator('.dcl-living-landing').count(),0);
   assert(await wheel.isHidden());
   async function openWheel(){
@@ -51,9 +52,10 @@ for(const name of ['index.html','dolphin-profile.html'])
   }
   await pet.waitFor({state:'visible'});await pet.hover();await pet.click();await page.waitForTimeout(370);assert(await wheel.isHidden(),'one desktop mouse click keeps the wheel closed');
   await openWheel();
-  assert.equal(await wheel.locator('.dcl-wheel-item img').count(),8);
+  assert.equal(await wheel.locator('.dcl-wheel-item img').count(),7);
+  assert.equal(await wheel.getByRole('button',{name:'Chuyền bóng nước',exact:true}).count(),0);
   await page.keyboard.press('ArrowRight');
-  assert.equal(await wheel.locator(':focus').getAttribute('data-key'),'play');
+  assert.equal(await wheel.locator(':focus').getAttribute('data-key'),'pose');
   await page.mouse.move(388,840);await page.waitForTimeout(350);
   await page.screenshot({path:path.join(output,'dolphin-wheel-mobile.png')});
   await wheel.getByRole('button',{name:'Đặt tên cho linh thú'}).click();
@@ -69,49 +71,6 @@ for(const name of ['index.html','dolphin-profile.html'])
   await openWheel();await wheel.getByRole('button',{name:'Chọn trạng thái'}).click();
   await wheel.getByRole('button',{name:'Thư thái'}).click();
   assert.equal(await pet.getAttribute('data-mood'),'calm');
-  await openWheel();
-  async function phase(value){
-   try{
-    await page.waitForFunction(p=>document.querySelector('#dolphinLandingCompanion').dataset.play===p,value,{timeout:12000});
-   }catch(error){
-    const info=await stage.evaluate(el=>({
-     phase:el.dataset.play,hidden:el.hidden,passes:el.querySelector('.dcl-water-ball').dataset.hits,
-     scroll:el.parentElement.scrollTop,status:document.querySelector('.dcl-bubble-text').textContent
-    }));
-    throw new Error('Waiting for '+value+' '+JSON.stringify(info),{cause:error});
-   }
-  }
-  await play.click();
-  await phase('ready');
-  for(let pass=1;pass<=3;pass++){
-   assert.equal(await ball.getAttribute('data-hits'),String(pass-1));
-   const target=await ball.boundingBox();
-   await ball.click();
-   if(pass===1){
-    // Simulate newly laid-out landing content taking the original catching spot.
-    await page.evaluate(box=>{
-     const obstacle=document.createElement('div');
-     obstacle.id='late-card';obstacle.className='area-card';
-     obstacle.style.cssText='position:fixed;width:32px;height:32px;min-height:0;padding:0;left:'+box.x+'px;top:'+box.y+'px';
-     document.getElementById('landing').append(obstacle);
-    },target);
-   }
-   await phase(pass===3?'finale':'ready');
-   if(pass===1)await page.locator('#late-card').evaluate(el=>el.remove());
-  }
-  assert(await stage.locator('.dcl-signature').isVisible(),'third return draws the signature');
-  await page.waitForTimeout(1150);
-  await page.screenshot({path:path.join(output,'living-eternal-constellation.png')});
-  await page.evaluate(()=>document.getElementById('orderNotif').classList.add('show'));
-  assert(await ball.isHidden() && await stage.locator('.dcl-signature').isHidden(),'urgent alerts stop play');
-  await page.evaluate(()=>document.getElementById('orderNotif').classList.remove('show'));
-  await page.emulateMedia({reducedMotion:'reduce'});
-  await pet.focus();await page.keyboard.press('Enter');await play.click();
-  await phase('ready');
-  for(let i=0;i<3;i++)await page.keyboard.press('Enter');
-  await phase('finale');
-  assert.equal(await pet.evaluate(el=>el===document.activeElement),true,'keyboard focus returns to the game launcher');
-  await page.emulateMedia({reducedMotion:'no-preference'});
   await openWheel();await page.getByRole('button',{name:'Biểu diễn Eternal Ocean'}).click();
   assert(await page.locator('.dcl-living-scene[data-skill="eternal"]').isVisible());
   assert.match(await page.locator('.dcl-bubble-text').innerText(),/Eternal Ocean/);
@@ -181,7 +140,7 @@ for(const name of ['index.html','dolphin-profile.html'])
    window.DolphinPrestige={getMine:()=>({employeeId:'DOL-0001',xp:15,level:10})};
    document.documentElement.classList.add('dolphin-access-allowed');
   });
-  for(const file of ['companion','wardrobe','brief','wheel','play','landing','living'])
+  for(const file of ['companion','wardrobe','brief','wheel','landing','living'])
    await friend.addScriptTag({url:origin+'/crew-dolphin-'+file+'.js'});
   const flight=friend.locator('.dcl-flight'),menu=friend.locator('.dcl-wheel');
   await friend.clock.runFor(6000);
@@ -214,7 +173,7 @@ for(const name of ['index.html','dolphin-profile.html'])
     window.DolphinPrestige={getMine:()=>({employeeId:'DOL-0001',xp:15,level:10})};
     document.documentElement.classList.add('dolphin-access-allowed');
    },device);
-   for(const file of ['companion','wheel','play','landing','living'])await installed.addScriptTag({url:origin+'/crew-dolphin-'+file+'.js'});
+   for(const file of ['companion','wheel','landing','living'])await installed.addScriptTag({url:origin+'/crew-dolphin-'+file+'.js'});
    await installed.locator('.dcl-flight').click();
    await installed.locator('.dcl-wheel[open]').waitFor({state:'visible',timeout:4000});
    await installed.close();

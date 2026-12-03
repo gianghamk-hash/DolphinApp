@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script src="./order-history.js"></script>
 <script src="dolphin-alerts.js?v=1.1.158"></script>
 <meta charset="UTF-8">
 <script src="./dolphin-navigation.js?v=1.1.158" defer></script>
@@ -65,7 +66,6 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
 <script src="master.js" defer></script>
 <script src="staff-sync.js" defer></script>
 <script src="theme-system.js?v=1.1.158" defer></script>
-<script src="staff-online.js?v=crew-global-v9" defer></script>
 <script src="dolphin-ui.js?v=1.1.158" defer></script>
 
 <script src="./staff-id.js?v=crew-operational-auth-v1" defer></script>
@@ -1499,7 +1499,7 @@ window.executeSystemReset = async function(){
   if(!db) return;
   const date = document.getElementById('archive-date').value;
   const shift = document.getElementById('archive-shift').value;
-  if(!date){ window.showToast("Chọn ngày!","⚠️"); return; }
+  if(!DolphinOrderHistory.includes(date)){ window.showToast("Chọn ngày!","⚠️"); return; }
   document.getElementById('modal-reset').classList.add('hidden');
   window.showToast("Đang lưu trữ...","☁️");
   try{
@@ -1508,7 +1508,7 @@ window.executeSystemReset = async function(){
     const orders=[], tables={};
     oSnap.forEach(d=>orders.push(d.data()));
     tSnap.forEach(d=>{ tables[d.id] = d.data(); });
-    if(orders.length || Object.keys(tables).length){ await addDoc(collection(db,'lounge_history_sessions'),{date, shift, timestamp:Date.now(), expireAt:Timestamp.fromMillis(Date.now()+90*86400000), orders, tables}); }
+    if(orders.length || Object.keys(tables).length){ await addDoc(collection(db,'lounge_history_sessions'),{date, shift, timestamp:Date.now(), expireAt:Timestamp.fromMillis(DolphinOrderHistory.expiresAt(date)), orders, tables}); }
     const del = [];
     oSnap.forEach(d=>del.push(deleteDoc(d.ref)));
     const cSnap = await getDocs(collection(db,'lounge_calls'));
@@ -1524,7 +1524,7 @@ let loungeHistoryCursor=null,loungeHistoryKey='';
 window.fetchHistoryData = async function(next=false){
   if(!db) return;
   const date = document.getElementById('history-search-date').value;
-  if(date&&Date.parse(date+'T23:59:59')<Date.now()-30*86400000){window.showToast('Lịch sử trực tiếp chỉ tra cứu 30 ngày gần nhất','⚠️');return;}
+  if(date&&!DolphinOrderHistory.includes(date)){window.showToast('Lịch sử trực tiếp chỉ tra cứu 5 ngày gần nhất','⚠️');return;}
   const shift = document.getElementById('history-search-shift').value;
   const sTable = (document.getElementById('history-search-table').value||'').trim().toUpperCase();
   const c = document.getElementById('history-cards-container');

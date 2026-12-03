@@ -19,16 +19,12 @@ const CACHE_URLS = [
   BASE + '/crew-dolphin-companion.css?v=smooth-v2',
   BASE + '/crew-dolphin-companion.js?v=smooth-v2',
   BASE + '/crew-dolphin-landing.css?v=vn-companion-v1',
-  BASE + '/crew-dolphin-play.js?v=play-v1',
   BASE + '/crew-dolphin-landing.js?v=vn-companion-v1',
   BASE + '/crew-dolphin-wheel.css?v=wheel-v1',
   BASE + '/crew-dolphin-wheel.js?v=wheel-v1',
   BASE + '/crew-dolphin-wardrobe.js?v=wheel-v1',
   BASE + '/crew-dolphin-brief.js?v=vn-companion-v1',
   BASE + '/crew-dolphin-landing-3d.js?v=rig-v3',
-  BASE + '/assets/dolphin-forms-v3.glb',
-  BASE + '/vendor/dolphin-three-r180.js',
-  BASE + '/assets/dolphin-wheel/ball.png',
   BASE + '/assets/dolphin-wheel/chat.png',
   BASE + '/assets/dolphin-wheel/collection.png',
   BASE + '/assets/dolphin-wheel/flower.png',
@@ -78,18 +74,12 @@ const CACHE_URLS = [
   BASE + '/dolphin-table-signs.js?v=word-print-20261114',
   BASE + '/dolphin-table-signs.js?v=bungalow-print-v1',
   BASE + '/assets/dolphin-table-sign-word.png',
+  BASE + '/order-history.js',
   BASE + '/dolphin-bungalow.html',
   BASE + '/dolphin-lounge.html',
   BASE + '/dolphin-restaurant.html',
   BASE + '/dolphin-show.html',
   BASE + '/dolphin-profile.html',
-  BASE + '/giaitri/index.html',
-  BASE + '/giaitri/game-icons.css?v=approved2d-v1',
-  BASE + '/giaitri/assets/dolphin-game-icons-v1.webp',
-  BASE + '/giaitri/games/snake.html',
-  BASE + '/giaitri/games/game2048.html',
-  BASE + '/crew-arcade-proof.js?v=1',
-  BASE + '/crew-arcade-missions.js?v=2',
   BASE + '/staff-profile.css?v=crew-wow-v8',
   BASE + '/crew-character-card.css?v=character-v1',
   BASE + '/crew-character-card.js?v=xp-lock-v4',
@@ -106,7 +96,6 @@ const CACHE_URLS = [
   BASE + '/assets/crew-profile-identity-frame-v2.webp',
   BASE + '/assets/crew-chibi-function-art.svg',
   BASE + '/assets/crew-card-profile.webp',
-  BASE + '/assets/crew-card-daily.webp',
   BASE + '/assets/crew-card-xp.webp',
   BASE + '/assets/crew-card-achievements.webp',
   BASE + '/assets/crew-card-work.webp',
@@ -125,7 +114,6 @@ const CACHE_URLS = [
   BASE + '/royal-leaders.js?v=crew-global-v9',
   BASE + '/ranking/staff-prestige-ranking.js?v=xp-lock-v4',
   BASE + '/ranking/index.html',
-  BASE + '/caro/index.html',
   BASE + '/staff-access.js?v=crew-name-policy-v1',
   BASE + '/staff-access.css?v=approval-20261102',
   BASE + '/staff-sync.js',
@@ -136,9 +124,8 @@ const CACHE_URLS = [
   BASE + '/dolphin-navigation.js?v=1',
   BASE + '/theme-system.js?v=crew-wow-v8',
   BASE + '/avatar-system.js',
-  BASE + '/dolphin-ui.js?v=manager-summary-removed-v3',
+  BASE + '/dolphin-ui.js?v=shared-order-alerts',
   BASE + '/dolphin-clock-extras.js',
-  BASE + '/staff-online.js?v=crew-global-v9',
   BASE + '/logo-dolphin.png',
   BASE + '/sw-config.json'
 ];
@@ -152,7 +139,7 @@ async function loadConfig(){
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     APP_VERSION = data.version || '0.0.0';
-    CACHE_NAME = 'dolphin-v' + APP_VERSION + '-' + Date.now();
+    CACHE_NAME = 'dolphin-v' + APP_VERSION + '-orders';
     configLoaded = true;
     console.log('[SW] Config loaded: v' + APP_VERSION);
     return true;

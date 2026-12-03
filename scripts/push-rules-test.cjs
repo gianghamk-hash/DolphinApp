@@ -12,8 +12,8 @@ const {getGlobalDefaultAccount}=req('./lib/auth');
 const {requireAuth}=req('./lib/requireAuth');
 const {Client}=req('./lib/apiv2');
 const project='dolphin-f6d67';
-const privateCols=['dolphin_push_crew_xp_outbox','dolphin_push_devices','dolphin_push_enrollments','dolphin_push_invites','dolphin_push_dispatches','dolphin_push_future'];
-const legacyCols=['battleship_games','bun_calls','bun_history','bun_orders','bun_tables','caro_games','data','inputs','lounge_calls','lounge_history_sessions','lounge_orders','lounge_tables','mp_rooms','other_legacy_collection','players','ranking','res_calls','res_history','res_orders','res_settings','res_tables','shared_notes','shared_reminders','show_history','show_tables','staff_online','staff_profiles','xiangqi_games'];
+const privateCols=['dolphin_push_crew_xp_outbox','dolphin_push_devices','dolphin_push_enrollments','dolphin_push_invites','dolphin_push_dispatches','dolphin_push_future','caro_games','mp_rooms','game_scores','battleship_games','xiangqi_games','staff_online'];
+const legacyCols=['bun_calls','bun_history','bun_orders','bun_tables','data','inputs','lounge_calls','lounge_history_sessions','lounge_orders','lounge_tables','other_legacy_collection','players','ranking','res_calls','res_history','res_orders','res_settings','res_tables','shared_notes','shared_reminders','show_history','show_tables','staff_profiles'];
 const cases=[];
 function add(collection,method,auth,expectation,nested=false){
   const suffix=method==='list'?collection:collection+'/rules-audit-fixture'+(nested?'/nested/rules-audit-fixture':'');

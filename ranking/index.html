@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script src="../order-history.js"></script>
 <meta charset="UTF-8">
 <script src="../dolphin-navigation.js?v=1.1.158" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -103,7 +104,7 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 <main class="max-w-3xl mx-auto px-4 pt-5">
 
   <div class="week-bar">
-    <div class="label">📅 Tuần hiện tại (giờ Việt Nam)</div>
+    <div class="label">📅 Tuần hiện tại · Lịch sử tối đa 5 ngày (giờ Việt Nam)</div>
     <div class="value" id="week-range">Đang tải...</div>
     <div class="stat" id="week-stat"></div>
   </div>
@@ -182,7 +183,7 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 
 const firebaseConfig = {
@@ -366,7 +367,7 @@ try {
       state.showTables = obj;
       renderAll();
     });
-    onSnapshot(collection(db, 'show_history'), snap => {
+    onSnapshot(query(collection(db, 'show_history'), where('date', '>=', DolphinOrderHistory.firstDate())), snap => {
       const arr=[];
       snap.forEach(d=>arr.push({id:d.id,...d.data()}));
       state.showHistory=arr;
@@ -392,19 +393,19 @@ try {
     });
 
     /* ════════ NEW: LẮNG NGHE LỊCH SỬ ĐÓNG CA ════════ */
-    onSnapshot(collection(db, 'lounge_history_sessions'), snap => {
+    onSnapshot(query(collection(db, 'lounge_history_sessions'), where('date', '>=', DolphinOrderHistory.firstDate())), snap => {
       const arr = [];
       snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
       state.loungeHistory = arr;
       renderAll();
     });
-    onSnapshot(collection(db, 'bun_history'), snap => {
+    onSnapshot(query(collection(db, 'bun_history'), where('date', '>=', DolphinOrderHistory.firstDate())), snap => {
       const arr = [];
       snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
       state.bunHistory = arr;
       renderAll();
     });
-    onSnapshot(collection(db, 'res_history'), snap => {
+    onSnapshot(query(collection(db, 'res_history'), where('date', '>=', DolphinOrderHistory.firstDate())), snap => {
       const arr = [];
       snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
       state.resHistory = arr;
@@ -536,7 +537,6 @@ function renderRevenue(){
   const data = calcRevenue();
   const rewards = window.DolphinRankRewards;
   if(rewards) rewards.publishCategory('revenue',data,state.weekStart);
-  sendLeaders();
   if (!data.length){
     list.innerHTML = '<div class="empty">Chưa có doanh thu trong tuần này</div>';
     return;
@@ -622,7 +622,6 @@ function renderPoints(){
   const data = calcPoints();
   const rewards=window.DolphinRankRewards;
   if(rewards) rewards.publishCategory('work',data,state.weekStart);
-  sendLeaders();
   if (!data.length){
     list.innerHTML = '<div class="empty">Chưa có dữ liệu công việc trong tuần này</div>';
     return;
@@ -657,10 +656,6 @@ function renderWeekStat(){
 }
 
 /* ════════ RENDER ════════ */
-function sendLeaders(){
- const r=window.DolphinRankRewards;if(!r||window.parent===window)return;
- try{window.parent.postMessage({type:'dolphin-rank-leaders',revenue:r.current('revenue'),work:r.current('work')},location.origin);}catch(e){}
-}
 function renderHall(){
  const el=document.getElementById('rank-hall-body'),r=window.DolphinRankRewards;
  if(!el||!r)return;
@@ -671,7 +666,6 @@ window.DolphinAvatars?.subscribe?.(()=>renderAll());
 window.addEventListener('dolphin-prestige-updated',()=>renderAll());
 function renderAll(){
  renderWeekStat();
- // Both leaderboards publish on every Firestore snapshot, independent of active tab.
  renderRevenue();
  renderPoints();
  renderHall();

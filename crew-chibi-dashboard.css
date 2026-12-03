@@ -123,7 +123,6 @@ body:has(.crew-chibi-heading) main{
  width:min(94vw,560px);max-height:88dvh;box-shadow:0 20px 80px #001833af}
 .crew-chibi-dialog .dialog-head{margin-bottom:12px}
 .crew-chibi-dialog .dialog-head h2{color:#ffdc91}
-.crew-chibi-dialog .daily-missions{margin:0;padding:13px;background:#092a52}
 .crew-chibi-detail{border:1px solid #ffffff22;border-radius:13px;background:#12345d;padding:15px;
  color:#d8effa;line-height:1.7;font-size:13px;display:grid;gap:10px}
 .crew-chibi-detail strong{color:#ffe4a5}

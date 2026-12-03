@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.164",
+      "releaseDate": "2026-12-03T14:24:34.651Z",
+      "summary": "Resolve guest nationalities with an offline flag library (#305)",
+      "details": [
+        "Resolve guest nationalities with an offline flag library (#305)"
+      ]
+    },
+    {
       "version": "1.1.163",
       "releaseDate": "2026-12-03T14:03:20.148Z",
       "summary": "Make avatar sync manual and keep booking notes off Gemini (#304)",
@@ -390,14 +398,6 @@
       "summary": "perf(games): Sprint 2 Snake interpolation and selective TFT rendering (#260)",
       "details": [
         "perf(games): Sprint 2 Snake interpolation and selective TFT rendering (#260)"
-      ]
-    },
-    {
-      "version": "1.1.114",
-      "releaseDate": "2026-11-12T05:16:02.276Z",
-      "summary": "perf(games): Sprint 1 multiplayer queues, ACK metrics and input replay (#259)",
-      "details": [
-        "perf(games): Sprint 1 multiplayer queues, ACK metrics and input replay (#259)"
       ]
     }
   ]

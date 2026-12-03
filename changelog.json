@@ -1,34 +1,26 @@
 {
-  "version": "1.1.164",
-  "previousVersion": "1.1.163",
-  "commit": "306e595",
-  "previousCommit": "03fe5ad",
-  "buildDate": "2026-12-03T14:24:34.651Z",
-  "summary": "Resolve guest nationalities with an offline flag library (#305)",
+  "version": "1.1.165",
+  "previousVersion": "1.1.164",
+  "commit": "1914ac2",
+  "previousCommit": "306e595",
+  "buildDate": "2026-12-03T23:20:27.800Z",
+  "summary": "Settle staff XP at midnight and publish rankings at noon (#306)",
   "changes": {
-    "totalCommits": 386,
-    "filesChanged": 16,
+    "totalCommits": 387,
+    "filesChanged": 42,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Resolve guest nationalities with an offline flag library (#305)"
+    "Settle staff XP at midnight and publish rankings at noon (#306)"
   ],
   "fileChanges": [
     {
-      "file": ".github/workflows/dolphin-guest-special-tests.yml",
+      "file": ".github/workflows/staff-xp-secure-production.yml",
       "type": "update"
     },
     {
-      "file": ".github/workflows/guest-ai-production.yml",
-      "type": "update"
-    },
-    {
-      "file": "assets/flags/atlas-v1.png",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-guest-flags.js",
+      "file": "dolphin-bungalow.html",
       "type": "update"
     },
     {
@@ -36,47 +28,159 @@
       "type": "update"
     },
     {
-      "file": "functions/guest-country-codes.json",
+      "file": "dolphin-lounge.html",
       "type": "update"
     },
     {
-      "file": "functions/guest-nationalities.js",
+      "file": "dolphin-profile.html",
       "type": "update"
     },
     {
-      "file": "functions/guest-nationalities.test.cjs",
+      "file": "dolphin-restaurant.html",
       "type": "update"
     },
     {
-      "file": "functions/guest-note-summary.js",
+      "file": "dolphin-show.html",
       "type": "update"
     },
     {
-      "file": "functions/guest-note-summary.test.cjs",
+      "file": "functions/index.js",
       "type": "update"
     },
     {
-      "file": "scripts/build-guest-flag-atlas.cjs",
+      "file": "functions/staff-daily-sync.js",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-guest-entry-browser.cjs",
+      "file": "functions/staff-daily-sync.test.cjs",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-guest-flags.test.cjs",
+      "file": "functions/staff-id.test.js",
       "type": "update"
     },
     {
-      "file": "scripts/prepare-guest-ai-deploy.cjs",
+      "file": "functions/staff-manager-adjustments.js",
       "type": "update"
     },
     {
-      "file": "service-worker.js",
+      "file": "functions/staff-manager-adjustments.test.cjs",
       "type": "update"
     },
     {
-      "file": "staff-id.js",
+      "file": "functions/staff-prestige.js",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-prestige.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-profile.js",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-ranking-calculations.cjs",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-xp-actions.js",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-xp-actions.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-xp-reconcile.js",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-xp-reconcile.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "index.html",
+      "type": "update"
+    },
+    {
+      "file": "manager-apk-profile.js",
+      "type": "update"
+    },
+    {
+      "file": "rank-rewards.test.js",
+      "type": "update"
+    },
+    {
+      "file": "ranking/index.html",
+      "type": "update"
+    },
+    {
+      "file": "ranking/ranking-theme.test.js",
+      "type": "update"
+    },
+    {
+      "file": "ranking/staff-prestige-ranking.js",
+      "type": "update"
+    },
+    {
+      "file": "ranking/work-points.test.js",
+      "type": "update"
+    },
+    {
+      "file": "royal-leaders.js",
+      "type": "update"
+    },
+    {
+      "file": "scripts/avatar-sync-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/crew-cosmetics.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/crew-v5.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/landing-level-podium-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/landing-level-podium.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/order-alerts-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/prepare-staff-ascension-deploy.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/staff-operational-auth.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/staff-prestige-client.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "staff-admin-profile.js",
+      "type": "update"
+    },
+    {
+      "file": "staff-prestige-client.js",
+      "type": "update"
+    },
+    {
+      "file": "staff-prestige-profile.js",
+      "type": "update"
+    },
+    {
+      "file": "staff-xp-manager.js",
       "type": "update"
     }
   ]

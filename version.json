@@ -1,7 +1,7 @@
 {
-  "version": "1.1.158",
-  "buildDate": "2026-11-30T03:16:04.958Z",
-  "commit": "a49b91d",
-  "notes": "Delete nul",
+  "version": "1.1.159",
+  "buildDate": "2026-12-03T11:34:43.294Z",
+  "commit": "2be88b9",
+  "notes": "Merge pull request #300 from gianghamk-hash/codex/reduce-cloud-costs",
   "forceUpdate": false
 }

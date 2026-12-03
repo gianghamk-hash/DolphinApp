@@ -20,8 +20,6 @@ for(const prefix of ['', '/DolphinApp']){
  test('back destinations stay within site prefix '+prefix,()=>{
   const base='https://example.test'+prefix+'/';
   assert.equal(backTarget(base+'ranking/index.html',base+'dolphin-navigation.js'),base);
-  assert.equal(backTarget(base+'giaitri/games/snake.html',base+'dolphin-navigation.js'),base+'giaitri/index.html');
-  assert.equal(backTarget(base+'giaitri/games/tactics-online/index.html',base+'dolphin-navigation.js'),base+'giaitri/index.html');
  });
 }
 test('PWA icons, scope and start URL resolve at either deployment prefix',()=>{

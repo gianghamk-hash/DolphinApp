@@ -91,7 +91,6 @@
 </section>
 <nav class="crew-chibi-grid" aria-label="Chức năng hồ sơ nhân viên">
   <button type="button" class="crew-chibi-tile" data-crew-tile="profile" data-open-dialog="profile-edit-dialog"><span class="crew-chibi-art" style="--art-x:0.000000%;--art-y:0%" aria-hidden="true"></span><strong>Hồ sơ cá nhân</strong><small>My profile</small></button>
-  <button type="button" class="crew-chibi-tile" data-crew-tile="daily" data-open-dialog="crew-daily-dialog"><span class="crew-chibi-art" style="--art-x:33.333333%;--art-y:0%" aria-hidden="true"></span><strong>Nhiệm vụ hằng ngày</strong><small>Daily missions</small><span id="crew-chibi-daily-count" class="crew-chibi-pill" aria-label="Số nhiệm vụ hoàn thành">—</span></button>
   <button type="button" class="crew-chibi-tile" data-crew-tile="xp" data-open-dialog="crew-xp-dialog"><span class="crew-chibi-art" style="--art-x:66.666667%;--art-y:0%" aria-hidden="true"></span><strong>Điểm XP &amp; Cấp độ</strong><small>XP &amp; Level</small></button>
   <button type="button" class="crew-chibi-tile" data-crew-tile="achievements" data-open-dialog="crew-achievements-dialog"><span class="crew-chibi-art" style="--art-x:100.000000%;--art-y:0%" aria-hidden="true"></span><strong>Thành tích</strong><small>Achievements</small></button>
   <button type="button" class="crew-chibi-tile" data-crew-tile="work" data-open-dialog="crew-work-dialog"><span class="crew-chibi-art" style="--art-x:0.000000%;--art-y:100%" aria-hidden="true"></span><strong>Lịch sử công việc</strong><small>Work history</small></button>
@@ -108,21 +107,9 @@
   <div class="crew-chibi-week-stats">
    <div><span>★ XP hiện tại</span><strong id="crew-chibi-current-xp">—</strong></div>
    <div><span>◈ Cấp độ</span><strong id="crew-chibi-current-level">—</strong></div>
-   <div><span>✓ Nhiệm vụ hôm nay</span><strong id="crew-chibi-current-daily">—</strong></div>
   </div>
  </section>
  <div id="staff-reward-highlights" class="reward-highlights" hidden aria-hidden="true"></div>
-<dialog id="crew-daily-dialog" class="crew-chibi-dialog" aria-labelledby="crew-daily-title">
- <div class="dialog-head"><h2 id="crew-daily-title">📋 Nhiệm vụ hằng ngày</h2><button type="button" class="icon-button" data-close-dialog aria-label="Đóng nhiệm vụ">✕</button></div>
- <section class="card daily-missions" id="staff-daily-card" aria-labelledby="staff-daily-title">
- <div class="section-line"><div><p class="eyebrow">Dolphin Crew Club · 00:00 reset</p><h2 id="staff-daily-title"><span class="crew-2d-icon" data-icon="xp" aria-hidden="true"></span>Nhiệm vụ hằng ngày</h2></div><span id="staff-daily-counter" class="level-tag">0/8</span></div>
- <p class="hint">Mỗi nhiệm vụ chỉ nhận XP một lần trong ngày (giờ Việt Nam). Nhiệm vụ công việc tự hoàn thành qua Staff ID đã duyệt. Nhiệm vụ game cộng XP khi điểm số được máy chủ xác thực.</p>
- <div class="daily-stats"><span id="staff-daily-streak">🔥 Chuỗi điểm danh: —</span><span id="staff-daily-earned">⭐ +0 XP hôm nay</span></div>
- <div class="daily-track" role="progressbar" aria-label="Tiến độ nhiệm vụ hằng ngày" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" id="staff-daily-track"><span id="staff-daily-fill"></span></div>
- <div id="staff-daily-list" class="daily-list" aria-live="polite"><p class="hint">Đang tải nhiệm vụ…</p></div>
- <p id="staff-daily-message" class="hint daily-message" role="status" aria-live="polite"></p>
-</section>
- </dialog>
  <dialog id="crew-xp-dialog" class="crew-chibi-dialog" aria-labelledby="crew-xp-title">
   <div class="dialog-head"><h2 id="crew-xp-title">⭐ Điểm XP &amp; Cấp độ</h2><button type="button" class="icon-button" data-close-dialog aria-label="Đóng">✕</button></div>
   <div class="crew-chibi-detail"><p id="crew-dashboard-xp-detail" aria-live="polite">Đang tải XP theo Staff ID…</p><p id="crew-dashboard-next-detail"></p><button class="secondary full" type="button" data-crew-dialog-switch="rewards-dialog">Xem mốc phần thưởng</button></div>
@@ -169,7 +156,6 @@
   <a href="./index.html">⌂<span>Trang chủ</span></a>
   <a href="./dolphin-guests.html">♧<span>Khách hàng</span></a>
   <a href="./dolphin-restaurant.html">♨<span>Order</span></a>
-  <a href="./giaitri/index.html">🎮<span>Giải trí</span></a>
  </nav>
 <p class="page-note">Dolphin Crew Club chỉ để vui chơi và mở khóa trải nghiệm. Không liên quan đến lương, thưởng hoặc đánh giá công việc.</p>
 </main>

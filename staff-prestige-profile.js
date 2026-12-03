@@ -230,84 +230,6 @@ function renderThemes(){
  }
 }
 
-// Daily quests use the same server-confirmed identity and progress as Level/XP.
-let dailyCheckinBusy=false;
-function showDailyStatus(message,error=false){
- const node=$('staff-daily-message');
- if(node){node.textContent=message;node.dataset.error=String(error);}
-}
-function dailyElement(tag,value,className){
- return element(tag,value,className);
-}
-function renderDailyMissions(){
- const list=$('staff-daily-list');
- if(!list)return;
- list.replaceChildren();
- const daily=mine?.dailyMissions;
- if(daily?.dailyXPAdjustment<0)showDailyStatus('✅ Đã sửa điểm danh về mức gốc: điều chỉnh '+fmt(daily.dailyXPAdjustment)+' XP của hôm nay.');
- else if(daily?.dailyTopUpXP>0)showDailyStatus('✅ Đã tự động bù +'+fmt(daily.dailyTopUpXP)+' XP cho các nhiệm vụ công việc hôm nay.');
- if(!daily||!Array.isArray(daily.tasks)){
-  const empty=dailyElement('p',mine?'Máy chủ đang cập nhật nhiệm vụ hằng ngày. Vui lòng thử lại.':'Đăng ký và xác minh Staff ID để nhận nhiệm vụ.','hint');
-  list.append(empty);
-  $('staff-daily-counter').textContent='0/8';
-  $('staff-daily-track').setAttribute('aria-valuenow','0');
-  $('staff-daily-fill').style.width='0%';
-  $('staff-daily-streak').textContent='🔥 Chuỗi điểm danh: —';
-  $('staff-daily-earned').textContent='⭐ +0 XP hôm nay';
-  return;
- }
- const count=Math.max(0,Math.min(daily.total||8,Number(daily.completedCount)||0));
- $('staff-daily-counter').textContent=count+'/'+(daily.total||8);
- $('staff-daily-fill').style.width=(100*count/(daily.total||8))+'%';
- $('staff-daily-track').setAttribute('aria-valuenow',String(count));
- $('staff-daily-streak').textContent='🔥 Chuỗi: '+daily.streak+' ngày · Kỷ lục '+daily.bestStreak;
- $('staff-daily-earned').textContent='⭐ +'+fmt(daily.todayXP)+' XP hôm nay';
- for(const task of daily.tasks){
-  const item=dailyElement('div',undefined,'daily-task');item.dataset.done=String(task.done);
-  const icon=dailyElement('span',undefined,'daily-task-icon crew-2d-icon');
-   icon.dataset.icon=({checkin:'rank',order_completed:'level',bungalow_opened:'identity',
-    lounge_opened:'device',order_received:'xp',avatar_changed:'profile',
-    snake_100:'xp',game2048_1000:'reward'})[task.id]||'xp';
-  icon.setAttribute('aria-hidden','true');
-  const body=dailyElement('div',undefined,'daily-task-body');
-  body.append(dailyElement('strong',task.title),dailyElement('small',task.description));
-  const right=dailyElement('div',undefined,'daily-task-right');
-  right.append(dailyElement('span','+'+fmt(task.xp)+' XP','daily-task-xp'));
-  if(task.id==='checkin'&&!task.done){
-   const button=dailyElement('button','Điểm danh','daily-task-checkin');
-   button.type='button';button.disabled=dailyCheckinBusy;
-   button.setAttribute('aria-label','Điểm danh để nhận '+fmt(task.xp)+' XP');
-   button.addEventListener('click',()=>void checkInDaily());
-   right.append(button);
-  }else if(['snake_100','game2048_1000'].includes(task.id)&&!task.done){
-    const link=dailyElement('a','Chơi ngay','daily-task-checkin');
-    link.href=task.id==='snake_100'?'./giaitri/games/snake.html':'./giaitri/games/game2048.html';
-    link.setAttribute('aria-label','Chơi '+task.title+' để nhận '+fmt(task.xp)+' XP');
-    right.append(link);
-   }else right.append(dailyElement('span',task.done?'✓ Hoàn thành':'Chưa hoàn thành','daily-task-state'));
-  item.append(icon,body,right);list.append(item);
- }
-}
-async function checkInDaily(){
- if(dailyCheckinBusy||!mine?.employeeId)return;
- dailyCheckinBusy=true;renderDailyMissions();showDailyStatus('Đang xác nhận điểm danh…');
- try{
-  const result=await window.DolphinPrestige.call('staffCheckInDaily',{});
-  if(result?.missions){
-   mine={...mine,dailyMissions:result.missions};
-   renderDailyMissions();
-  }
-  showDailyStatus(result?.awarded
-   ?'🎉 Điểm danh thành công! +'+fmt(result.addedXP)+' XP. Chuỗi hiện tại: '+result.missions.streak+' ngày.'
-   :'Hôm nay đã điểm danh. Hãy quay lại vào ngày mai.');
-  await window.DolphinPrestige.refresh();
- }catch(e){showDailyStatus('Không thể điểm danh: '+String(e.message||e.code||'Lỗi kết nối').slice(0,130),true);}
- finally{dailyCheckinBusy=false;renderDailyMissions();}
-}
-function vietnamToday(){
- return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-}
-
 function renderMine(){
  if(!mine){
   $('staff-level-tag').textContent='LEVEL —';$('staff-next-level').textContent='XP được lưu theo Staff ID';
@@ -328,7 +250,7 @@ function renderMine(){
  $('staff-save-style').disabled=!mine;$('staff-flame-check').disabled=!mine||unlockedLevel()<3;
  $('profile-name').classList.toggle('onflame',!!mine?.nameFlame&&unlockedLevel()>=3);
  $('profile-name').classList.toggle('advanced',!!mine?.nameFlame&&unlockedLevel()>=25);
- renderThemes();renderCosmetics();renderRewards();renderDailyMissions();previewCosmetics();renderFxGallery();renderAdminSandbox();
+ renderThemes();renderCosmetics();renderRewards();previewCosmetics();renderFxGallery();renderAdminSandbox();
 }
 function renderAdminSandbox(){
  const panel=$('crew-admin-sandbox');
@@ -396,7 +318,6 @@ function init(){
  $('admin-test-xp-add')?.addEventListener('click',()=>void adminTestXP('add',Number($('admin-test-xp-amount').value)));
  $('admin-test-xp-reset')?.addEventListener('click',()=>void adminTestXP('reset'));
  renderMine();showStatus();
- setInterval(()=>{if(!document.hidden&&mine?.dailyMissions?.date&&mine.dailyMissions.date!==vietnamToday())void window.DolphinPrestige?.refresh();},30000);
 }
 /* Celebrations are view-only. The cinematic module owns local seen-level checkpoints;
  * the verified backend remains the sole authority for XP and all unlocked rewards. */

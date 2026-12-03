@@ -75,40 +75,13 @@ const landingPage='<!doctype html><html><head><meta name="viewport" content="wid
   assert.match(state.nameBackground,/gradient/);
   assert.equal(state.bannerBackground,'none','Level podium must not have an opaque panel');
   assert.match(state.bannerGlow,/gradient/,'equipped banner still appears as a subtle translucent light accent');
-  const desktop=await page.evaluate(()=>{
-   const b=id=>document.getElementById(id).getBoundingClientRect();
-   return {left:b('drl-revenue').toJSON(),middle:b('drl-level').toJSON(),right:b('drl-work').toJSON()};
-  });
-  assert(desktop.left.right<=desktop.middle.left+3);
-  assert(desktop.middle.right<=desktop.right.left+3);
-  assert(desktop.middle.y<desktop.left.y,'Level appears slightly higher');
-  assert(desktop.middle.x>desktop.left.x&&desktop.middle.x<desktop.right.x);
-  console.log('PASS: desktop three-place podium and all 9 selected Level cosmetics, including moving Mythic rings.');
   await page.setViewportSize({width:360,height:800});
-  const mobile=await page.evaluate(()=>{
-   const b=id=>document.getElementById(id).getBoundingClientRect();
-   return {level:b('drl-level').toJSON(),revenue:b('drl-revenue').toJSON(),work:b('drl-work').toJSON(),width:document.documentElement.scrollWidth};
-  });
-  assert(mobile.level.y<mobile.revenue.y&&mobile.level.y<mobile.work.y,'Level is slightly raised');
-  assert(mobile.revenue.x<mobile.level.x&&mobile.level.x<mobile.work.x,'Level is between Revenue and Work, not above them in a separate row');
-  assert(Math.abs(mobile.level.width-mobile.revenue.width)<=8,'Level and Revenue widths must match');
-  assert(Math.abs(mobile.level.width-mobile.work.width)<=8,'Level and Work widths must match');
-  assert(mobile.level.height<=Math.max(mobile.revenue.height,mobile.work.height)+32,'Level must not dominate vertical space: '+JSON.stringify(mobile));
-  assert(mobile.width<=361,'no horizontal landing overflow on mobile');
-  console.log('PASS: 360px mobile compact three-column podium with transparent Level cosmetics.');
+  assert.equal(await page.locator('#dolphin-royal-leaders article').count(),1);
+  assert.equal(page.frames().length,1,'Landing must not start a background ranking page');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'no horizontal overflow on mobile');
   // Any other window attempting to post a forged champion must be rejected.
   await page.evaluate(()=>window.postMessage({type:'dolphin-level-leader',leader:{employeeId:'DOL-0009',name:'FORGED',level:60}},location.origin));
   await page.waitForTimeout(60);
-  assert.equal(await page.locator('#drl-level-name').textContent(),champion.name);
-  const rankingFrame=page.frames().find(f=>f.url().endsWith('/ranking/'));
-  assert(rankingFrame,'same-origin ranking iframe must exist');
-  // The legacy ranking iframe may broadcast its own Level leader; Landing
-  // deliberately ignores that untrusted relay and listens to its own board.
-  await rankingFrame.evaluate(()=>{
-   window.fixtureBoard={leaderboard:[{employeeId:'DOL-0099',name:'Iframe candidate',level:59}]};
-   window.dispatchEvent(new CustomEvent('dolphin-prestige-updated',{detail:window.fixtureBoard}));
-  });
-  await page.waitForTimeout(100);
   assert.equal(await page.locator('#drl-level-name').textContent(),champion.name);
   await page.evaluate(()=>{
    window.fixtureBoard={leaderboard:[{
@@ -125,52 +98,6 @@ const landingPage='<!doctype html><html><head><meta name="viewport" content="wid
   assert.equal(await page.locator('#drl-level-avatar').getAttribute('data-avatar-motion'),'float');
   assert.equal(await page.locator('#drl-level-surface').getAttribute('data-banner'),'wave');
   console.log('PASS: new Level #1 replaces all equipped effects without stale Mythic satellites.');
-  await rankingFrame.evaluate(()=>window.parent.postMessage({
-   type:'dolphin-rank-leaders',
-   revenue:{entries:[{name:'Chiến',value:4000000}]},
-   work:{entries:[{name:'Louis Đặng',value:3}]}
-  },location.origin));
-  await page.waitForFunction(()=>document.querySelector('#drl-revenue .drl-name')?.textContent==='Chiến'&&document.querySelector('#drl-work .drl-name')?.textContent==='Louis Đặng');
-  assert.equal(await page.locator('#drl-level-name').textContent(),'New leader','Revenue/Work updates must not overwrite Level');
-
-  await page.waitForFunction(()=>{
-   const revenue=document.getElementById('drl-revenue-avatar'),work=document.getElementById('drl-work-avatar');
-   return revenue?.dataset.frame==='mythic'&&work?.dataset.frame==='gold'&&
-    revenue.querySelectorAll('.crew-mythic-orbit').length===4&&work.querySelectorAll('.crew-fx-ring').length===3;
-  });
-  const styled=await page.evaluate(()=>{
-   const inspect=kind=>{
-    const $=id=>document.getElementById('drl-'+kind+'-'+id),a=$('avatar'),n=$('name'),surface=$('surface');
-    return {name:n.textContent,avatar:$('glyph').textContent,frame:a.dataset.frame,
-     motion:a.dataset.avatarMotion,aura:a.dataset.crewAura,trail:$('name-wrap').dataset.crewTrail,
-     nameFx:n.dataset.nameFx,banner:surface.dataset.banner,cardFx:surface.dataset.crewCard,
-     theme:surface.dataset.personalTheme,title:$('title').textContent,score:$('score').textContent,
-     orbits:a.querySelectorAll('.crew-mythic-orbit').length,rings:a.querySelectorAll('.crew-fx-ring').length};
-   };
-   return {revenue:inspect('revenue'),work:inspect('work'),crowns:document.querySelectorAll('.drl-crown,.drl-level-crown').length};
-  });
-  assert.equal(styled.crowns,0,'no default crowns on any of the three Top 1 cards');
-  assert.deepEqual([styled.revenue.name,styled.revenue.avatar,styled.revenue.frame,styled.revenue.motion,
-    styled.revenue.aura,styled.revenue.trail,styled.revenue.nameFx,styled.revenue.banner,
-    styled.revenue.cardFx,styled.revenue.theme,styled.revenue.orbits],
-    ['Chiến','🦊','mythic','ascension','celestial','nova','prism','mythic','mythic','winter',4]);
-  assert.deepEqual([styled.work.name,styled.work.avatar,styled.work.frame,styled.work.motion,
-    styled.work.aura,styled.work.trail,styled.work.nameFx,styled.work.banner,
-    styled.work.cardFx,styled.work.theme,styled.work.rings],
-    ['Louis Đặng','🐉','gold','float','spark','wave','ember','gold','energy','autumn',3]);
-  assert.equal(styled.revenue.title,'👑 Dolphin Legend');
-  assert.equal(styled.work.title,'🌊 Wave Rider');
-  assert.equal(styled.revenue.score,'4.000.000 đ');
-  assert.equal(styled.work.score,'3 điểm');
-  console.log('PASS: both operational winners show complete equipped Staff ID appearance without preset flames or crowns.');
-  await page.evaluate(()=>{
-    window.DolphinAvatars.setOwn({employeeId:'DOL-0099',name:'Chiến',avatar:'🐻',selectedFrame:'silver'});
-  });
-  await page.waitForFunction(()=>document.getElementById('drl-revenue-avatar')?.dataset.frame==='none');
-  assert.equal(await page.locator('#drl-revenue-avatar .crew-mythic-orbit').count(),0);
-  assert.equal(await page.locator('#drl-revenue-name').textContent(),'Chiến');
-  console.log('PASS: duplicate names cannot accidentally receive a different employee\'s premium cosmetics.');
-
   await page.evaluate(()=>{
    window.fixtureBoard={leaderboard:[]};
    window.dispatchEvent(new CustomEvent('dolphin-prestige-updated',{detail:window.fixtureBoard}));

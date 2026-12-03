@@ -91,7 +91,7 @@ jobs:
 
       - name: 💾 Commit changes
         run: |
-          git add version.json sw-config.json changelog.json changelog-history.json service-worker.js index.html dolphin-bungalow.html dolphin-lounge.html dolphin-restaurant.html dolphin-show.html dolphin-profile.html ranking/index.html caro/index.html
+          git add version.json sw-config.json changelog.json changelog-history.json service-worker.js index.html dolphin-bungalow.html dolphin-lounge.html dolphin-restaurant.html dolphin-show.html dolphin-profile.html ranking/index.html
           if git diff --staged --quiet; then
             echo "No changes to commit"
             exit 0

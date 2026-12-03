@@ -154,7 +154,7 @@
    if(page==='mood')return [['auto','Theo giờ','weather'],['cheerful','Tinh nghịch','skill'],['calm','Thư thái','flower'],['sleepy','Buồn ngủ','mood']]
     .map(([key,short,icon])=>item(key,short,short,icon,{selected:key===(state.collection?.mood||'auto')}));
    return [item('skill','Tuyệt chiêu','Biểu diễn '+SKILLS[state.form.index].name,'skill'),
-    item('play','Chuyền bóng','Chuyền bóng nước','ball'),item('pose','Tạo dáng','Chọn tư thế','pose'),
+    item('pose','Tạo dáng','Chọn tư thế','pose'),
     item('mood','Tâm trạng','Chọn trạng thái','mood'),item('chat','Chuyện mới','Chuyện đang thịnh hành','chat'),
     item('weather','Thời tiết','Hỏi thời tiết Hạ Long','weather'),item('collection','Sưu tập','Bộ sưu tập kho báu','collection'),
     item('chest','Mở rương',state.treasureAvailable?'Mở rương bí mật':'Chưa có rương hôm nay','chest',{locked:!state.treasureAvailable})];
@@ -162,11 +162,7 @@
   function act(key){
    if(!landingVisible())return;
    if(key==='skill'){perform();return;}
-   if(key==='play'){
-    const started=!landing.dispatchEvent(new CustomEvent('dolphin-play-invite',{detail:flight,cancelable:true}));
-    if(!started)status('Mình cần thêm một chút khoảng trống để chuyền bóng.');
-    return;
-   }
+
    if(key==='collection'){openCollection();return;}
    if(key==='chest'){openTreasure();return;}
    if(['auto','cheerful','calm','sleepy'].includes(key)){

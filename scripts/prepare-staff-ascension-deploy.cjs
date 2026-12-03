@@ -3,7 +3,6 @@ const fs=require('node:fs'),path=require('node:path');
 const modules={
  'staff-prestige':['staffAdjustOwnTestXP','staffGetMyProgress','staffGetPrestige','staffSetPersonalStyle','staffSetShowcase','staffSetOwnRankingVisibility'],
  'staff-profile':['staffUpdateMyProfile','staffRenameManager','staffGetAvatarDirectory'],
- 'staff-daily-missions':['staffCheckInDaily','staffStartArcadeMission','staffFinishArcadeMission'],
  'staff-xp-actions':['staffRecordLiveAction','staffDeliverPendingXP']
 };
 const out=path.resolve('.firebase-staff-ascension/functions');

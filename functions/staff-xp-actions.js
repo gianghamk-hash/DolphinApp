@@ -13,8 +13,6 @@ const prestige=require('./staff-prestige');
 const live=require('./staff-xp-live-engine.cjs');
 const xp=require('./staff-xp-engine.cjs');
 const namePolicy=require('./staff-name-policy.cjs');
-const daily=require('./staff-daily-missions');
-const dayCore=require('./staff-daily-core.cjs');
 const opts={region:'asia-southeast1',maxInstances:8,timeoutSeconds:60};
 const KINDS=new Set(['lounge_tables','bun_tables','show_tables','res_tables','lounge_orders','bun_orders','res_orders']);
 const SHOW=new Set(['combo1','combo2','combo3','singer1','singer2','singer3']);
@@ -24,7 +22,7 @@ function str(x,n=100){if(typeof x!=='string')return '';return x.normalize('NFC')
 function uid(req){if(!req.auth?.uid)throw new HttpsError('unauthenticated','Cần xác thực nhân viên');return req.auth.uid;}
 function idOf(value){const id=str(value,70);if(!id||id.length>64||id.includes('/')||/[#?[\]\u0000-\u001f]/.test(id))fail('Mã bàn/đơn không hợp lệ');return id;}
 function hash(...a){return crypto.createHash('sha256').update(a.join('|')).digest('hex').slice(0,40);}
-function vnDay(){return new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'});}
+function vnDay(time=Date.now()){return new Date(time).toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'});}
 function dateTime(){return new Date().toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});}
 async function staff(req){
  const u=uid(req),db=getDatabase();
@@ -82,9 +80,8 @@ async function deliver(ref){
  const grant=e.action==='sale'
   ?await onceSale(e.kind,e.id,{id:e.employeeId},e.amount,e.day)
   :await credit(e.employeeId,e.eventId,'work',e.amount);
- const missionXP=e.mission?(await daily._award(e.employeeId,e.mission,e.createdAt,e.xpRateVersion||5)).addedXP||0:0;
  await getFirestore().runTransaction(async tx=>{const current=(await tx.get(ref)).data();if(current?.amount===e.amount&&current?.createdAt===e.createdAt)tx.update(ref,{state:'done',deliveredAt:Date.now()});});
- return {...grant,missionXP};
+ return grant;
 }
 function obligation(tx,ref,old,data){
  if(!old.exists||(!old.data().amount&&data.amount>0))tx.set(ref,{...data,amount:Number((data.amount*15).toFixed(2)),xpRateVersion:6,state:'pending',createdAt:Date.now()});
@@ -128,7 +125,7 @@ async function booking(kind,id,data,who,{editOnly=false}={}){
   const differentOwner=!!(ownerId||owner)&&!sameOwner;
   const previousAt=Number(v?.updatedAt);
   const previousTour=Number.isFinite(previousAt)&&previousAt>0&&
-   dayCore.vietnamDay(previousAt)!==dayCore.vietnamDay(Date.now());
+   vnDay(previousAt)!==day;
   // Bungalow/Lounge tables are reused by different staff on a new tour day.
   // Never let a new user take over an occupied table within the same day.
   const newTourOpening=!editOnly&&previousTour&&
@@ -154,9 +151,7 @@ async function booking(kind,id,data,who,{editOnly=false}={}){
   }
   tx.set(ref,update,{merge:true});
   if(kind!=='show_tables'&&!editOnly&&!preserveOwner){
-   const previousAt=Number(v?.updatedAt),newDaily=!v||!Number.isFinite(previousAt)||previousAt<=0||dayCore.vietnamDay(previousAt)!==day;
-   obligation(tx,queue,queued,{kind,id,day,action:'sale',employeeId:who.id,amount:xp.revenueXP(live.tableValue(kind,{...v,...update})),
-    mission:newDaily?(kind==='bun_tables'?'bungalow_opened':'lounge_opened'):null});
+   obligation(tx,queue,queued,{kind,id,day,action:'sale',employeeId:who.id,amount:xp.revenueXP(live.tableValue(kind,{...v,...update}))});
   }
   return {before:v,after:{...v,...update},payment:pay,preserveOwner};
  });
@@ -166,10 +161,10 @@ async function booking(kind,id,data,who,{editOnly=false}={}){
   await getDatabase().ref('staffXpShowProofs/'+hash(id)).set({employeeId:who.id,payment:pay,day:vnDay(),updatedAt:Date.now()});
   return {saved:true,xpAwarded:0};
  }
- if(editOnly)return {saved:true,xpAwarded:0,missionXP:0,edited:true,managerOverride:existing.preserveOwner};
+ if(editOnly)return {saved:true,xpAwarded:0,edited:true,managerOverride:existing.preserveOwner};
  if(existing.preserveOwner)return {saved:true,xpAwarded:0,managerOverride:true};
  const grant=await deliver(queue);
- return {saved:true,xpAwarded:grant.amount,missionXP:grant.missionXP||0,duplicate:grant.duplicate};
+ return {saved:true,xpAwarded:grant.amount,duplicate:grant.duplicate};
 }
 async function restaurantTable(id,data,who){
  // Restaurant tables carry no revenue XP under the current Crew Club rules.
@@ -181,7 +176,7 @@ async function restaurantTable(id,data,who){
   const old=await tx.get(ref);
   tx.set(ref,{customerName:name,updatedBy:who.name,updatedByStaffId:who.id,updatedAt:Date.now()},{merge:true});
  });
- return {saved:true,xpAwarded:0,missionXP:0};
+ return {saved:true,xpAwarded:0};
 }
 async function combo(id,data,who){
  const code=str(data.combo,24);
@@ -204,7 +199,7 @@ async function combo(id,data,who){
   if(!matches&&!who.admin)throw new HttpsError('permission-denied','Bàn thuộc nhân viên khác');
   tx.update(ref,{service});
   if(currentProof)obligation(tx,queue,queued,{kind:'show_tables',id,day,action:'sale',employeeId:who.id,
-   amount:proof.payment.toUpperCase()==='FOC'?0:xp.revenueXP(live.tableValue('show_tables',{seller:who.name,payment:proof.payment,service})),mission:null});
+   amount:proof.payment.toUpperCase()==='FOC'?0:xp.revenueXP(live.tableValue('show_tables',{seller:who.name,payment:proof.payment,service}))});
  });
  // Legacy client-written bookings have no trusted XP proof. Save the actual
  // service operation, but never mint revenue XP from an untrusted booking.
@@ -241,14 +236,13 @@ async function work(kind,id,action,who){
   }
   const lounge=kind==='lounge_orders',prepared=oldPrepared||preparation.exists;
   const points=action==='preparing'?(lounge?0.2:0.5):prepared?(lounge?0.3:0.5):(lounge?0.5:1);
-  obligation(tx,queue,queued,{kind,id,action,employeeId:who.id,eventId:evt,amount:xp.workXP(points),
-   mission:action==='completed'?'order_completed':old.status==='pending'?'order_received':null});
+  obligation(tx,queue,queued,{kind,id,action,employeeId:who.id,eventId:evt,amount:xp.workXP(points)});
   return {accepted:action==='preparing'&&old.status==='pending',prepared:action==='preparing',finished:action==='completed'};
  });
  // Only the server-only obligation is deliverable, including on an otherwise
  // no-op retry of an already completed order. A forged client order has none.
  const grant=await deliver(queue);
- return {saved:true,xpAwarded:grant.amount,missionXP:grant.missionXP||0,duplicate:grant.duplicate};
+ return {saved:true,xpAwarded:grant.amount,duplicate:grant.duplicate};
 }
 exports.staffRecordLiveAction=onCall(opts,async req=>{
  const who=await staff(req),data=req.data||{},kind=str(data.kind,32),id=idOf(data.id);

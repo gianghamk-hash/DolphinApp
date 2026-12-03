@@ -39,7 +39,6 @@ function harness(options={}){
   if(n==='firebase-functions/v2/https')return {onCall:(_,fn)=>fn,HttpsError};
   if(n==='./staff-xp-actions')return {_retryPendingForEmployee:async id=>{if(options.pendingCredit){const path='staffRegistry/'+id,p=data.get(path);data.set(path,{...p,xp:p.xp+options.pendingCredit});options.pendingCredit=0;return {processed:1,failed:0};}return {processed:0,failed:0};}};
   if(n==='./staff-xp-engine.cjs')return engine;
-  if(n==='./staff-daily-core.cjs')return require('./staff-daily-core.cjs');
   if(n==='./staff-name-policy.cjs')return require('./staff-name-policy.cjs');
   throw Error(n);
  };
@@ -268,62 +267,18 @@ test('new FX choices unlock cumulatively, prior lower-level choices remain selec
  assert.equal(epic.selectedCardFx,'mythic');
 });
 
-test('personal progress exposes daily mission status without including it in public leaderboards',async()=>{
- const {api}=harness();
+test('personal progress preserves earned XP from retired missions without rewriting receipts',async()=>{
+ const {api,data}=harness();
+ const path='staffRegistry/DOL-0001';
+ const existing=data.get(path);
+ const dailyMissions={date:'2026-12-03',completed:{checkin:{xp:250,receipt:'verified'}}};
+ data.set(path,{...existing,xp:250,dailyMissions});
  const mine=await api.staffGetMyProgress(req('lanDevice'));
- assert.equal(mine.dailyMissions.total,8);
- assert.equal(mine.dailyMissions.completedCount,0);
- const publicBoard=await api.staffGetPrestige(req('lanDevice'));
- assert.equal(JSON.stringify(publicBoard).includes('dailyMissions'),false);
+ assert.equal(mine.xp,250);
+ assert.equal(mine.dailyMissions,undefined);
+ assert.deepEqual(data.get(path).dailyMissions,dailyMissions);
 });
 
-test('staffGetMyProgress backfills a verified same-day legacy check-in exactly once',async()=>{
- const {api,data}=harness({coldCacheProfile:true});
- const checkedAt=Date.now()-1000;
- const today=require('./staff-daily-core.cjs').vietnamDay(checkedAt);
- const p=data.get('staffRegistry/DOL-0001');
- data.set('staffRegistry/DOL-0001',{...p,xp:20,dailyMissions:{
-  date:today,lastCheckinDay:today,streak:1,bestStreak:1,
-  completed:{checkin:{xp:20,at:checkedAt,receipt:'legacy-checkin-1'}}
- }});
- const first=await api.staffGetMyProgress(req('lanDevice'));
- assert.equal(first.xp,200);
- assert.equal(first.dailyMissions.todayXP,200);
- assert.equal(first.dailyMissions.tasks[0].xp,200);
- assert.equal(first.dailyMissions.checkinTopUpXP,180);
- assert.equal(data.get('staffRegistry/DOL-0001').xp,200);
- const second=await api.staffGetMyProgress(req('lanDevice'));
- assert.equal(second.xp,200);
- assert.equal(second.dailyMissions.checkinTopUpXP,undefined);
- assert.equal(data.get('staffRegistry/DOL-0001').xp,200);
-});
-test('read-only profile refresh reverses mistakenly paid 10x check-in today only',async()=>{
- const {api,data}=harness();
- const checkedAt=Date.now()-1000,day=require('./staff-daily-core.cjs').vietnamDay(checkedAt);
- const p=data.get('staffRegistry/DOL-0001');
- data.set('staffRegistry/DOL-0001',{...p,xp:2650,dailyMissions:{
-  date:day,lastCheckinDay:day,streak:2,
-  completed:{checkin:{xp:2500,at:checkedAt,receipt:'daily-100x'}}}});
- const first=await api.staffGetMyProgress(req('lanDevice'));
- assert.equal(first.xp,400); // 2,650 - 2,250
- assert.equal(first.dailyMissions.tasks[0].xp,250);
- assert.equal(first.dailyMissions.dailyXPAdjustment,-2250);
- const second=await api.staffGetMyProgress(req('lanDevice'));
- assert.equal(second.xp,400);
- assert.equal(second.dailyMissions.dailyXPAdjustment,undefined);
-});
-test('old check-in cannot be backfilled after 00:00 Vietnam time',async()=>{
- const {api,data}=harness();
- const timestamp=Date.now()-2*86400000;
- const oldDay=require('./staff-daily-core.cjs').vietnamDay(timestamp);
- const existing=data.get('staffRegistry/DOL-0001');
- data.set('staffRegistry/DOL-0001',{...existing,xp:20,dailyMissions:{
-  date:oldDay,lastCheckinDay:oldDay,streak:1,completed:{checkin:{xp:20,at:timestamp,receipt:'old'}}
- }});
- const r=await api.staffGetMyProgress(req('lanDevice'));
- assert.equal(r.xp,20);
- assert.equal(r.dailyMissions.todayXP,0);
-});
 test('public Level board is rebuilt on demand for the new 2450 threshold',async()=>{
  const {api,data}=harness();
  data.set('staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Visible Crew',avatar:'🐬',active:true,xp:2450,levelPeak:1});

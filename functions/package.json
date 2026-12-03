@@ -1,5 +1,5 @@
 {
-  "name": "dolphin-tactics-functions",
+  "name": "dolphin-app-functions",
   "private": true,
   "version": "0.1.0",
   "main": "index.js",
@@ -12,6 +12,6 @@
     "google-auth-library": "^9.15.1"
   },
   "scripts": {
-    "test": "node --test staff-id.test.js staff-name-repair.test.cjs tactics/*.test.js push.test.js push.integration.test.js"
+    "test": "node --test staff-id.test.js staff-name-repair.test.cjs push.test.js push.integration.test.js"
   }
 }

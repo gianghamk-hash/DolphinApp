@@ -15,15 +15,10 @@
   if(owner&&payload.employeeId!==owner)return null;
   const xp=Number(payload.xp),level=Number(payload.level);
   if(!Number.isFinite(xp)||xp<0||!Number.isInteger(level)||level<1||level>100)return null;
-  const daily=payload.dailyMissions,hasDaily=daily&&Array.isArray(daily.tasks);
-  const completed=hasDaily?Math.max(0,Math.min(daily.tasks.length,Math.trunc(Number(daily.completedCount)||0))):null;
-  const total=hasDaily?Math.max(0,Number(daily.total)||daily.tasks.length):null;
-  const earned=Number(daily?.todayXP);
   const unlocked=Array.isArray(payload.unlocked)?payload.unlocked.length:null;
   return Object.freeze({
    employeeId:payload.employeeId,name:String(payload.name||'Hồ sơ của bạn'),
-   xp,level,rank:String(payload.rank||''),completed,total,
-   todayXP:Number.isFinite(earned)&&earned>=0?earned:null,
+   xp,level,rank:String(payload.rank||''),
    unlocked
   });
  }
@@ -37,12 +32,8 @@
  }
  function render(payload){
   const data=model(payload);
-  const card=$('crew-chibi-daily-count');
   set('crew-chibi-current-xp',data?fmt(data.xp)+' XP':'—');
   set('crew-chibi-current-level',data?'Lv. '+data.level:'—');
-  set('crew-chibi-current-daily',data&&data.completed!==null?data.completed+'/'+data.total:'—');
-  if(card){card.textContent=data&&data.completed!==null?data.completed+'/'+data.total:'—';
-   card.hidden=!data||data.completed===null;}
   set('crew-dashboard-xp-detail',data?
    data.name+' · '+data.employeeId+' · '+fmt(data.xp)+' XP · Lv.'+data.level+
    (data.rank?' · '+data.rank:''):

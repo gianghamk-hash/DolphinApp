@@ -3,7 +3,6 @@ const {getDatabase}=require('firebase-admin/database');
 const {getFirestore}=require('firebase-admin/firestore');
 const {onCall,HttpsError}=require('firebase-functions/v2/https');
 const engine=require('./staff-xp-engine.cjs');
-const dailyCore=require('./staff-daily-core.cjs');
 const namePolicy=require('./staff-name-policy.cjs');
 const opts={region:'asia-southeast1',maxInstances:5,timeoutSeconds:30};
 const staffPattern=/^DOL-(?:[0-9]{4,6}|[A-F0-9]{10})$/;
@@ -134,31 +133,7 @@ exports.staffGetMyProgress=onCall(opts,async req=>{
   const repaired=await require('./staff-xp-actions')._retryPendingForEmployee(id);
   if(repaired.processed)profile=(await getDatabase().ref('staffRegistry/'+id).once('value')).val()||profile;
  }catch(error){console.warn('[Crew XP] Personal pending retry deferred:',error?.message||error);}
- const now=Date.now();
- let actual=profile,dailyXPAdjustment=0;
- // Update only verified receipts claimed TODAY at old reward rates.
- // Transaction idempotency protects concurrent devices and repeated refreshes.
- if(dailyCore.reconcileLegacyDaily(profile,now).changed){
-  const ref=getDatabase().ref('staffRegistry/'+id);
-  try{
-   let appliedAdjustment=0;
-   const transaction=await ref.transaction(current=>{
-    if(current===null)return null;
-    const fixed=dailyCore.reconcileLegacyDaily(current,now);
-    appliedAdjustment=fixed.changed?fixed.addedXP:0;
-    return fixed.changed?fixed.profile:undefined;
-   },undefined,false);
-   actual=transaction.committed?transaction.snapshot.val():(await ref.once('value')).val()||profile;
-   if(transaction.committed){
-    dailyXPAdjustment=appliedAdjustment;
-    try{await rebuild();}catch(e){console.warn('[Crew Daily] Public board refresh pending:',e?.message||e);}
-   }
-  }catch(e){
-   console.warn('[Crew Daily] Same-day bonus retry needed:',e?.message||e);
-   actual=(await ref.once('value')).val()||profile;
-  }
- }
- return {...expose(actual),dailyMissions:{...dailyCore.view(actual),...(dailyXPAdjustment!==0?{dailyXPAdjustment,...(dailyXPAdjustment>0?{dailyTopUpXP:dailyXPAdjustment,checkinTopUpXP:dailyXPAdjustment}:{})}:{})},testAdmin};
+ return {...expose(profile),testAdmin};
 });
 exports.staffSetShowcase=onCall(opts,async req=>{
  const {id}=await currentStaff(req);

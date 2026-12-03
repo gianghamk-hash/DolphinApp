@@ -100,7 +100,7 @@
   });
   ring.addEventListener('pointerup',()=>{drag=null;});ring.addEventListener('pointercancel',()=>{drag=null;});
   root.addEventListener('resize',shut);
-  sheet.addEventListener('close',()=>{drag=null;if(config.available()&&!document.querySelector('dialog[open]')&&!document.querySelector('.dcl-stage[data-play]'))config.flight.focus({preventScroll:true});});
+  sheet.addEventListener('close',()=>{drag=null;if(config.available()&&!document.querySelector('dialog[open]'))config.flight.focus({preventScroll:true});});
   return {sheet,open,close:shut,refresh(){if(sheet.open&&page==='main'&&form.hidden){
    const chest=items.find(i=>i.key==='chest'),button=ring.querySelector('[data-key="chest"]');
    if(chest&&button){chest.locked=!config.chest();button.setAttribute('aria-disabled',String(chest.locked));}

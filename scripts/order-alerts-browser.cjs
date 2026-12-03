@@ -61,15 +61,28 @@ async function write(col,id,data){
   await page.waitForFunction(()=>document.getElementById('toast-msg')?.textContent.includes('GỌI PHỤC VỤ'));await page.close();
  }
  console.log('All three standalone staff outlet pages: new order and service call toasts');
- const music=await context.newPage();music.on('pageerror',e=>errors.push('music: '+e.message));
- await music.addInitScript(()=>localStorage.setItem('dolphin_sound_tracks_cache_v2',JSON.stringify({ts:Date.now(),tracks:[null,{key:'broken',file:'bad'}]})));
- await music.goto(base+'/giaitri/index.html');await music.waitForFunction(()=>window.DolphinSound && document.querySelectorAll('#trackList .track-row').length===15);
- await music.evaluate(()=>showTab('music'));assert.equal(await music.locator('#trackList .track-row').count(),15);
- await music.evaluate(()=>pickTrack('summer'));await music.waitForFunction(()=>window.DolphinSound.getTrack()==='summer');
- assert.equal(await music.locator('audio').count(),0); // Audio is detached; inspect its actual network URL below.
- const audioRequest=music.waitForRequest(r=>r.url().includes('/sounds/soundscape-winter.mp3'));
- await music.evaluate(()=>pickTrack('winter'));const req=await audioRequest;assert.equal(new URL(req.url()).pathname,'/sounds/soundscape-winter.mp3');
- console.log('Music: invalid cache recovers 15 tracks; selected MP3 resolves from custom-domain root');
+ const show=await context.newPage();show.on('pageerror',e=>errors.push('show: '+e.message));
+ await write('show_tables','A1',{label:'A1',leader:'SHOW-ARCHIVE-TEST',dining:'Bàn A1',guests:4,seller:'Nhân viên thử nghiệm'});
+ await show.goto(base+'/dolphin-show.html');
+ await show.waitForFunction(()=>window.__showStopLive);
+ await show.evaluate(async ()=>{
+  window.openArchive();
+  await window.executeArchive();
+ });
+ assert.match(await show.locator('#toast-msg').textContent(),/Đã đóng/);
+ const date=await show.evaluate(async ()=>{
+  const day=window.DolphinOrderHistory.dateAt();
+  document.getElementById('h-date').value=day;
+  await window.fetchHistory();
+  return day;
+ });
+ assert.match(await show.locator('#h-body').textContent(),/SHOW-ARCHIVE-TEST/);
+ const archive=await fetch('http://'+host+'/v1/projects/demo-dolphin-tft/databases/(default)/documents/show_history').then(r=>r.json());
+ const saved=archive.documents.find(doc=>doc.fields.date.stringValue===date);
+ const policy=require('../order-history.js');
+ assert.equal(Date.parse(saved.fields.expireAt.timestampValue),policy.expiresAt(date));
+ await show.close();
+ console.log('Show booking archive, date lookup and expiry timestamp passed');
  assert.deepEqual(errors,[]);console.log('No page JavaScript exceptions');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

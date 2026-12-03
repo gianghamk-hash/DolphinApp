@@ -37,14 +37,14 @@ test('Manager session and rename require the token UID, verified mapping and act
  f.data.staffRegistry['DOL-0001'].active=true;f.data.staffRegistry['DOL-0001'].registrationSource='self';
  await assert.rejects(()=>f.api.staffGetManagerIdentity(req('owner')),e=>e.code==='permission-denied');
 });
-test('repeated manager renames synchronize devices, rank and legends without changing XP or other employees',async()=>{
+test('repeated manager renames synchronize devices and legends without changing XP or other employees',async()=>{
  const f=fixture(),staff=structuredClone(f.data.staffRegistry['DOL-0002']);
  for(let n=0;n<25;n++){f.tick();await f.api.staffRenameManager(req('owner',{name:'Nguyễn Quản Lý '+n}));}
  const profile=f.data.staffRegistry['DOL-0001'];assert.equal(profile.name,'Nguyễn Quản Lý 24');
  assert.equal(profile.xp,4321);assert.equal(profile.levelPeak,5);assert.equal(profile.profileVersion,25);
  assert.equal(profile.nameAliases.length,25);
- assert.equal(f.data.staffIdentity.second.name,profile.name);assert.equal(f.data.tacticsRankVerified.owner.player,profile.name);
- assert.equal(f.data.tacticsRankVerified.owner.totalScore,52);assert.equal(f.data.staffPrestige.legends['DOL-0001'].firstAt,100);
+ assert.equal(f.data.staffIdentity.second.name,profile.name);
+ assert.equal(f.data.staffPrestige.legends['DOL-0001'].firstAt,100);
  assert.deepEqual(f.data.staffRegistry['DOL-0002'],staff);
  const directory=await f.api.staffListApprovedProfiles(req('owner'));
  assert.deepEqual(Object.keys(directory.profiles[0]).sort(),['avatar','employeeId','name']);

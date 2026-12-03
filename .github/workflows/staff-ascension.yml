@@ -4,7 +4,7 @@ on:
     paths: ['functions/staff-*.js', 'functions/staff-*.cjs', 'crew-ascension.css', 'dolphin-avatars.js', 'crew-levelup-cinematic.js', 'scripts/crew-ascension-browser.cjs', 'scripts/prepare-staff-ascension-deploy.cjs', '.github/workflows/staff-ascension.yml']
   push:
     branches: [main]
-    paths: ['functions/staff-prestige.js', 'functions/staff-daily-core.cjs', 'functions/staff-daily-missions.js', 'functions/staff-xp-actions.js', 'crew-ascension.css', 'scripts/prepare-staff-ascension-deploy.cjs', '.github/workflows/staff-ascension.yml']
+    paths: ['functions/staff-prestige.js', 'functions/staff-xp-actions.js', 'crew-ascension.css', 'scripts/prepare-staff-ascension-deploy.cjs', '.github/workflows/staff-ascension.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22'
       - name: Verify XP rates, level access and cosmetics
-        run: node --test functions/staff-daily-core.test.cjs functions/staff-xp-actions.test.cjs functions/staff-daily-missions.test.cjs functions/staff-daily-arcade.test.cjs functions/staff-prestige.test.cjs dolphin-avatars.test.cjs scripts/crew-cosmetics.test.cjs scripts/staff-levelup.test.cjs
+        run: node --test functions/staff-xp-actions.test.cjs functions/staff-prestige.test.cjs dolphin-avatars.test.cjs scripts/crew-cosmetics.test.cjs scripts/staff-levelup.test.cjs
       - name: Browser verification
         run: |
           npm install --no-save playwright@1.56.1

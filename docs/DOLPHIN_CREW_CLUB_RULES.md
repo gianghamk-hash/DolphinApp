@@ -33,26 +33,13 @@ Quy ước này áp dụng khi phát triển, chỉnh sửa, kiểm thử và th
 
 Mở khóa tự động theo levelPeak; trang Hồ Sơ cho chọn khung, danh hiệu, banner và hiệu ứng đã đạt. Bộ quy tắc trung tâm nằm trong `functions/staff-xp-engine.cjs`, xác thực bởi `staffSetPersonalStyle`.
 
-## Nhiệm vụ hằng ngày — reset 00:00 (Việt Nam)
+## XP từ nhiệm vụ cũ
 
-- Múi giờ cố định: `Asia/Ho_Chi_Minh`. Hệ thống có **8 nhiệm vụ**, chỉ nhận thưởng một lần mỗi ngày theo Staff ID đã duyệt.
-- Từ **07/11/2026**, XP nhiệm vụ tăng **gấp 3** so với mức trước đó. Đây là XP Daily Missions, hoàn toàn độc lập với XP doanh thu và XP nghiệp vụ theo order.
-- Điểm danh: ngày thứ 1 = **600 XP**, tăng **150 XP/ngày liên tiếp**, tối đa **1.500 XP/ngày** từ ngày thứ 7. Bỏ lỡ một ngày thì chuỗi trở về ngày 1.
-- Hoàn thành một order: **1.200 XP** (chuyển trạng thái đơn sang hoàn thành qua máy chủ).
-- Mở một Bungalow: **900 XP** (mở lượt phục vụ được xác minh).
-- Mở một bàn Lounge: **750 XP** (mở lượt phục vụ được xác minh).
-- Nhận một order: **450 XP** (nhận và bắt đầu chuẩn bị).
-- Đổi avatar: **300 XP** (thực sự lưu avatar khác).
-- Rắn Offline đạt 200 điểm hợp lệ: **1.500 XP**.
-- Game 2048 đạt 1.000 điểm hợp lệ: **3.000 XP**.
-- Tổng cộng **8.700–9.600 XP/ngày** nếu hoàn thành cả 8 nhiệm vụ, tùy chuỗi điểm danh. Bước sang 00:00, tiến độ hoàn thành làm mới, nhưng XP tích lũy và chuỗi điểm danh vẫn được giữ.
-- Phần thưởng đã nhận trước khi triển khai phiên bản mới không được nhân lại hoặc cấp trùng. Việc sửa biên nhận lỗi của các phiên bản cũ vẫn tính theo định mức lịch sử đã phát hành.
-- Chỉ `staffCheckInDaily` là thao tác do nhân viên gọi trực tiếp; các nhiệm vụ khác được cấp từ sự kiện đủ điều kiện trên máy chủ và bằng chứng trò chơi, không tin số XP do client gửi.
-- Nút điểm danh và tiến độ nhiệm vụ nằm trong Hồ sơ, đồng bộ qua các thiết bị.
+Nhiệm vụ hằng ngày đã được gỡ. XP đã thưởng vẫn nằm trong hồ sơ Staff ID.
 
 ## Điều chỉnh ngưỡng Level tháng 11/2026
 
 - Hệ số Level giảm thêm **30%**, từ **3.500** xuống **2.450**. Công thức: `XP(L) = 2.450 × (L − 1)²`, tối đa Level 60.
 - Level 2: 2.450 XP; Level 3: 9.800 XP; Level 10: 198.450 XP; Level 60: 8.528.450 XP.
-- XP tích lũy, sổ ghi thưởng, điều kiện nhiệm vụ và `levelPeak` không bị xóa hoặc đặt lại. Cấp và phần thưởng sẽ được tính lại theo công thức mới; Level đã mở trước đó không bị hạ.
+- XP tích lũy, sổ ghi thưởng và `levelPeak` không bị xóa hoặc đặt lại. Cấp và phần thưởng sẽ được tính lại theo công thức mới; Level đã mở trước đó không bị hạ.
 - Bảng xếp hạng Level công khai tự được tính lại khi người dùng đầu tiên tải dữ liệu sau khi backend được triển khai (sửa bản snapshot cũ một lần có khóa tránh ghi đồng thời).

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script src="../order-history.js"></script>
 <script src="../dolphin-alerts.js?v=1"></script>
 <meta charset="UTF-8">
 <script src="../dolphin-navigation.js?v=1" defer></script>
@@ -303,27 +304,6 @@ input[type="datetime-local"].mgr-input{color-scheme:dark;font-weight:800}
     </div>
   </div>
 
-  <!-- ═══════ CARO MONITOR ═══════ -->
-  <div class="glass glass-premium rounded-2xl collapse" id="caro-collapse">
-    <div class="collapse-head" onclick="toggleCaro()">
-      <div class="flex items-center gap-2">
-        <span class="text-base">🎮</span>
-        <span class="text-[11px] md:text-sm font-black text-white uppercase tracking-widest">Đang chơi cờ Caro</span>
-        <span class="text-[10px] text-teal-400 font-bold normal-case">
-          <span id="caro-playing-count">0</span> đang đấu · <span id="caro-waiting-count">0</span> chờ
-        </span>
-      </div>
-      <span class="collapse-chevron">▼</span>
-    </div>
-    <div class="collapse-body">
-      <div class="px-3.5 md:px-5 pb-4">
-        <div id="caro-games-list" class="space-y-2">
-          <div class="text-center text-teal-500 text-xs py-6">⏳ Đang tải...</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
 </main>
 
 <!-- ═══════ SETTINGS MODAL ═══════ -->
@@ -586,7 +566,6 @@ try {
     $('conn-text').textContent = 'ONLINE';
     $('conn-text').style.color = '#34d399';
     startListeners(db);
-    startCaroListener(db);
     startThemeListener(db);
     startAnnouncementListener(db);
     startNoteListener(db);
@@ -617,101 +596,6 @@ window.switchSettingsTab = function(tab){
   });
   if (tab === 'changelog') loadChangelog();
 };
-
-/* ═══ CARO COLLAPSIBLE ═══ */
-window.toggleCaro = function(){
-  document.getElementById('caro-collapse').classList.toggle('open');
-};
-
-/* ═══ CARO MONITOR ═══ */
-let caroGamesAll = [];
-let caroListenerStarted = false;
-
-function startCaroListener(db) {
-  if (caroListenerStarted) return;
-  caroListenerStarted = true;
-  try {
-    onSnapshot(query(collection(db, 'caro_games'),limit(80)), (snap) => {
-      const arr = [];
-      snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
-      caroGamesAll = arr;
-      renderCaroMonitor();
-    }, (err) => console.warn('[Caro Monitor]', err));
-  } catch(e){ console.warn('[Caro Monitor] init error', e); }
-}
-
-function formatCaroElapsed(ms){
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return sec + 's';
-  const min = Math.floor(sec / 60);
-  if (min < 60) return min + ' phút';
-  const hr = Math.floor(min / 60);
-  return hr + 'h' + (min % 60);
-}
-
-function escapeCaroHtml(s){
-  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-function renderCaroMonitor(){
-  const list = document.getElementById('caro-games-list');
-  const pCount = document.getElementById('caro-playing-count');
-  const wCount = document.getElementById('caro-waiting-count');
-  if (!list) return;
-  const now = Date.now();
-  const recent = caroGamesAll.filter(g => (g.createdAt || 0) > now - 24 * 60 * 60 * 1000);
-  const playing = recent.filter(g => g.status === 'playing');
-  const waiting = recent.filter(g => g.status === 'waiting');
-  if (pCount) pCount.textContent = playing.length;
-  if (wCount) wCount.textContent = waiting.length;
-  if (!playing.length && !waiting.length){
-    list.innerHTML = '<div class="text-center text-teal-500 text-xs py-4">Không có ván nào trong 24h qua</div>';
-    return;
-  }
-  let html = '';
-  playing.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
-  playing.forEach(g => {
-    const moves = (g.moves || []).length;
-    const elapsed = now - (g.createdAt || now);
-    const v = g.view || {};
-    const cols = (v.maxC - v.minC + 1) || 20;
-    const rows = (v.maxR - v.minR + 1) || 20;
-    const turnName = g.currentTurn === 1 ? g.player1 : g.player2;
-    html += `
-      <div class="bg-black/30 rounded-xl p-3 border border-emerald-700/40">
-        <div class="flex items-center gap-3 flex-wrap">
-          <div class="w-10 h-10 rounded-full flex items-center justify-center font-black flex-shrink-0" style="background:linear-gradient(135deg,#1a4a45,#0d2a28);color:#FBD77A;border:2px solid #FBD77A">${escapeCaroHtml((g.player1||'?').charAt(0).toUpperCase())}</div>
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-[12.5px] font-black text-white truncate">${escapeCaroHtml(g.player1||'?')}</span>
-              <span class="text-[10px] text-red-400 font-black">VS</span>
-              <span class="text-[12.5px] font-black text-white truncate">${escapeCaroHtml(g.player2||'?')}</span>
-            </div>
-            <div class="text-[10px] text-teal-400 font-bold mt-1">📐 ${cols}×${rows} · 🎯 ${moves} nước · ⏱️ ${formatCaroElapsed(elapsed)}</div>
-          </div>
-          <span class="state-chip state-ready animate-pulse">🔥 ĐANG ĐẤU</span>
-        </div>
-        <div class="text-[10px] text-teal-400 mt-2 pt-2 border-t border-white/10">▶️ Lượt: <b class="text-gold-400">${escapeCaroHtml(turnName||'--')}</b></div>
-      </div>`;
-  });
-  if (waiting.length){
-    waiting.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    waiting.forEach(g => {
-      const elapsed = now - (g.createdAt || now);
-      html += `
-        <div class="bg-black/20 rounded-xl p-2.5 border border-teal-700/30 flex items-center gap-3 flex-wrap">
-          <div class="w-8 h-8 rounded-full flex items-center justify-center font-black text-[11px] flex-shrink-0" style="background:linear-gradient(135deg,#1a4a45,#0d2a28);color:#FBD77A;border:2px solid #FBD77A">${escapeCaroHtml((g.player1||'?').charAt(0).toUpperCase())}</div>
-          <div class="flex-1 min-w-0">
-            <div class="text-[12px] font-black text-white truncate">${escapeCaroHtml(g.player1||'?')}</div>
-            <div class="text-[10px] text-teal-400 font-bold">Chờ ghép · ${formatCaroElapsed(elapsed)}</div>
-          </div>
-          <span class="state-chip state-pending">⏳ CHỜ</span>
-        </div>`;
-    });
-  }
-  list.innerHTML = html;
-}
-setInterval(() => { if (caroGamesAll.length) renderCaroMonitor(); }, 30000);
 
 /* ═══ VERSION INFO ═══ */
 function loadVersionInfo() {
@@ -1597,7 +1481,7 @@ $('h-search-btn').onclick = async () => {
   const outlet = $('h-outlet').value;
   const search = ($('h-search').value || '').toLowerCase().trim();
   if (!date) { alert('Chọn ngày!'); return; }
-  if(Date.parse(date+'T23:59:59')<Date.now()-30*86400000){alert('Lịch sử chỉ tra cứu trực tiếp trong 30 ngày gần nhất.');return;}
+  if(!DolphinOrderHistory.includes(date)){alert('Lịch sử chỉ tra cứu trực tiếp trong 5 ngày gần nhất.');return;}
   $('h-body').innerHTML = `<tr><td colspan="6" class="text-center py-10 text-gold-400 font-bold animate-pulse">Đang tải...</td></tr>`;
   $('h-summary').textContent = '';
   const targets = outlet ? [outlet] : ['bungalow', 'lounge', 'restaurant', 'show'];

@@ -70,7 +70,7 @@ Toàn bộ hệ thống sử dụng **Firebase Firestore realtime** — mọi th
 ### 👑 Dành cho Quản lý (Manager App)
 
 - ⚡ **Bỏ qua mọi mã PIN** — truy cập tức thì mọi khu vực
-- 📈 **Báo cáo doanh thu** theo ca / ngày / tháng
+- 📈 **Báo cáo doanh thu** theo ca / ngày
 - 🗺️ **Sơ đồ phòng** — theo dõi trạng thái từng bàn
 - 🔄 **Chuyển bàn** giữa các phòng bungalow
 - 🎯 **Quản lý mã chủ động** — đổi mã từ xa, đồng bộ nhiều thiết bị
@@ -79,7 +79,6 @@ Toàn bộ hệ thống sử dụng **Firebase Firestore realtime** — mọi th
 ### 🎨 Trải nghiệm người dùng
 
 - 🌅 **Cảnh Hạ Long động** — mặt trời di chuyển theo giờ thực, mưa, mây, sương mù
-- 🎵 **Nhạc nền thư giãn** — 5 bản ballad khác nhau
 - 🔔 **Chuông thông báo** kiểu khách sạn 5 sao
 - 🎊 **Hiệu ứng confetti** khi order thành công
 - 📱 **Responsive** — chạy đẹp trên điện thoại, tablet, laptop

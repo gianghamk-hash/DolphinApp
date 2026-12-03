@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
 function harness(){
  const data=new Map([['staffIdentity/verified',{verified:true,employeeId:'DOL-0001'}],['staffRegistry/DOL-0001',{employeeId:'DOL-0001',name:'Lan',active:true,registrationSource:'manager'}],['staffIdentity/self',{verified:false,employeeId:'DOL-0002'}],['staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Self Pending',active:true,registrationSource:'self',approved:false}],['staffIdentity/approvedSelf',{verified:false,employeeId:'DOL-0006'}],['staffRegistry/DOL-0006',{employeeId:'DOL-0006',name:'Nguyễn Tiến Nam',active:true,registrationSource:'self',approved:true}],['staffIdentity/manager',{verified:true,employeeId:'DOL-0003'}],['staffRegistry/DOL-0003',{employeeId:'DOL-0003',name:'Manager',active:true,registrationSource:'manager'}],['staffIdentity/owner',{verified:true,employeeId:'DOL-0004'}],['staffRegistry/DOL-0004',{employeeId:'DOL-0004',name:'Đỗ Thành Đạt',nameAliases:['Dat G'],active:true,registrationSource:'manager'}],['staffIdentity/intruder',{verified:true,employeeId:'DOL-0005'}],['staffRegistry/DOL-0005',{employeeId:'DOL-0005',name:'Another Employee',active:true,registrationSource:'manager'}]]);
- const docs=new Map(),awards=[],missionAwards=[];let failAward=false;
+ const docs=new Map(),awards=[];let failAward=false;
  const ref=p=>({once:async()=>({val:()=>data.get(p)||null,exists:()=>data.has(p)}),set:async v=>{data.set(p,v)},transaction:async fn=>{const v=fn(data.get(p)||null);if(v===undefined)return {committed:false};data.set(p,v);return {committed:true,snapshot:{val:()=>v}};}});
  const query=(kind,filters=[])=>({
   where:(key,op,value)=>query(kind,[...filters,[key,value]]),
@@ -21,15 +21,13 @@ function harness(){
   if(n==='firebase-functions/v2/scheduler')return {onSchedule:(_,f)=>f};
   if(n==='firebase-functions/v2/https')return {onCall:(_,f)=>f,HttpsError};
   if(n==='./staff-xp-live-engine.cjs')return require('./staff-xp-live-engine.cjs');
-  if(n==='./staff-daily-core.cjs')return require('./staff-daily-core.cjs');
   if(n==='./staff-xp-engine.cjs')return require('./staff-xp-engine.cjs');
-  if(n==='./staff-daily-missions')return {_award:async(employeeId,taskId)=>{missionAwards.push({employeeId,taskId});return {addedXP:{lounge_opened:11250,bungalow_opened:13500,order_received:6750,order_completed:18000}[taskId]||0,awarded:true};}};
   if(n==='./staff-prestige')return {_awardTrustedLiveXP:async d=>{if(failAward)throw Error('credit offline');const k='staffXpLedger/'+d.employeeId+'/'+d.eventId;if(data.has(k))return {duplicate:true};data.set(k,d);awards.push(d);return {duplicate:false}}};
   if(n==='./staff-name-policy.cjs')return require('./staff-name-policy.cjs');
   throw Error(n);
  };
  vm.runInNewContext(fs.readFileSync(__dirname+'/staff-xp-actions.js','utf8'),ctx);
- return {call:(u,d)=>exp.staffRecordLiveAction({auth:u?{uid:u}:null,data:d}),docs,awards,missionAwards,failAward:value=>{failAward=value},deliver:ref=>exp.staffDeliverPendingXP({data:{ref}}),retryEmployee:id=>exp._retryPendingForEmployee(id)};
+ return {call:(u,d)=>exp.staffRecordLiveAction({auth:u?{uid:u}:null,data:d}),docs,awards,failAward:value=>{failAward=value},deliver:ref=>exp.staffDeliverPendingXP({data:{ref}}),retryEmployee:id=>exp._retryPendingForEmployee(id)};
 }
 test('only manager verified staff can open revenue sessions, no duplicate XP',async()=>{
  const h=harness(),input={kind:'lounge_tables',id:'LOUNGE 1',action:'booking',data:{customerName:'Guest',pax:3,paymentMethod:'TM',openedByStaff:'spoof'}};
@@ -58,7 +56,6 @@ test('Restaurant table is opened with verified Staff ID, with no revenue XP',asy
  const saved=await h.call('approvedSelf',action);
  assert.equal(saved.saved,true);
  assert.equal(saved.xpAwarded,0);
- assert.equal(saved.missionXP,0);
  assert.equal(h.docs.get('res_tables/A1').customerName,'Anh Long');
  assert.equal(h.docs.get('res_tables/A1').updatedBy,'Nguyễn Tiến Nam');
  assert.equal(h.docs.get('res_tables/A1').updatedByStaffId,'DOL-0006');
@@ -128,35 +125,20 @@ test('authorized manager edits Show combo without receiving XP for another selle
  assert.equal(changed.xpAwarded,0);assert.equal(h.docs.get('show_tables/S9').seller,'Lan');
 });
 
-test('daily rewards are tied to actual first server-side booking and order transitions',async()=>{
- const h=harness(),lounge={kind:'lounge_tables',id:'L9',action:'booking',data:{customerName:'Guest',pax:2,paymentMethod:'TM'}};
- const first=await h.call('verified',lounge);
- assert.equal(first.missionXP,11250);
- const repeat=await h.call('verified',lounge);
- assert.equal(repeat.missionXP,0);
- h.docs.set('bun_orders/b1',{status:'pending'});
- assert.equal((await h.call('verified',{kind:'bun_orders',id:'b1',action:'preparing'})).missionXP,6750);
- assert.equal((await h.call('verified',{kind:'bun_orders',id:'b1',action:'preparing'})).missionXP,0);
- assert.equal((await h.call('verified',{kind:'bun_orders',id:'b1',action:'completed'})).missionXP,18000);
- assert.equal((await h.call('verified',{kind:'bun_orders',id:'b1',action:'completed'})).missionXP,0);
- assert.deepEqual(h.missionAwards.map(x=>x.taskId),['lounge_opened','order_received','order_completed']);
-});
 
-test('DOL-0001 verified Bungalow booking receives revenue XP and first-open mission',async()=>{
+test('DOL-0001 verified Bungalow booking receives revenue XP',async()=>{
  const h=harness();
  const input={kind:'bun_tables',id:'BGL 201',action:'booking',data:{customerName:'Customer',restaurantTable:'A1',paymentMethod:'TM',openedByStaff:'untrusted client'}};
  const first=await h.call('verified',input);
  assert.equal(first.saved,true);
  assert.equal(first.xpAwarded,30000);
- assert.equal(first.missionXP,13500);
  assert.equal(h.docs.get('bun_tables/BGL 201').openedByStaff,'Lan');
  assert.equal(h.docs.get('bun_tables/BGL 201').openedByStaffId,'DOL-0001');
  const again=await h.call('verified',input);
  assert.equal(again.xpAwarded,0);
- assert.equal(again.missionXP,0);
  assert.equal(h.awards.filter(x=>x.employeeId==='DOL-0001'&&x.amount===30000).length,1);
 });
-test('Lounge booking retained from a previous day awards new tour revenue and mission once',async()=>{
+test('Lounge booking retained from a previous day awards new tour revenue XP once',async()=>{
  const h=harness();
  h.docs.set('lounge_tables/LOUNGE 15',{
   customerName:'Yesterday',pax:2,paymentMethod:'TM',
@@ -167,10 +149,8 @@ test('Lounge booking retained from a previous day awards new tour revenue and mi
  const first=await h.call('verified',input);
  assert.equal(first.saved,true);
  assert.equal(first.xpAwarded,11250);
- assert.equal(first.missionXP,11250);
  const second=await h.call('verified',input);
  assert.equal(second.xpAwarded,0);
- assert.equal(second.missionXP,0);
 });
 test('verified new employee can reopen a prior-day Bungalow without stealing same-day revenue',async()=>{
  const h=harness();
@@ -186,7 +166,7 @@ test('verified new employee can reopen a prior-day Bungalow without stealing sam
  assert.equal((await h.call('owner',action)).xpAwarded,0);
  await assert.rejects(()=>h.call('intruder',action),e=>e.code==='permission-denied');
 });
-test('reopening a Bungalow saved on a previous VN day qualifies for a new daily mission',async()=>{
+test('reopening a Bungalow saved on a previous VN day allows a new tour booking',async()=>{
  const h=harness();
  h.docs.set('bun_tables/BGL 202',{
   customerName:'Yesterday',restaurantTable:'A2',paymentMethod:'TM',
@@ -194,10 +174,8 @@ test('reopening a Bungalow saved on a previous VN day qualifies for a new daily 
  });
  const input={kind:'bun_tables',id:'BGL 202',action:'booking',data:{customerName:'Today',restaurantTable:'A2',paymentMethod:'TM'}};
  const renewed=await h.call('verified',input);
- assert.equal(renewed.missionXP,13500);
  assert.equal(renewed.xpAwarded,30000);
  const repeat=await h.call('verified',input);
- assert.equal(repeat.missionXP,0);
 });
 
 test('already completed, client-attributed orders never earn XP from secure callable',async()=>{
@@ -233,28 +211,25 @@ test('Restaurant operation XP is 7500 for prepare and 7500 more for completing',
  assert.equal(h.awards.reduce((sum,a)=>sum+a.amount,0),15000);
  assert.equal((await h.call('verified',{kind:'res_orders',id:'restaurant1',action:'completed'})).xpAwarded,0);
 });
-test('Bungalow direct completion receives 15000 work XP and 18000 daily XP',async()=>{
+test('Bungalow direct completion receives 15000 work XP',async()=>{
  const h=harness();h.docs.set('bun_orders/bglTest',{status:'pending'});
  const done=await h.call('verified',{kind:'bun_orders',id:'bglTest',action:'completed'});
  assert.equal(done.xpAwarded,15000);
- assert.equal(done.missionXP,18000);
  assert.equal((await h.call('verified',{kind:'bun_orders',id:'bglTest',action:'completed'})).xpAwarded,0);
 });
-test('Lounge direct completion receives 7500 work XP plus fivefold daily XP',async()=>{
+test('Lounge direct completion receives 7500 work XP',async()=>{
  const h=harness();h.docs.set('lounge_orders/lnTest',{status:'pending'});
  const done=await h.call('verified',{kind:'lounge_orders',id:'lnTest',action:'completed'});
  assert.equal(done.xpAwarded,7500);
- assert.equal(done.missionXP,18000);
 });
 
 
-test('opening an FOC Lounge table can grant first daily mission XP but not revenue XP',async()=>{
+test('opening an FOC Lounge table does not grant revenue XP',async()=>{
  const h=harness();
  const res=await h.call('verified',{kind:'lounge_tables',id:'FOC-L1',action:'booking',
   data:{customerName:'Guest',pax:5,paymentMethod:'FOC'}});
  assert.equal(res.saved,true);
  assert.equal(res.xpAwarded,0);
- assert.equal(res.missionXP,11250);
  assert.equal(h.awards.filter(x=>x.source==='revenue').length,0);
 });
 
@@ -266,7 +241,6 @@ test('verified DOL-0001 manager can update other staff Lounge PAX, preserving or
  const update=await h.call('verified',{kind:'lounge_tables',id:'LOUNGE 3',action:'update',data:{
   customerName:'Chị Uyên',pax:4,paymentMethod:'TM',openedByStaff:'forged manager',openedByStaffId:'DOL-0001'
  }});
- assert.equal(update.saved,true);assert.equal(update.xpAwarded,0);assert.equal(update.missionXP,0);
  const saved=h.docs.get('lounge_tables/LOUNGE 3');
  assert.equal(saved.pax,4);assert.equal(saved.openedByStaff,'Dat G');
  assert.equal(saved.openedByStaffId,'DOL-0004');assert.equal(saved.updatedBy,'Lan');

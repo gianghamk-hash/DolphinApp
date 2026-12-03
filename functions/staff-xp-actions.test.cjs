@@ -5,18 +5,21 @@ function harness(){
  const data=new Map([['staffIdentity/verified',{verified:true,employeeId:'DOL-0001'}],['staffRegistry/DOL-0001',{employeeId:'DOL-0001',name:'Lan',active:true,registrationSource:'manager'}],['staffIdentity/self',{verified:false,employeeId:'DOL-0002'}],['staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Self Pending',active:true,registrationSource:'self',approved:false}],['staffIdentity/approvedSelf',{verified:false,employeeId:'DOL-0006'}],['staffRegistry/DOL-0006',{employeeId:'DOL-0006',name:'Nguyễn Tiến Nam',active:true,registrationSource:'self',approved:true}],['staffIdentity/manager',{verified:true,employeeId:'DOL-0003'}],['staffRegistry/DOL-0003',{employeeId:'DOL-0003',name:'Manager',active:true,registrationSource:'manager'}],['staffIdentity/owner',{verified:true,employeeId:'DOL-0004'}],['staffRegistry/DOL-0004',{employeeId:'DOL-0004',name:'Đỗ Thành Đạt',nameAliases:['Dat G'],active:true,registrationSource:'manager'}],['staffIdentity/intruder',{verified:true,employeeId:'DOL-0005'}],['staffRegistry/DOL-0005',{employeeId:'DOL-0005',name:'Another Employee',active:true,registrationSource:'manager'}]]);
  const docs=new Map(),awards=[];let failAward=false;
  const ref=p=>({once:async()=>({val:()=>data.get(p)||null,exists:()=>data.has(p)}),set:async v=>{data.set(p,v)},transaction:async fn=>{const v=fn(data.get(p)||null);if(v===undefined)return {committed:false};data.set(p,v);return {committed:true,snapshot:{val:()=>v}};}});
- const query=(kind,filters=[])=>({
-  where:(key,op,value)=>query(kind,[...filters,[key,value]]),
-  limit:count=>({get:async()=>({docs:[...docs]
-   .filter(([key,row])=>key.startsWith(kind+'/')&&filters.every(([field,value])=>row[field]===value))
-   .slice(0,count).map(([key,row])=>({ref:{key},data:()=>row}))})})
+ const query=(kind,filters=[],skip='',count=Infinity)=>({
+  where:(key,op,value)=>query(kind,[...filters,[key,value]],skip,count),
+  orderBy:()=>query(kind,filters,skip,count),
+  startAfter:doc=>query(kind,filters,doc.ref.key,count),
+  limit:n=>query(kind,filters,skip,n),
+  get:async()=>({docs:[...docs].sort(([a],[b])=>a.localeCompare(b))
+   .filter(([key,row])=>key.startsWith(kind+'/')&&key>skip&&filters.every(([field,value])=>row[field]===value))
+   .slice(0,count).map(([key,row])=>({id:key.split('/').at(-1),ref:{key},data:()=>row}))})
  });
  const db={collection:k=>({...query(k),doc:id=>({key:k+'/'+id})}),runTransaction:async fn=>fn({get:async r=>({exists:docs.has(r.key),data:()=>docs.get(r.key)}),set:(r,v)=>docs.set(r.key,{...(docs.get(r.key)||{}),...v}),update:(r,v)=>docs.set(r.key,{...(docs.get(r.key)||{}),...v})})};
  class HttpsError extends Error{constructor(code,msg){super(msg);this.code=code}}
  const exp={},ctx={exports:exp,process:{env:{STAFF_ADMIN_UIDS:'manager'}},console,Date,Set,Map};ctx.require=n=>{
   if(n==='node:crypto')return require(n);
   if(n==='firebase-admin/database')return {getDatabase:()=>({ref})};
-  if(n==='firebase-admin/firestore')return {getFirestore:()=>db};
+  if(n==='firebase-admin/firestore')return {getFirestore:()=>db,FieldPath:{documentId:()=> '__name__'}};
   if(n==='firebase-functions/v2/firestore')return {onDocumentCreated:(_,f)=>f};
   if(n==='firebase-functions/v2/scheduler')return {onSchedule:(_,f)=>f};
   if(n==='firebase-functions/v2/https')return {onCall:(_,f)=>f,HttpsError};
@@ -27,15 +30,18 @@ function harness(){
   throw Error(n);
  };
  vm.runInNewContext(fs.readFileSync(__dirname+'/staff-xp-actions.js','utf8'),ctx);
- return {call:(u,d)=>exp.staffRecordLiveAction({auth:u?{uid:u}:null,data:d}),docs,awards,failAward:value=>{failAward=value},deliver:ref=>exp.staffDeliverPendingXP({data:{ref}}),retryEmployee:id=>exp._retryPendingForEmployee(id)};
+ return {call:(u,d)=>exp.staffRecordLiveAction({auth:u?{uid:u}:null,data:d}),docs,awards,failAward:value=>{failAward=value},settle:(cutoff=Date.now()+1000)=>exp._settlePendingXP(cutoff)};
 }
 test('only manager verified staff can open revenue sessions, no duplicate XP',async()=>{
  const h=harness(),input={kind:'lounge_tables',id:'LOUNGE 1',action:'booking',data:{customerName:'Guest',pax:3,paymentMethod:'TM',openedByStaff:'spoof'}};
  await assert.rejects(()=>h.call('self',input),e=>e.code==='permission-denied');
  await assert.rejects(()=>h.call(null,input),e=>e.code==='unauthenticated');
- assert.equal((await h.call('verified',input)).xpAwarded,11250);
+ assert.equal((await h.call('verified',input)).xpPending,true);
  assert.equal(h.docs.get('lounge_tables/LOUNGE 1').openedByStaff,'Lan');
- assert.equal((await h.call('verified',input)).xpAwarded,0);assert.equal(h.awards.length,1);
+ assert.equal((await h.call('verified',input)).xpAwarded,0);
+ assert.equal(h.awards.length,0);
+ await h.settle();await h.settle();
+ assert.equal(h.awards.length,1);assert.equal(h.awards[0].amount,11250);
 });
 test('approved self-registered staff may book even if device verified flag is stale',async()=>{
  const h=harness(),input={kind:'show_tables',id:'BGL 301',action:'booking',
@@ -67,7 +73,7 @@ test('Show needs verified booking; same combo is not counted twice',async()=>{
  const h=harness(),combo={kind:'show_tables',id:'S1',action:'combo',data:{combo:'combo2',foods:{set:1}}};
  await assert.rejects(()=>h.call('owner',combo),e=>e.code==='not-found');
  await h.call('owner',{kind:'show_tables',id:'S1',action:'booking',data:{leader:'L',dining:'J1',guests:2,payment:'Tiền mặt'}});
- assert.equal((await h.call('owner',combo)).xpAwarded,11850);
+ assert.equal((await h.call('owner',combo)).xpPending,true);
  assert.equal((await h.call('owner',combo)).xpAwarded,0);
 });
 test('legacy Show booking can save combo with no invented XP, then verified booking earns once',async()=>{
@@ -86,7 +92,7 @@ test('legacy Show booking can save combo with no invented XP, then verified book
   data:{leader:'Anh Long',dining:'A1',guests:10,payment:'Chuyển khoản'}});
  const earned=await h.call('verified',combo);
  assert.equal(earned.saved,true);
- assert.ok(earned.xpAwarded>0);
+ assert.equal(earned.xpPending,true);
  assert.equal((await h.call('verified',combo)).xpAwarded,0);
 });
 test('legacy Show combo cannot be saved by a different verified employee',async()=>{
@@ -100,9 +106,10 @@ test('legacy Show combo cannot be saved by a different verified employee',async(
 test('Work credits verified prepare and remaining completion XP once',async()=>{
  const h=harness();h.docs.set('lounge_orders/o1',{status:'pending'});
  const a={kind:'lounge_orders',id:'o1',action:'preparing'},b={...a,action:'completed'};
- assert.equal((await h.call('verified',a)).xpAwarded,3000);
- assert.equal((await h.call('verified',b)).xpAwarded,4500);
+ assert.equal((await h.call('verified',a)).xpPending,true);
+ assert.equal((await h.call('verified',b)).xpPending,true);
  assert.equal((await h.call('verified',b)).xpAwarded,0);
+ await h.settle();
  assert.equal(h.awards.reduce((n,x)=>n+x.amount,0),7500);
 });
 test('completed client-writable legacy source cannot retroactively grant XP',async()=>{
@@ -113,9 +120,9 @@ test('completed client-writable legacy source cannot retroactively grant XP',asy
 
 test('authorized manager edits another employee table without stealing their revenue',async()=>{
  const h=harness(),first={kind:'lounge_tables',id:'L3',action:'booking',data:{customerName:'Guest',pax:2,paymentMethod:'TM'}};
- assert.equal((await h.call('verified',first)).xpAwarded,7500);
+ assert.equal((await h.call('verified',first)).xpPending,true);
  const changed=await h.call('manager',{...first,data:{customerName:'Guest 2',pax:3,paymentMethod:'TM'}});
- assert.equal(changed.xpAwarded,0);assert.equal(h.docs.get('lounge_tables/L3').openedByStaff,'Lan');assert.equal(h.awards.length,1);
+ assert.equal(changed.xpAwarded,0);assert.equal(h.docs.get('lounge_tables/L3').openedByStaff,'Lan');await h.settle();assert.equal(h.awards.length,1);
 });
 test('authorized manager edits Show combo without receiving XP for another seller',async()=>{
  const h=harness();
@@ -131,11 +138,12 @@ test('DOL-0001 verified Bungalow booking receives revenue XP',async()=>{
  const input={kind:'bun_tables',id:'BGL 201',action:'booking',data:{customerName:'Customer',restaurantTable:'A1',paymentMethod:'TM',openedByStaff:'untrusted client'}};
  const first=await h.call('verified',input);
  assert.equal(first.saved,true);
- assert.equal(first.xpAwarded,30000);
+ assert.equal(first.xpPending,true);
  assert.equal(h.docs.get('bun_tables/BGL 201').openedByStaff,'Lan');
  assert.equal(h.docs.get('bun_tables/BGL 201').openedByStaffId,'DOL-0001');
  const again=await h.call('verified',input);
  assert.equal(again.xpAwarded,0);
+ await h.settle();
  assert.equal(h.awards.filter(x=>x.employeeId==='DOL-0001'&&x.amount===30000).length,1);
 });
 test('Lounge booking retained from a previous day awards new tour revenue XP once',async()=>{
@@ -148,7 +156,7 @@ test('Lounge booking retained from a previous day awards new tour revenue XP onc
   data:{customerName:'Today',pax:3,paymentMethod:'TM'}};
  const first=await h.call('verified',input);
  assert.equal(first.saved,true);
- assert.equal(first.xpAwarded,11250);
+ assert.equal(first.xpPending,true);
  const second=await h.call('verified',input);
  assert.equal(second.xpAwarded,0);
 });
@@ -161,7 +169,7 @@ test('verified new employee can reopen a prior-day Bungalow without stealing sam
   data:{customerName:'Today',restaurantTable:'A2',paymentMethod:'TM'}};
  const now=await h.call('owner',action);
  assert.equal(now.saved,true);
- assert.equal(now.xpAwarded,30000);
+ assert.equal(now.xpPending,true);
  assert.equal(h.docs.get('bun_tables/BGL 301').openedByStaffId,'DOL-0004');
  assert.equal((await h.call('owner',action)).xpAwarded,0);
  await assert.rejects(()=>h.call('intruder',action),e=>e.code==='permission-denied');
@@ -174,7 +182,7 @@ test('reopening a Bungalow saved on a previous VN day allows a new tour booking'
  });
  const input={kind:'bun_tables',id:'BGL 202',action:'booking',data:{customerName:'Today',restaurantTable:'A2',paymentMethod:'TM'}};
  const renewed=await h.call('verified',input);
- assert.equal(renewed.xpAwarded,30000);
+ assert.equal(renewed.xpPending,true);
  const repeat=await h.call('verified',input);
 });
 
@@ -183,7 +191,7 @@ test('already completed, client-attributed orders never earn XP from secure call
  h.docs.set('res_orders/forged',{status:'completed',completedBy:'Lan'});
  const result=await h.call('verified',{kind:'res_orders',id:'forged',action:'completed'});
  assert.equal(result.xpAwarded,0);
- assert.equal(result.duplicate,true);
+ assert.equal(result.xpPending,false);
  assert.equal(h.awards.length,0);
  await assert.rejects(()=>h.call('verified',{kind:'res_orders',id:'forged',action:'preparing'}),e=>e.code==='failed-precondition');
 });
@@ -198,7 +206,7 @@ test('Show accepts Vietnamese display item labels and awards fixed combo XP once
  const h=harness();
  await h.call('verified',{kind:'show_tables',id:'D2',action:'booking',data:{leader:'Guest',dining:'A1',guests:4,payment:'Tiền mặt'}});
  const combo={kind:'show_tables',id:'D2',action:'combo',data:{combo:'combo1',foods:{'Khô bò cay':1,'Đồ ăn đi kèm (01 set)':1},drinks:{'Nước ép dứa':1}}};
- assert.equal((await h.call('verified',combo)).xpAwarded,20850);
+ assert.equal((await h.call('verified',combo)).xpPending,true);
  assert.equal((await h.call('verified',combo)).xpAwarded,0);
 });
 
@@ -206,21 +214,22 @@ test('Restaurant operation XP is 7500 for prepare and 7500 more for completing',
  const h=harness();h.docs.set('res_orders/restaurant1',{status:'pending'});
  const first=await h.call('verified',{kind:'res_orders',id:'restaurant1',action:'preparing'});
  const second=await h.call('verified',{kind:'res_orders',id:'restaurant1',action:'completed'});
- assert.equal(first.xpAwarded,7500);
- assert.equal(second.xpAwarded,7500);
+ assert.equal(first.xpPending,true);
+ assert.equal(second.xpPending,true);
+ await h.settle();
  assert.equal(h.awards.reduce((sum,a)=>sum+a.amount,0),15000);
  assert.equal((await h.call('verified',{kind:'res_orders',id:'restaurant1',action:'completed'})).xpAwarded,0);
 });
 test('Bungalow direct completion receives 15000 work XP',async()=>{
  const h=harness();h.docs.set('bun_orders/bglTest',{status:'pending'});
  const done=await h.call('verified',{kind:'bun_orders',id:'bglTest',action:'completed'});
- assert.equal(done.xpAwarded,15000);
+ assert.equal(done.xpPending,true);
  assert.equal((await h.call('verified',{kind:'bun_orders',id:'bglTest',action:'completed'})).xpAwarded,0);
 });
 test('Lounge direct completion receives 7500 work XP',async()=>{
  const h=harness();h.docs.set('lounge_orders/lnTest',{status:'pending'});
  const done=await h.call('verified',{kind:'lounge_orders',id:'lnTest',action:'completed'});
- assert.equal(done.xpAwarded,7500);
+ assert.equal(done.xpPending,true);
 });
 
 
@@ -288,40 +297,35 @@ test('Lounge form edits occupied tables through no-XP server-side update while m
  assert.match(html,/performLiveAction/);
 });
 
-test('work saved before an XP outage is retried from a trusted obligation exactly once',async()=>{
+test('work is immediately visible and queued before an XP outage, then settled exactly once',async()=>{
  const h=harness();h.docs.set('lounge_orders/retry-order',{status:'pending'});h.failAward(true);
  const input={kind:'lounge_orders',id:'retry-order',action:'completed'};
- await assert.rejects(()=>h.call('owner',input),/credit offline/);
+ assert.equal((await h.call('owner',input)).xpPending,true);
  assert.equal(h.docs.get('lounge_orders/retry-order').status,'completed');
+ assert.equal(h.awards.length,0);
+ await assert.rejects(()=>h.settle(),/XP events remain pending/);
  h.failAward(false);
- assert.equal((await h.call('owner',input)).xpAwarded,7500);
- assert.equal((await h.call('owner',input)).xpAwarded,0);assert.equal(h.awards.length,1);
+ await h.settle();await h.settle();
+ assert.equal(h.awards.length,1);assert.equal(h.awards[0].amount,7500);
 });
-test('trusted outbox delivery survives deletion of the client-writable live order',async()=>{
- const h=harness();h.docs.set('bun_orders/archived',{status:'pending'});h.failAward(true);
- await assert.rejects(()=>h.call('owner',{kind:'bun_orders',id:'archived',action:'completed'}));
- h.docs.delete('bun_orders/archived');h.failAward(false);
- const key=[...h.docs.keys()].find(k=>k.startsWith('dolphin_push_crew_xp_outbox/'));
- await h.deliver({key});await h.deliver({key});assert.equal(h.awards.length,1);assert.equal(h.awards[0].amount,15000);
+test('trusted outbox settlement survives deletion of the live order',async()=>{
+ const h=harness();h.docs.set('bun_orders/archived',{status:'pending'});
+ await h.call('owner',{kind:'bun_orders',id:'archived',action:'completed'});
+ h.docs.delete('bun_orders/archived');
+ await h.settle();await h.settle();assert.equal(h.awards.length,1);assert.equal(h.awards[0].amount,15000);
 });
-
-test('profile fallback drains only the linked employee obligations and leaves another employee pending',async()=>{
- const h=harness();h.failAward(true);
- for(const [user,id] of [['owner','own'],['intruder','other']]){
-  h.docs.set('bun_orders/'+id,{status:'pending'});
-  await assert.rejects(()=>h.call(user,{kind:'bun_orders',id,action:'completed'}));
- }
- h.failAward(false);
- const result=await h.retryEmployee('DOL-0004');assert.equal(result.processed,1);assert.equal(result.failed,0);
- assert.equal(h.awards.length,1);assert.equal(h.awards[0].employeeId,'DOL-0004');
- assert.equal((await h.retryEmployee('DOL-0004')).processed,0);
- assert.equal([...h.docs.values()].filter(row=>row.state==='pending').length,1);
+test('only queued events strictly before midnight enter that day’s settlement',async()=>{
+ const h=harness(),cutoff=Date.parse('2026-12-05T00:00:00+07:00');
+ for(const [time,id,employeeId] of [[cutoff-1,'before','DOL-0004'],[cutoff,'at','DOL-0005'],[cutoff+1,'after','DOL-0005']])
+  h.docs.set('dolphin_push_crew_xp_outbox/'+id,{employeeId,eventId:id,action:'completed',amount:500,state:'pending',createdAt:time});
+ assert.equal((await h.settle(cutoff)).processed,1);
+ assert.deepEqual(h.awards.map(x=>x.eventId),['before']);
+ assert.equal((await h.settle(cutoff)).processed,0);
+ assert.equal((await h.settle(cutoff+86400000)).processed,2);
 });
-
-
 test('old queued XP keeps its recorded rate across rollout and retry',async()=>{
  const h=harness(),key='dolphin_push_crew_xp_outbox/legacy-rate';
  h.docs.set(key,{employeeId:'DOL-0004',eventId:'legacy-rate',action:'completed',amount:500,state:'pending',createdAt:Date.now()-86400000});
- await h.deliver({key});await h.deliver({key});
+ await h.settle();await h.settle();
  assert.equal(h.awards.length,1);assert.equal(h.awards[0].amount,500);
 });

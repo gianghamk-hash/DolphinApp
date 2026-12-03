@@ -5,6 +5,10 @@ on:
     paths:
       - '.github/workflows/staff-xp-secure-production.yml'
       - 'functions/staff-prestige.js'
+      - 'functions/staff-daily-sync.js'
+      - 'functions/staff-ranking-calculations.cjs'
+      - 'functions/staff-manager-adjustments.js'
+      - 'functions/staff-profile.js'
       - 'functions/staff-xp-actions.js'
       - 'functions/staff-xp-engine.cjs'
       - 'functions/staff-xp-engine.test.cjs'
@@ -50,7 +54,7 @@ jobs:
         run: |
           npm ci --prefix functions || npm install --prefix functions --no-audit --no-fund
           node --check functions/staff-xp-actions.js
-          node --test scripts/staff-operational-auth.test.cjs
+          node --test scripts/staff-operational-auth.test.cjs scripts/staff-prestige-client.test.cjs ranking/work-points.test.js functions/staff-daily-sync.test.cjs
           node --check functions/index.js
           node --test functions/staff-id.test.js functions/staff-xp-actions.test.cjs functions/staff-xp-engine.test.cjs functions/staff-xp-live-engine.test.cjs functions/staff-xp-reconcile.test.cjs functions/staff-prestige.test.cjs
       - name: Deactivate insecure legacy triggers
@@ -66,7 +70,14 @@ jobs:
       - name: Deploy verified callables and protected XP workers
         run: |
           npm install -g firebase-tools
-          firebase deploy --project dolphin-f6d67 --non-interactive --force --only functions:staffDeliverPendingXP,functions:staffGetMyProgress,functions:staffGrantVerifiedXP,functions:staffRecordLiveAction,functions:staffIsPrestigeAdmin,functions:staffPreviewArchiveXP,functions:staffApproveArchiveXP
+          firebase deploy --project dolphin-f6d67 --non-interactive --only functions:staffSettleDailyXP,functions:staffPublishDailyRankings
+          firebase deploy --project dolphin-f6d67 --non-interactive --only functions:staffGetPrestige,functions:staffGetMyProgress,functions:staffGrantVerifiedXP,functions:staffRebuildPrestige,functions:staffSetPersonalStyle,functions:staffSetOwnRankingVisibility,functions:staffAdjustOwnTestXP,functions:staffRecordLiveAction,functions:staffIsPrestigeAdmin,functions:staffPreviewArchiveXP,functions:staffApproveArchiveXP,functions:staffManagerAdjustEmployee,functions:staffManagerGetEmployeeAdjustments,functions:staffRepairMyName,functions:staffRenameManager,functions:staffApproveRegistration,functions:staffRejectRegistration,functions:staffDeleteEmployee
+      - name: Remove the old per-event XP worker
+        run: |
+          firebase functions:list --project dolphin-f6d67 --json > "$RUNNER_TEMP/dolphin-functions.json"
+          if node -e 'const rows=require(process.argv[1]).result; process.exit(rows.some(row=>row.id==="staffDeliverPendingXP" && row.region==="asia-southeast1")?0:1)' "$RUNNER_TEMP/dolphin-functions.json"; then
+            firebase functions:delete staffDeliverPendingXP --region asia-southeast1 --project dolphin-f6d67 --non-interactive --force
+          fi
       - name: Remove temporary environment
         if: always()
         run: rm -f functions/.env.dolphin-f6d67

@@ -1,13 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<script>
-try {
-  window.dolphinLandingRankSnapshot = parent !== window && parent.location.origin === location.origin &&
-    new URLSearchParams(location.search).get('landingSnapshot') === '1';
-} catch (e) {}
-</script>
-<script src="../order-history.js"></script>
 <meta charset="UTF-8">
 <script src="../dolphin-navigation.js?v=1.1.164" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -92,7 +85,7 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 <script src="../staff-sync.js" defer></script>
 <script src="../staff-id.js?v=crew-operational-auth-v1-manual-directory" defer></script>
 <script src="../dolphin-avatars.js?v=manual-directory-v1" defer></script>
-<script src="../staff-prestige-client.js?v=ranking-roster-v1" defer></script>
+<script src="../staff-prestige-client.js?v=daily-rankings-v1" defer></script>
 </head>
 <body class="dolphin-ranking-page">
 
@@ -110,11 +103,9 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 <main class="max-w-3xl mx-auto px-4 pt-5">
 
   <div class="week-bar">
-    <div class="label">📅 Tuần hiện tại · Lịch sử tối đa 5 ngày (giờ Việt Nam)</div>
+    <div class="label">📅 Công bố mỗi ngày lúc 12:00 · Giờ Việt Nam</div>
     <div class="value" id="week-range">Đang tải...</div>
     <div class="stat" id="week-stat"></div>
-    <button class="tab-btn" type="button" data-staff-directory-refresh aria-describedby="rank-directory-status">Làm mới danh mục nhân viên</button>
-    <div class="stat" id="rank-directory-status" role="status"></div>
   </div>
 
   <div class="leaders-strip" aria-label="Ba danh hiệu dẫn đầu">
@@ -187,52 +178,9 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 
 <script src="../theme-system.js?v=1.1.164" defer></script>
 <script src="../rank-rewards.js?v=1.1.164"></script>
-<script src="./staff-prestige-ranking.js?v=xp-lock-v4" defer></script>
+<script src="./staff-prestige-ranking.js?v=daily-rankings-v1" defer></script>
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, onSnapshot, getDocsFromServer } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ",
-  authDomain: "dolphin-f6d67.firebaseapp.com",
-  projectId: "dolphin-f6d67"
-};
-
-const landingSnapshot=window.dolphinLandingRankSnapshot;
-if(landingSnapshot){
-  window.DolphinStaffId=parent.DolphinStaffId;
-  window.DolphinPrestige=parent.DolphinPrestige;
-}
-
-const PRICE_LOUNGE_PAX = 250000;
-const PRICE_BUNGALOW = 2000000;
-const PRICE_SHOW_BGL = 2000000;
-const PRICE_SHOW_VPS = 1390000;
-const PRICE_SHOW_BARVIEW = 790000;
-
-const TOP_N = 10;
-const EXCLUDE_PAYMENTS = ['FOC', 'TA_UNPAID', 'KTOUR'];
-
-const state = {
-  loungeTables: {},
-  bunTables: {},
-  showTables: {},
-  loungeOrders: [],
-  bunOrders: [],
-  resOrders: [],
-  // ──── NEW: history từ 3 khu vực ────
-  loungeHistory: [],
-  bunHistory: [],
-  resHistory: [],
-  showHistory: [],
-  mainTab: 'revenue',
-  weekStart: 0,
-  weekEnd: 0,
-  revenueDeductions: {}
-};
-
+let board=null;
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -251,311 +199,17 @@ function formatPoints(p){
   return Number(p.toFixed(2)).toLocaleString('vi-VN',{maximumFractionDigits:2});
 }
 
-/* ════════ WEEK RANGE ════════ */
-function getWeekRangeVN(){
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short'
-  }).formatToParts(new Date());
-
-  const o = {};
-  for (const p of parts) if (p.type !== 'literal') o[p.type] = p.value;
-
-  const year = parseInt(o.year, 10);
-  const month = parseInt(o.month, 10);
-  const day = parseInt(o.day, 10);
-
-  const dowMap = { 'Sun':0, 'Mon':1, 'Tue':2, 'Wed':3, 'Thu':4, 'Fri':5, 'Sat':6 };
-  const dow = dowMap[o.weekday] || 0;
-  const daysToMon = dow === 0 ? 6 : dow - 1;
-
-  const mondayStartUTC = Date.UTC(year, month - 1, day - daysToMon, -7, 0, 0);
-  const sundayEndUTC = mondayStartUTC + 7 * 24 * 60 * 60 * 1000;
-
-  return {
-    start: mondayStartUTC,
-    end: sundayEndUTC,
-    startDate: new Date(mondayStartUTC),
-    endDate: new Date(sundayEndUTC - 1000)
-  };
+function rankingTitle(person){
+ return ({rookie:'⭐ Rookie Star',wave:'🌊 Wave Rider',legend:'👑 Dolphin Legend',navigator:'🧭 Ocean Navigator',
+  guardian:'🛡️ Coral Guardian',titan:'⚔️ Tidal Titan',emperor:'👑 Abyss Emperor',polar:'✦ Cực quang',
+  galaxy:'✦ Ngân hà',sovereign:'✦ Đế vương',eternal:'✦ Vĩnh cửu'})[person.selectedTitle]||'';
 }
-
-function formatWeekRange(start, end){
-  const fmt = new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit', month: '2-digit', year: 'numeric'
-  });
-  return fmt.format(start) + ' → ' + fmt.format(end);
-}
-
-/* ════════ VN DATE → TIMESTAMP ════════ */
-function vnDateToTimestamp(dateStr){
-  if (!dateStr) return 0;
-  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return 0;
-  return Date.UTC(+m[1], +m[2]-1, +m[3], -7, 0, 0);
-}
-
-function isInWeek(ts){
-  return ts >= state.weekStart && ts < state.weekEnd;
-}
-
-function cleanStaffName(value){
-  return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ');
-}
-
-function staffNameKey(value){
-  return cleanStaffName(value).toLocaleLowerCase('vi-VN');
-}
-// Resolve by verified Staff ID directory (and unique previous-name aliases), not by emoji fallback alone.
-function rankingBoard(){
- if(window.dolphinLandingRankSnapshot)return window.parent.DolphinPrestige;
- return window.DolphinPrestige;
-}
-function rankingStaffProfile(name,employeeId){
- const avatars=window.DolphinAvatars,roster=rankingBoard()?.getBoard?.()?.rankingRoster;
- if(!Array.isArray(roster))return avatars?.profile?.(name,employeeId)||null;
- const identity=avatars?.rankingIdentity?.(roster,name,employeeId);
- if(!identity)return null;
- const cosmetics=avatars.profile?.(identity.name,identity.employeeId);
- return {...cosmetics,employeeId:identity.employeeId,name:identity.name};
-}
-function rankingAvatar(name,employeeId){
-  const profile=rankingStaffProfile(name,employeeId);
-  return esc(window.DolphinAvatars?.get(name,profile?.employeeId)||'👤');
-}
-function rankingAvatarId(name,employeeId){return esc(rankingStaffProfile(name,employeeId)?.employeeId||'');}
-// Shared cosmetic directory is authoritative; no additional Firestore listeners.
-function rankingAvatarFrame(name,employeeId){
- const frame=rankingStaffProfile(name,employeeId)?.selectedFrame;
- return ['bronze','silver','gold','mythic','emerald','sapphire','nebula'].includes(frame)?frame:'none';
-}
-function rankingAllowed(name,employeeId){
- // Pure ranking formula tests run without a browser; production still checks the roster.
- if(typeof window==='undefined')return true;
- // Revenue and work accept only identities in the approved ranking roster.
- const profile=rankingStaffProfile(name,employeeId);
- if(!profile?.employeeId)return false;
- const mine=window.DolphinStaffId?.get?.();
- if(mine?.employeeId===profile.employeeId&&mine.verified!==true)return false;
- return profile.employeeId!=='DOL-0001'||rankingBoard()?.getBoard?.()?.showAdminRanking===true;
-}
-function rankingCardFx(name,employeeId){
- return rankingStaffProfile(name,employeeId)?.selectedCardFx||'none';
-}
-function rankingTitle(name,employeeId){
- const title=rankingStaffProfile(name,employeeId)?.selectedTitle;
- return ({rookie:'⭐ Rookie Star',wave:'🌊 Wave Rider',legend:'👑 Dolphin Legend',navigator:'🧭 Ocean Navigator',guardian:'🛡️ Coral Guardian',titan:'⚔️ Tidal Titan',emperor:'👑 Abyss Emperor'})[title]||'';
-}
-
-/* Only published aggregate corrections affect the weekly competition score.
- * Source orders/history and accounting turnover remain unchanged. */
-async function refreshRevenueDeductions(functions){
- try{
-  const result=await httpsCallable(functions,'staffGetPublicRevenueDeductions',{timeout:10000})({weekStart:state.weekStart});
-  if(Number(result.data?.weekStart)!==state.weekStart)return;
-  const verified={};
-  for(const [id,value] of Object.entries(result.data?.deductions||{}))
-   if(/^DOL-(?:[0-9]{4,6}|[A-F0-9]{10})$/.test(id)&&
-      Number.isSafeInteger(value)&&value>=0)verified[id]=value;
-  state.revenueDeductions=verified;
-  if(!landingSnapshot)renderRevenue();
- }catch(error){console.warn('[Ranking] Revenue corrections unavailable:',error?.code||error?.message);}
-}
-/* ════════ FIREBASE ════════ */
-function rankingQueries(db){
-  const sources=[
-    ['loungeTables','lounge_tables','tables'],['bunTables','bun_tables','tables'],['showTables','show_tables','tables'],
-    ['showHistory','show_history','history'],['loungeHistory','lounge_history_sessions','history'],
-    ['bunHistory','bun_history','history'],['resHistory','res_history','history'],
-    ['loungeOrders','lounge_orders','orders'],['bunOrders','bun_orders','orders'],['resOrders','res_orders','orders']
-  ];
-  return sources.map(([key,path,kind])=>{
-    const ref=collection(db,path);
-    const target=kind==='history'?query(ref,where('date','>=',DolphinOrderHistory.firstDate())):
-      landingSnapshot&&kind==='orders'?query(ref,where('status','==','completed')):ref;
-    return {key,target,kind};
-  });
-}
-
-function applyRankingSnapshot({key,kind},snapshot){
-  if(kind==='tables'){
-    const tables={};
-    snapshot.forEach(doc=>tables[doc.id]=doc.data());
-    state[key]=tables;
-  }else{
-    const rows=[];
-    snapshot.forEach(doc=>rows.push({id:doc.id,...doc.data()}));
-    state[key]=rows;
-  }
-}
-
-async function connectRankings(){
-  const app=initializeApp(firebaseConfig,landingSnapshot?'dolphin-shell':undefined);
-  const auth=getAuth(app);
-  if(landingSnapshot)await auth.authStateReady?.();
-  if(!auth.currentUser)await signInAnonymously(auth);
-  const db=getFirestore(app),functions=getFunctions(app,'asia-southeast1');
-  const sources=rankingQueries(db);
-
-  if(landingSnapshot){
-    await Promise.all([
-      ...sources.map(async source=>applyRankingSnapshot(source,await getDocsFromServer(source.target))),
-      refreshRevenueDeductions(functions),
-      rankingBoard()?.loadBoard?.()
-    ]);
-    const roster=rankingBoard()?.getBoard?.()?.rankingRoster;
-    if(!Array.isArray(roster)&&!window.DolphinAvatars?.hasDirectory?.()){
-      parent.postMessage({type:'dolphin-landing-roster-needed'},location.origin);
-      return;
-    }
-    const revenue=calcRevenue()[0],work=calcPoints()[0];
-    parent.postMessage({
-      type:'dolphin-landing-leaders',
-      revenue:revenue?{name:revenue.name,employeeId:revenue.employeeId,value:revenue.rev}:null,
-      work:work?{name:work.name,value:work.points}:null
-    },location.origin);
-    return;
-  }
-
-  void refreshRevenueDeductions(functions);
-  const refresh=()=>{if(!document.hidden)void refreshRevenueDeductions(functions);};
-  const timer=setInterval(refresh,45000);
-  document.addEventListener('visibilitychange',refresh);
-  const unsubscribers=sources.map(source=>onSnapshot(source.target,snapshot=>{
-    applyRankingSnapshot(source,snapshot);
-    renderAll();
-  }));
-  window.addEventListener('pagehide',event=>{
-    if(event.persisted)return;
-    clearInterval(timer);
-    document.removeEventListener('visibilitychange',refresh);
-    unsubscribers.forEach(unsubscribe=>unsubscribe());
-  },{once:true});
-}
-
-/* ════════ LOẠI TRỪ DOANH THU ════════ */
-function isExcludedFromRevenue(t){
-  if (!t) return false;
-  const pay = (t.paymentMethod || t.payment || '').toUpperCase();
-  return EXCLUDE_PAYMENTS.indexOf(pay) >= 0;
-}
-
-/* Giá combo là nguồn doanh thu Show duy nhất. Bàn trống/bàn chưa bán combo = 0. */
-const SHOW_COMBO_PRICES=Object.freeze({
- combo1:1390000,combo2:790000,combo3:2000000,
- singer1:2290000,singer2:2290000,singer3:3290000
-});
-function getShowPrice(table){
- const combo=table?.service?.combo;
- return Object.prototype.hasOwnProperty.call(SHOW_COMBO_PRICES,combo)?SHOW_COMBO_PRICES[combo]:0;
-}
-
-/* ════════ GOM TABLES TỪ CURRENT + HISTORY ════════ */
-function collectLoungeTables(){
-  const out = [];
-  // Current — không filter (vì archive sẽ xóa)
-  Object.values(state.loungeTables).forEach(t => out.push(t));
-  // History — filter theo session date
-  state.loungeHistory.forEach(sess => {
-    const sessTs = vnDateToTimestamp(sess.date);
-    if (!isInWeek(sessTs)) return;
-    const tbls = sess.tables || {};
-    Object.values(tbls).forEach(t => out.push(t));
-  });
-  return out;
-}
-
-function collectBunTables(){
-  const out = [];
-  Object.values(state.bunTables).forEach(t => out.push(t));
-  state.bunHistory.forEach(sess => {
-    const sessTs = vnDateToTimestamp(sess.date);
-    if (!isInWeek(sessTs)) return;
-    const tbls = sess.tables || {};
-    Object.values(tbls).forEach(t => out.push(t));
-  });
-  return out;
-}
-
-function collectShowTables(){
-  const out=[];
-  Object.values(state.showTables).forEach(t=>out.push(t));
-  (state.showHistory||[]).forEach(sess=>{
-    const ts=vnDateToTimestamp(sess.date);
-    if(!isInWeek(ts))return;
-    (sess.bookings||[]).forEach(t=>out.push(t));
-  });
-  return out;
-}
-
-/* ════════ TÍNH DOANH THU ════════ */
-function calcRevenue(){
-  const emp = new Map();
-
-  function add(name, rev, label, employeeId=''){
-    name = cleanStaffName(name);
-    employeeId = String(employeeId||'').trim();
-    if (!name && !employeeId) return;
-    // Stable Staff IDs from verified bookings survive name corrections and
-    // nicknames; old records without IDs resolve via unique name aliases.
-    const profile = typeof window==='undefined' ? null : rankingStaffProfile(name,employeeId);
-    const resolvedId = profile?.employeeId || employeeId;
-    const canonicalName = profile?.name || name;
-    if (!canonicalName) return;
-    const key = resolvedId ? 'id:'+resolvedId : 'name:'+staffNameKey(canonicalName);
-    if (!emp.has(key)) emp.set(key, {name:canonicalName, employeeId:resolvedId||'', rev:0, cnt:0, details:[]});
-    const employee = emp.get(key);
-    employee.rev += rev;
-    employee.cnt += 1;
-    employee.details.push(label);
-  }
-
-  // 1. Lounge
-  collectLoungeTables().forEach(t => {
-    if (isExcludedFromRevenue(t)) return;
-    const staff = (t.openedByStaff || '').trim();
-    if (!staff) return;
-    const pax = parseInt(t.pax) || 0;
-    if (pax <= 0) return;
-    add(staff, pax * PRICE_LOUNGE_PAX, 'Lounge x' + pax, t.openedByStaffId);
-  });
-
-  // 2. Bungalow
-  collectBunTables().forEach(t => {
-    if (isExcludedFromRevenue(t)) return;
-    const staff = (t.openedByStaff || '').trim();
-    if (!staff) return;
-    add(staff, PRICE_BUNGALOW, 'BGL', t.openedByStaffId);
-  });
-
-  // 3. Dolphin Show: trừ FOC; các phương thức khác vẫn được tính theo combo bán.
-  collectShowTables().forEach(t => {
-    if (String(t?.payment||t?.paymentMethod||'').trim().toUpperCase()==='FOC') return;
-    const staff = (t.seller || '').trim();
-    if (!staff) return;
-    const label = t.label || '';
-    const price = getShowPrice(t);
-    if (price <= 0) return;
-    add(staff, price, (t.service?.combo||'')+' · '+label, t.sellerStaffId);
-  });
-
-  return Array.from(emp.values())
-    .map(e=>{
-      const deduction=e.employeeId ? Number(state.revenueDeductions?.[e.employeeId])||0 : 0;
-      return {...e,rawRevenue:e.rev,revenueDeduction:deduction,rev:Math.max(0,e.rev-deduction)};
-    })
-    .filter(e => e.rev > 0 && rankingAllowed(e.name,e.employeeId))
-    .sort((a, b) => b.rev - a.rev)
-    .slice(0, TOP_N);
-}
-
 function renderRevenue(){
   const list = $('revenue-list');
   if (!list) return;
-  const data = calcRevenue();
+  const data = board.revenue||[];
   const rewards = window.DolphinRankRewards;
-  if(rewards) rewards.publishCategory('revenue',data,state.weekStart);
+  if(rewards) rewards.publishCategory('revenue',data,board.weekStart);
   if (!data.length){
     list.innerHTML = '<div class="empty">Chưa có doanh thu trong tuần này</div>';
     return;
@@ -564,12 +218,12 @@ function renderRevenue(){
   list.innerHTML = data.map((e, i) => {
     const r = i + 1;
     const m = r <= 3 ? medals[r - 1] : r;
-    const lbl = e.details.slice(0, 3).join(' · ') + (e.details.length > 3 ? ' · +' + (e.details.length - 3) : '') + (e.revenueDeduction?' · Điều chỉnh -'+formatMoney(e.revenueDeduction)+'đ':'');
+    const lbl = (e.details||[]).join(' · ') + (e.cnt > 3 ? ' · +' + (e.cnt - 3) : '') + (e.revenueDeduction?' · Điều chỉnh -'+formatMoney(e.revenueDeduction)+'đ':'');
     return `<div class="row r${r <= 3 ? r : ''}">
       <div class="rank">${m}</div>
       <div class="name">
-        <div style="display:flex;align-items:center;gap:7px;min-width:0"><span class="drr-frame ${(rewards && rewards.tier(r) || {}).tier || ''}" data-frame="${rankingAvatarFrame(e.name,e.employeeId)}" data-crew-card="${rankingCardFx(e.name,e.employeeId)}" data-staff-avatar data-staff-name="${esc(e.name)}" data-staff-id="${rankingAvatarId(e.name,e.employeeId)}" style="width:34px;height:34px">${rankingAvatar(e.name,e.employeeId)}</span><span>${esc(e.name)}<div>${rewards?rewards.badge(e.name):''}${rankingTitle(e.name,e.employeeId)?' <small class="crew-ranking-title">'+esc(rankingTitle(e.name,e.employeeId))+'</small>':''}</div></span></div>
-        <div class="sub-count" style="text-align:left;opacity:.7">${lbl}</div>
+        <div style="display:flex;align-items:center;gap:7px;min-width:0"><span class="drr-frame ${(rewards && rewards.tier(r) || {}).tier || ''}" data-frame="${esc(e.selectedFrame||'none')}" data-crew-card="${esc(e.selectedCardFx||'none')}" style="width:34px;height:34px">${esc(e.avatar||'🐬')}</span><span>${esc(e.name)}<div>${rewards?rewards.badge(e.name):''}${rankingTitle(e)?' <small class="crew-ranking-title">'+esc(rankingTitle(e))+'</small>':''}</div></span></div>
+        <div class="sub-count" style="text-align:left;opacity:.7">${esc(lbl)}</div>
       </div>
       <div style="text-align:right;flex-shrink:0">
         <div class="val">${formatMoney(e.rev)}<span class="unit">đ</span></div>
@@ -579,68 +233,12 @@ function renderRevenue(){
   }).join('');
 }
 
-/* ════════ ĐIỂM CÔNG VIỆC ════════ */
-function parseStaffNames(str){
-  if (!str) return [];
-  return str.split('&').map(cleanStaffName).filter(Boolean);
-}
-
-function completedTimestamp(o, archiveDate){
-  const raw=o.completedAt;
-  if(typeof raw==='number'&&Number.isFinite(raw)&&raw>0)return raw;
-  if(raw&&typeof raw.toMillis==='function')return raw.toMillis();
-  if(raw&&Number.isFinite(raw.seconds))return raw.seconds*1000+Math.floor((raw.nanoseconds||0)/1e6);
-  // Old archived Lounge orders had completedTime (HH:mm) but no completedAt.
-  // Archive date is their only reliable calendar date; never assume today's date.
-  if(archiveDate && /^\d{4}-\d{2}-\d{2}$/.test(archiveDate)){
-    const midnight=vnDateToTimestamp(archiveDate);
-    const m=String(o.completedTime||'').match(/^(\d{1,2}):(\d{2})/);
-    if(m&&+m[1]<24&&+m[2]<60)return midnight+(+m[1]*60+(+m[2]))*60000;
-    return midnight;
-  }
-  return 0;
-}
-function collectAllOrders(){
-  const out = [];
-  const add=(area,o,date)=>{
-    if(!o)return;
-    out.push({...o,_completedTs:completedTimestamp(o,date),_area:area});
-  };
-  state.loungeOrders.forEach(o=>add('lounge',o,null));
-  state.bunOrders.forEach(o=>add('bungalow',o,null));
-  state.resOrders.forEach(o=>add('restaurant',o,null));
-  state.loungeHistory.forEach(sess=>(sess.orders||[]).forEach(o=>add('lounge',o,sess.date)));
-  state.bunHistory.forEach(sess=>(sess.orders||[]).forEach(o=>add('bungalow',o,sess.date)));
-  state.resHistory.forEach(sess=>(sess.orders||[]).forEach(o=>add('restaurant',o,sess.date)));
-  return out;
-}
-function calcPoints(){
-  const emp = new Map();
-  function ensure(key, name){
-    if (!emp.has(key)) emp.set(key, { name, points: 0, both: 0, onlyComplete: 0, onlyPrepare: 0 });
-    return emp.get(key);
-  }
-  collectAllOrders().forEach(o => {
-    if(o.status!=='completed'||!isInWeek(o._completedTs))return;
-    const preparedNames=new Map(parseStaffNames(o.preparedBy).map(name=>[staffNameKey(name),name]));
-    const completedNames=new Map(parseStaffNames(o.completedBy).map(name=>[staffNameKey(name),name]));
-    new Map([...preparedNames,...completedNames]).forEach((name,key)=>{
-      const e=ensure(key,name),didPrepare=preparedNames.has(key),didComplete=completedNames.has(key);
-      const lounge=o._area==='lounge';
-      if(didPrepare&&didComplete){e.points += lounge?0.25:1;e.both+=1;}
-      else if(didComplete){e.points += lounge?0.25:1;e.onlyComplete+=1;}
-      else if(didPrepare){e.points += lounge?0.1:0.5;e.onlyPrepare+=1;}
-    });
-  });
-  return Array.from(emp.values()).map(e=>({...e,points:Number(e.points.toFixed(2))})).filter(e=>e.points>0&&rankingAllowed(e.name)).sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name,'vi')).slice(0,TOP_N);
-}
-
 function renderPoints(){
   const list = $('points-list');
   if (!list) return;
-  const data = calcPoints();
+  const data = board.work||[];
   const rewards=window.DolphinRankRewards;
-  if(rewards) rewards.publishCategory('work',data,state.weekStart);
+  if(rewards) rewards.publishCategory('work',data,board.weekStart);
   if (!data.length){
     list.innerHTML = '<div class="empty">Chưa có dữ liệu công việc trong tuần này</div>';
     return;
@@ -653,7 +251,7 @@ function renderPoints(){
     return `<div class="row r${r <= 3 ? r : ''}">
       <div class="rank">${m}</div>
       <div class="name">
-        <div style="display:flex;align-items:center;gap:7px"><span class="dolphin-staff-avatar" data-frame="${rankingAvatarFrame(e.name)}" data-staff-avatar data-staff-name="${esc(e.name)}" data-staff-id="${rankingAvatarId(e.name)}">${rankingAvatar(e.name)}</span><span>${esc(e.name)}<div>${rewards?rewards.badge(e.name,"work"):""}${rankingTitle(e.name)?' <small class="crew-ranking-title">'+esc(rankingTitle(e.name))+'</small>':''}</div></span></div>
+        <div style="display:flex;align-items:center;gap:7px"><span class="dolphin-staff-avatar" data-frame="${esc(e.selectedFrame||'none')}">${esc(e.avatar||'🐬')}</span><span>${esc(e.name)}<div>${rewards?rewards.badge(e.name,"work"):""}${rankingTitle(e)?' <small class="crew-ranking-title">'+esc(rankingTitle(e))+'</small>':''}</div></span></div>
         <div class="sub-count" style="text-align:left;opacity:.7">${totalOrders} đơn · ${e.both}✓ ${e.onlyComplete}🆘 ${e.onlyPrepare}⏳</div>
       </div>
       <div style="text-align:right;flex-shrink:0">
@@ -663,57 +261,34 @@ function renderPoints(){
   }).join('');
 }
 
-/* ════════ STATS NHANH ════════ */
-function renderWeekStat(){
-  const el = $('week-stat');
-  if (!el) return;
-  const loungeCnt = collectLoungeTables().length;
-  const bunCnt = collectBunTables().length;
-  const showCnt = collectShowTables().length;
-  const totalOrders = collectAllOrders().filter(o => o.status==='completed' && isInWeek(o._completedTs)).length;
-  el.textContent = `🍸 ${loungeCnt} · 🌴 ${bunCnt} · 🎭 ${showCnt} · 📦 ${totalOrders} đơn hoàn thành`;
-}
 
-/* ════════ RENDER ════════ */
-function renderHall(){
- const el=document.getElementById('rank-hall-body'),r=window.DolphinRankRewards;
- if(!el||!r)return;
- el.innerHTML=['revenue','work'].map(c=>'<div style="margin-top:9px"><b>'+(c==='revenue'?'👑 DOANH THU':'🏆 CÔNG VIỆC')+'</b></div>'+
- (r.history(c).length?r.history(c).filter(x=>rankingAllowed(x.name)).slice(0,6).map(x=>'<div class="drr-hall-item">'+r.escapeHTML(x.name)+' · '+r.escapeHTML(r.formatPeriod(x.week))+'</div>').join(''):'<div class="drr-hall-item">Chưa có dữ liệu trên thiết bị này</div>')).join('');
-}
 function renderAll(){
- renderWeekStat();
+ if(!board)return;
+ const stats=board.stats;
+ const format=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short'});
+ $('week-range').textContent=board.weekStart&&board.weekEnd
+  ?format.format(board.weekStart)+' → '+format.format(board.weekEnd-1000)
+  :'Chờ công bố bảng xếp hạng';
+ $('week-stat').textContent=stats?'🍸 '+stats.lounge+' · 🌴 '+stats.bungalow+' · 🎭 '+stats.show+' · 📦 '+stats.completed+' đơn hoàn thành':'';
  renderRevenue();
  renderPoints();
- renderHall();
 }
-
-window.switchMain = function(tab){
-  if(!['revenue','points','level'].includes(tab))tab='revenue';
-  state.mainTab = tab;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.main === tab));
-  $('section-revenue').style.display = tab === 'revenue' ? 'block' : 'none';
-  $('section-points').style.display = tab === 'points' ? 'block' : 'none';
-  $('section-level').style.display = tab === 'level' ? 'block' : 'none';
-  if(location.hash.slice(1)!==tab)history.replaceState(null,'','#'+tab);
-  renderAll();
+window.switchMain=function(tab){
+ if(!['revenue','points','level'].includes(tab))tab='revenue';
+ document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.main===tab));
+ for(const kind of ['revenue','points','level'])$('section-'+kind).style.display=kind===tab?'block':'none';
+ if(location.hash.slice(1)!==tab)history.replaceState(null,'','#'+tab);
 };
-
-window.goBack = function(){
-  window.DolphinNavigation.back();
-};
-
-const range=getWeekRangeVN();
-state.weekStart=range.start;
-state.weekEnd=range.end;
-if(!landingSnapshot){
-  window.DolphinAvatars?.subscribe?.(renderAll);
-  window.addEventListener('dolphin-prestige-updated',renderAll);
-  $('week-range').textContent=formatWeekRange(range.startDate,range.endDate);
-  window.switchMain(location.hash.slice(1));
-  window.addEventListener('hashchange',()=>window.switchMain(location.hash.slice(1)));
-}
-connectRankings().catch(error=>console.warn('[Ranking]',error));
+window.goBack=()=>window.DolphinNavigation.back();
+board=window.DolphinPrestige?.getBoard();
+renderAll();
+window.addEventListener('dolphin-prestige-updated',event=>{board=event.detail;renderAll();});
+window.addEventListener('dolphin-prestige-status',event=>{
+ if(board||event.detail?.scope!=='board'||event.detail.state!=='error')return;
+ for(const id of ['week-range','revenue-list','points-list'])$(id).textContent='Chưa tải được bảng xếp hạng.';
+});
+window.switchMain(location.hash.slice(1));
+window.addEventListener('hashchange',()=>window.switchMain(location.hash.slice(1)));
 </script>
 </body>
 </html>

@@ -49,7 +49,7 @@ test('Show booking proof and anti-double-XP checks are preserved',()=>{
  const client=read('dolphin-show.html');
  assert.match(backend,/requiresVerifiedBooking:true/);
  assert.match(client,/reward\.requiresVerifiedBooking/);
- assert.match(backend,/return \{saved:true,xpAwarded:grant\.amount,duplicate:grant\.duplicate\}/);
+ assert.match(backend,/xpAwarded:0,xpPending:/);
 });
 test('restaurant opening a table does not invent revenue XP; staff order transitions do accrue',()=>{
  const backend=read('functions/staff-xp-actions.js');

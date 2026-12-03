@@ -199,7 +199,10 @@ async function pendingProposals(scope){
  monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
  const fromDate=scope==='week'?monday.toISOString().slice(0,10):null;
  for(const e of events){if(fromDate&&e.date<fromDate)continue;const k=canonical(e);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e);}
- await Promise.all([...new Set(events.map(e=>e.employeeId))].map(async id=>ledgers.set(id,(await db.ref('staffXpLedger/'+id).once('value')).val()||{})));
+ const [queued]=await Promise.all([
+  require('./staff-xp-actions')._pendingAwardReceipts(),
+  ...[...new Set(events.map(e=>e.employeeId))].map(async id=>ledgers.set(id,(await db.ref('staffXpLedger/'+id).once('value')).val()||{}))
+ ]);
  const pending=[];
  for(const copies of groups.values()){
   const certain=copies.filter(c=>!c.rateUncertain);
@@ -214,8 +217,10 @@ async function pendingProposals(scope){
    return Number(ledger[eventId(source,c.archiveId,c.source,c.legacyIndex??c.index,c.employeeId)]?.amount)||0;
   }));
   const recoveryId='repair:'+hash(canonical(e));
+  const balance=id=>Math.max(Number(ledger[id]?.amount)||0,queued.get(e.employeeId+'/'+id)||0);
   const already=liveIds.reduce((n,id)=>n+(Number(ledger[id]?.amount)||0),0)+(Number(ledger[recoveryId]?.amount)||0)+legacy;
-  const amount=Number(Math.max(0,e.amount-already).toFixed(2));
+  const recorded=liveIds.reduce((n,id)=>n+balance(id),0)+balance(recoveryId)+legacy;
+  const amount=Number(Math.max(0,e.amount-recorded).toFixed(2));
 const summary=staffTotals.get(e.employeeId)||{employeeId:e.employeeId,name:registry[e.employeeId]?.name||e.staffName,totalXP:Number(registry[e.employeeId]?.xp)||0,
    workPoints:0,expectedWorkXP:0,creditedWorkXP:0,missingWorkXP:0,expectedRevenueXP:0,creditedRevenueXP:0,missingRevenueXP:0};
   if(e.source==='work'){
@@ -228,7 +233,7 @@ const summary=staffTotals.get(e.employeeId)||{employeeId:e.employeeId,name:regis
   let remaining=amount;
   const workAwards=e.orderId?(e.workParts||[]).flatMap(part=>{
    const id='live:'+hash('work',kind,e.orderId,part.action,e.employeeId);
-   if(ledger[id]||remaining<=0)return [];
+   if(balance(id)||remaining<=0)return [];
    const value=Math.min(remaining,part.amount);remaining-=value;
    return [{eventId:id,amount:value}];
   }):null;
@@ -267,13 +272,12 @@ exports.staffApproveArchiveXP=onCall(opts,async req=>{
   const awardId=e.source==='revenue'&&e.creditedXP===0?e.liveIds[0]:e.eventId;
   if(e.workAwards){
    const grants=[];
-   for(const grant of e.workAwards)grants.push(await prestige._awardTrustedLiveXP({employeeId:e.employeeId,eventId:grant.eventId,source:'work',amount:grant.amount},{skipRebuild:true}));
+   for(const grant of e.workAwards)grants.push(await prestige._awardTrustedLiveXP({employeeId:e.employeeId,eventId:grant.eventId,source:'work',amount:grant.amount}));
    result.push({duplicate:grants.every(g=>g.duplicate)});
-  }else result.push(await prestige._awardTrustedLiveXP({employeeId:e.employeeId,eventId:awardId,source:e.source,amount:e.amount},{skipRebuild:true}));
+  }else result.push(await prestige._awardTrustedLiveXP({employeeId:e.employeeId,eventId:awardId,source:e.source,amount:e.amount}));
   await getDatabase().ref('staffXpRepairAudit/'+id).set({employeeId:e.employeeId,amount:e.amount,approvedBy:manager,at:Date.now(),date:e.date});
  }
- await prestige._rebuildPrestige();
- return {processed:result.length,credited:result.filter(r=>!r.duplicate).length,duplicates:result.filter(r=>r.duplicate).length};
+ return {processed:result.length,queued:result.filter(r=>!r.duplicate).length,duplicates:result.filter(r=>r.duplicate).length};
 });
 module.exports._fromSession=fromSession;
 module.exports._nameDirectory=nameDirectory;

@@ -115,6 +115,7 @@ for(const [name,handler] of Object.entries(require('./staff-prestige')))if(!name
 for(const [name,handler] of Object.entries(require('./staff-xp-reconcile')))if(!name.startsWith('_'))exports[name]=handler;
 for(const [name,handler] of Object.entries(require('./staff-xp-live')))if(!name.startsWith('_'))exports[name]=handler;
 for(const [name,handler] of Object.entries(require('./staff-xp-actions')))if(!name.startsWith('_'))exports[name]=handler;
+Object.assign(exports,require('./staff-daily-sync'));
 for(const [name,handler] of Object.entries(require('./staff-xp-rank-sync')))if(!name.startsWith('_'))exports[name]=handler;
 for(const [name,handler] of Object.entries(require('./staff-manager-adjustments')))if(!name.startsWith('_'))exports[name]=handler;
 

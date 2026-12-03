@@ -147,7 +147,6 @@ exports.staffRepairMyName=onCall(opts,async req=>{
  await Promise.all(Object.entries(identities).filter(([,v])=>v?.employeeId===id).map(async ([device])=>{
   await db.ref('staffIdentity/'+device).transaction(v=>v?.employeeId===id?{...v,name:updated.name,updatedAt:Date.now()}:undefined,undefined,false);
  }));
- try{await require('./staff-prestige')._rebuildPrestige();}catch(e){console.warn('[Staff Name] Ranking refresh deferred:',e.message);}
  return {...response(updated),requiresNameChange:false};
 });
 exports.staffIssueOwnLinkCode=onCall(opts,async req=>{
@@ -246,7 +245,6 @@ exports.staffRenameManager=onCall(opts,async req=>{
   return {...v,name:updated.name,profileVersion:version};
  },undefined,false));
  await Promise.all(jobs);
- await require('./staff-prestige')._rebuildPrestige();
  return {...response(updated),managerSession:true};
 });
 exports.staffListPendingApprovals=onCall(opts,async req=>{
@@ -276,8 +274,6 @@ exports.staffApproveRegistration=onCall(opts,async req=>{
   await db.ref('staffIdentity/'+uid).transaction(v=>v?.employeeId===employeeId?
    {...v,verified:true,updatedAt:Date.now()}:undefined,undefined,false);
  }));
- try{await require('./staff-prestige')._rebuildPrestige();}
- catch(error){console.warn('[Staff approval] Ranking refresh deferred:',error?.message||error);}
  return {employeeId,approved:true};
 });
 
@@ -301,8 +297,6 @@ exports.staffRejectRegistration=onCall(opts,async req=>{
  // staffGetIdentity and every protected callable check active=false. Preserve
  // existing linked identities so each device can create a NEW registration.
  // No order history, Staff ID event log or active staff record is deleted.
- try{await require('./staff-prestige')._rebuildPrestige();}
- catch(error){console.warn('[Staff rejection] Ranking refresh deferred:',error?.message||error);}
  return {employeeId,rejected:true,canRegisterAgain:true};
 });
 
@@ -392,7 +386,6 @@ exports.staffDeleteEmployee=onCall(opts,async req=>{
  if(!tx.committed||tx.snapshot.val()?.deleted!==true)throw new HttpsError('not-found','Không tìm thấy hồ sơ.');
  // Every identity/claim API checks active; leaving mappings prevents old devices
  // bypassing removal by silently registering or claiming this ID again.
- await require('./staff-prestige')._rebuildPrestige();
  return {employeeId:id,deleted:true};
 });
 exports.staffIssueEmployeeRecoveryCode=onCall(opts,async req=>{

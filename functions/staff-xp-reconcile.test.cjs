@@ -75,7 +75,7 @@ test('approved renamed employee retains historical work attribution by name alia
  assert.ok(events.every(x=>x.employeeId==='DOL-0010'));
 });
 
-function auditFixture(sessions,initialLedger={}){
+function auditFixture(sessions,initialLedger={},queued=new Map()){
  const data=new Map(Object.entries(initialLedger));
  const registry={'DOL-0002':{employeeId:'DOL-0002',name:'Minh',nameAliases:['Louis Đặng'],active:true,registrationSource:'manager',xp:230}};
  const read=p=>p==='staffRegistry'?registry:p.startsWith('staffXpLedger/')&&p.split('/').length===2?
@@ -90,6 +90,7 @@ function auditFixture(sessions,initialLedger={}){
   if(n==='firebase-functions/v2/https')return {onCall:(_,fn)=>fn,HttpsError:class extends Error{}};
   if(n==='./staff-xp-engine.cjs')return engine;
   if(n==='./staff-prestige')return {_awardTrustedLiveXP:async e=>{const path='staffXpLedger/'+e.employeeId+'/'+e.eventId;if(data.has(path))return {duplicate:true};data.set(path,e);return {duplicate:false};},_rebuildPrestige:async()=>{}};
+  if(n==='./staff-xp-actions')return {_pendingAwardReceipts:async()=>queued};
   throw Error(n);
  };
  vm.runInNewContext(file,ctx);
@@ -155,4 +156,16 @@ test('rollout-day work uses actual action time and never multiplies old paid wor
  assert.equal(events[0].amount,10);assert.equal(events[0].rateUncertain,false);
  assert.equal(events[1].amount,1000);assert.equal(events[1].rateUncertain,false);
  assert.equal(events[2].rateUncertain,true);assert.equal(events[3].rateUncertain,true);
+});
+
+
+test('secure XP queued for tonight is not approved a second time during archive reconciliation',async()=>{
+ const date=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'});
+ const sale=liveId('sale','lounge_tables','LOUNGE 1',date,'DOL-0002');
+ const session={date,tables:{'LOUNGE 1':{openedByStaff:'Minh',openedByStaffId:'DOL-0002',pax:2}}};
+ const h=auditFixture({lounge_history_sessions:[session]}, {},new Map([['DOL-0002/'+sale,7500]]));
+ const result=await h.preview();
+ assert.equal(result.pendingCount,0);
+ assert.equal(result.staffTotals[0].missingRevenueXP,0);
+ assert.equal(result.staffTotals[0].creditedRevenueXP,0);
 });

@@ -1,6 +1,5 @@
 'use strict';
 const {getDatabase}=require('firebase-admin/database');
-const {getFirestore}=require('firebase-admin/firestore');
 const {onCall,HttpsError}=require('firebase-functions/v2/https');
 const engine=require('./staff-xp-engine.cjs');
 const namePolicy=require('./staff-name-policy.cjs');
@@ -39,105 +38,56 @@ function expose(p){
 function isApprovedProfile(p){
  return !!p?.active&&(p.registrationSource!=='self'||p.approved===true);
 }
-function leaderboard(registry){
+function rankableProfiles(registry){
  const entries=Object.entries(registry||{});
  const canonical=entries.filter(([key,p])=>staffPattern.test(key)&&p?.employeeId===key);
  const source=canonical.length?canonical:entries,used=new Set();
  return source.map(([,p])=>p).filter(p=>{
   if(!isApprovedProfile(p)||!staffPattern.test(p.employeeId)||!p.name||
      (p.employeeId===TEST_ADMIN_ID&&p.rankingVisible!==true)||used.has(p.employeeId))return false;
-  // Keep legacy duplicate records intact for Manager review, never rank
-  // multiple rows with a colliding active display name.
   if(namePolicy.needsRename(registry,p.employeeId))return false;
   used.add(p.employeeId);return true;
- }).map(expose).sort((a,b)=>b.level-a.level||b.xp-a.xp||a.employeeId.localeCompare(b.employeeId)).slice(0,25);
+ });
 }
-async function rebuild(){
- const db=getDatabase(),registry=(await db.ref('staffRegistry').once('value')).val()||{};
- const board=leaderboard(registry),top=board[0]||null;
- const ties=top?board.filter(x=>x.xp===top.xp).map(x=>x.employeeId):[];
- const previous=(await db.ref('staffPrestige/public/champion').once('value')).val();
- const newChampion=top?{...top,title:'Dolphin Emperor',tiedWith:ties}:null;
- const changed=!!top&&previous?.employeeId!==top.employeeId;
- const announcement=changed?{id:'champion-'+top.employeeId+'-'+Date.now(),type:'champion',name:top.name,level:top.level,text:'👑 '+top.name+' đã trở thành Dolphin Emperor!',at:Date.now()}:null;
- const milestone=(await db.ref('staffPrestige/events/last').once('value')).val();
- const current={levelRulesVersion:engine.LEVEL_RULES_VERSION,champion:newChampion,
-  announcement:announcement||milestone||((await db.ref('staffPrestige/public/announcement').once('value')).val()||null),
-  leaderboard:board.map(x=>({employeeId:x.employeeId,name:x.name,avatar:x.avatar,level:x.level,highestLevel:x.highestLevel,levelPeak:x.levelPeak,rank:x.rank,xp:x.xp,selectedFrame:x.selectedFrame,selectedAvatarMotion:x.selectedAvatarMotion,selectedTitle:x.selectedTitle,selectedBanner:x.selectedBanner,selectedNameFx:x.selectedNameFx,selectedAura:x.selectedAura,selectedTrail:x.selectedTrail,selectedCardFx:x.selectedCardFx,personalTheme:x.personalTheme,nameFlame:x.nameFlame,nameGradient:x.nameGradient})),updatedAt:Date.now()};
- await db.ref('staffPrestige/public').set(current);
- if(top)await db.ref('staffPrestige/legends/'+top.employeeId).transaction(v=>v||{name:top.name,avatar:top.avatar,level:top.level,firstAt:Date.now()});
- // Small Firestore signal for instant profile refresh, not an XP authority.
- try{await getFirestore().doc('staff_xp_updates/public').set({updatedAt:current.updatedAt});}
- catch(e){console.warn('[StaffPrestige] realtime signal unavailable:',e.message);}
- return current;
+function publicProfile(p){
+ const xp=Math.max(0,Number(p.xp)||0),level=engine.levelForXP(xp);
+ const highestLevel=Math.min(100,Math.max(level,Number(p.levelPeak)||1));
+ return {employeeId:p.employeeId,name:p.name,xp,level,highestLevel,levelPeak:highestLevel,rank:engine.rankForLevel(level),...engine.currentCosmetics(p)};
 }
-/*
- * Public leaderboard cache was built using the old 3,500 XP coefficient.
- * Recompute it once, behind a short RTDB lease, after deploying the new
- * 2,450 XP Level formula; never let public ranking permanently stay stale.
- */
-async function upToDatePublicBoard(snapshot){
- const old=snapshot||{champion:null,leaderboard:[],updatedAt:0};
- if(old.levelRulesVersion===engine.LEVEL_RULES_VERSION)return old;
- const db=getDatabase(),lease=db.ref('staffPrestige/levelRulesRefresh'),now=Date.now();
- const claimed=await lease.transaction(v=>Number(v?.leaseUntil||0)>now?undefined:
-  {levelRulesVersion:engine.LEVEL_RULES_VERSION,leaseUntil:now+90000,startedAt:now},undefined,false);
- if(claimed.committed){
-  try{
-   const fresh=await rebuild();
-   await lease.set({levelRulesVersion:engine.LEVEL_RULES_VERSION,completedAt:Date.now(),leaseUntil:0});
-   return fresh;
-  }catch(e){
-   console.warn('[Crew Level] Public board migration will retry:',e?.message||e);
-   try{await lease.remove();}catch(_){}
-  }
- }
- return (await db.ref('staffPrestige/public').once('value')).val()||old;
+function leaderboard(registry){
+ return rankableProfiles(registry).map(publicProfile)
+  .sort((a,b)=>b.level-a.level||b.xp-a.xp||a.employeeId.localeCompare(b.employeeId)).slice(0,25);
 }
-exports.staffGetPrestige=onCall(opts,async req=>{
- uid(req);
- const [snap,legends]=await Promise.all([
-  getDatabase().ref('staffPrestige/public').once('value'),
-  getDatabase().ref('staffPrestige/legends').orderByChild('firstAt').limitToLast(25).once('value')
+const emptyBoard=()=>({champion:null,leaderboard:[],revenue:[],work:[],legends:[],updatedAt:0});
+async function readBoard(){
+ const snapshot=await getDatabase().ref('staffPrestige/public').once('value');
+ return {...emptyBoard(),...snapshot.val()};
+}
+async function publishBoard({registry,rankings,day,cutoff}){
+ const db=getDatabase(),ref=db.ref('staffPrestige/public');
+ const previous=(await ref.once('value')).val();
+ if(previous?.publicationDay>=day)return {published:false};
+ const board=leaderboard(registry),top=board[0];
+ const champion=top?{...top,title:'Dolphin Emperor',tiedWith:board.filter(p=>p.xp===top.xp).map(p=>p.employeeId)}:null;
+ if(top)await db.ref('staffPrestige/legends/'+top.employeeId).transaction(v=>v||{name:top.name,avatar:top.avatar,level:top.level,firstAt:cutoff});
+ const [legends,milestone]=await Promise.all([
+  db.ref('staffPrestige/legends').orderByChild('firstAt').limitToLast(25).once('value'),
+  db.ref('staffPrestige/events/last').once('value')
  ]);
- let pub=await upToDatePublicBoard(snap.val());
- // Filter server-side, including cached boards built before approval checks.
- const registry=(await getDatabase().ref('staffRegistry').once('value')).val()||{};
- const eligible=leaderboard(registry),eligibleIds=new Set(eligible.map(p=>p.employeeId));
- const signature=p=>[p.employeeId,p.name,p.xp,p.level,p.rank,p.highestLevel,p.avatar,
-  p.selectedFrame,p.selectedAvatarMotion,p.selectedTitle,p.selectedAura,p.selectedCardFx];
- const cached=Array.isArray(pub.leaderboard)?pub.leaderboard:[];
- if(JSON.stringify(cached.map(signature))!==JSON.stringify(eligible.map(signature))){
-  try{pub=await rebuild();}catch(error){console.warn('[Prestige] Public ranking refresh pending:',error?.message||error);}
- }
- const roster=req.data?.includeRankingRoster===true
-  ?Object.values(registry).filter(p=>isApprovedProfile(p)&&staffPattern.test(p.employeeId)&&p.name)
-   .map(p=>({employeeId:p.employeeId,name:p.name,
-    nameAliases:Array.isArray(p.nameAliases)?p.nameAliases.filter(x=>typeof x==='string').slice(p.employeeId===TEST_ADMIN_ID?0:-10):[]}))
-  :null;
- const admin=registry[TEST_ADMIN_ID];
- const showAdmin=isApprovedProfile(admin)&&admin.rankingVisible===true;
- // Registry wins over a stale public board even if publishing fails.
- const employees=eligible.filter(p=>eligibleIds.has(p.employeeId)&&(p.employeeId!==TEST_ADMIN_ID||showAdmin));
- // Hydrate legacy snapshots created before public personalTheme was introduced.
- // One extra read only while the old snapshot lacks the new public cosmetic field.
- if(employees[0]&&!employees[0].personalTheme&&staffPattern.test(employees[0].employeeId)){
-  const active=(await getDatabase().ref('staffRegistry/'+employees[0].employeeId).once('value')).val();
-  if(active?.active)employees[0]={...employees[0],personalTheme:active.personalTheme||'dark'};
- }
- const champion=employees[0]?{...employees[0],title:'Dolphin Emperor',
-  tiedWith:employees.filter(p=>p.xp===employees[0].xp).map(p=>p.employeeId)}:null;
- return {...pub,showAdminRanking:!!showAdmin,champion,leaderboard:employees,...(roster?{rankingRoster:roster}:{}),
-  legends:Object.entries(legends.val()||{}).filter(([id])=>isApprovedProfile(registry[id])&&(id!==TEST_ADMIN_ID||showAdmin))
-   .map(([id,p])=>({...p,name:registry[id]?.name||p.name})).sort((a,b)=>b.firstAt-a.firstAt)};
-});
+ const profiles=new Map(rankableProfiles(registry).map(p=>[p.employeeId,p]));
+ const announcement=top&&previous?.champion?.employeeId!==top.employeeId
+  ?{id:'champion-'+top.employeeId+'-'+day,type:'champion',name:top.name,level:top.level,text:'👑 '+top.name+' đã trở thành Dolphin Emperor!',at:cutoff}
+  :milestone.val()||previous?.announcement||null;
+ const current={...rankings,publicationDay:day,updatedAt:cutoff,levelRulesVersion:engine.LEVEL_RULES_VERSION,
+  showAdminRanking:profiles.has(TEST_ADMIN_ID),champion,announcement,leaderboard:board,
+  legends:Object.entries(legends.val()||{}).filter(([id])=>profiles.has(id))
+   .map(([id,p])=>({...p,name:profiles.get(id).name})).sort((a,b)=>b.firstAt-a.firstAt)};
+ const result=await ref.transaction(existing=>existing?.publicationDay>=day?undefined:current,undefined,false);
+ return {published:result.committed};
+}
+exports.staffGetPrestige=onCall(opts,async req=>{uid(req);return readBoard();});
 exports.staffGetMyProgress=onCall(opts,async req=>{
- const {id,profile:initialProfile,testAdmin}=await currentStaff(req);
- let profile=initialProfile;
- try{
-  const repaired=await require('./staff-xp-actions')._retryPendingForEmployee(id);
-  if(repaired.processed)profile=(await getDatabase().ref('staffRegistry/'+id).once('value')).val()||profile;
- }catch(error){console.warn('[Crew XP] Personal pending retry deferred:',error?.message||error);}
+ const {profile,testAdmin}=await currentStaff(req);
  return {...expose(profile),testAdmin};
 });
 exports.staffSetShowcase=onCall(opts,async req=>{
@@ -198,8 +148,6 @@ exports.staffSetPersonalStyle=onCall(opts,async req=>{
    throw new HttpsError('permission-denied','Phần thưởng chưa mở khóa ở Level '+level);
   throw new HttpsError('aborted','Giao dịch lưu giao diện bị gián đoạn. Hãy thử lại.');
  }
- // Cosmetic choices appear in the public Level board without a separate manual refresh.
- try{await rebuild();}catch(e){console.warn('[Crew Club] cosmetic board refresh unavailable:',e?.message||e);}
  return expose(result.snapshot.val());
 });
 
@@ -240,7 +188,6 @@ exports.staffAdjustOwnTestXP=onCall(opts,async req=>{
  }
  // The real-work ledger remains untouched. Resetting XP resets level/rewards,
  // but the same historical activity cannot be credited twice.
- try{await rebuild();}catch(e){console.warn('[Crew Club] board refresh unavailable',e.message);}
  return {...expose(result.snapshot.val()),testAdmin:true,mode:'sandbox'};
 });
 
@@ -260,8 +207,14 @@ async function awardVerifiedXP(req,data,options={}){
  const db=getDatabase();
  const recipient=(await db.ref('staffRegistry/'+employeeId).once('value')).val();
  if(!isApprovedProfile(recipient))throw new HttpsError('permission-denied','Chỉ hồ sơ đã duyệt mới được nhận XP.');
+ const approvedBy=options.approvedBy||(options.trusted?'automatic-firestore-trigger':uid(req));
+ if(!options.settle){
+  const receipt=(await db.ref('staffXpLedger/'+employeeId+'/'+eventId).once('value')).val();
+  if(receipt&&receipt.state!=='pending')return {duplicate:true,employeeId,eventId};
+  return require('./staff-xp-actions')._queueAward({employeeId,eventId,source,amount},approvedBy);
+ }
  const ref=db.ref('staffXpLedger/'+employeeId+'/'+eventId);
- const record={employeeId,eventId,source,amount,approvedBy:options.trusted?'automatic-firestore-trigger':uid(req),at:Date.now(),state:'pending'};
+ const record={employeeId,eventId,source,amount,approvedBy,at:Date.now(),state:'pending'};
  const written=await ref.transaction(v=>v?undefined:record);
  const receipt=(await ref.once('value')).val();
  // Legacy receipts have no state and are already accounted for. New pending
@@ -306,18 +259,17 @@ async function awardVerifiedXP(req,data,options={}){
    }
   }
  }catch(e){throw new HttpsError('internal','Không thể cấp XP: '+e.message);}
- // Do not undo an already committed XP award if the public board refresh fails.
- if(!options.skipRebuild)try{await rebuild();}catch(e){console.error('[StaffPrestige] leaderboard refresh failed',e);}
  return {duplicate:!applied,...progress};
 }
 exports.staffGrantVerifiedXP=onCall(opts,req=>awardVerifiedXP(req,req.data));
 exports.staffRebuildPrestige=onCall(opts,async req=>{
  if(!isAdmin(req))throw new HttpsError('permission-denied','Chỉ quản lý');
- return rebuild();
+ return readBoard();
 });
 module.exports._leaderboard=leaderboard;
 module.exports._awardVerifiedXP=awardVerifiedXP;
-module.exports._rebuildPrestige=rebuild;
+module.exports._rankableProfiles=rankableProfiles;
+module.exports._publishBoard=publishBoard;
 
 // Internal only: functions/index.js deliberately skips underscore-prefixed exports.
 module.exports._awardTrustedLiveXP=(data,options={})=>awardVerifiedXP(null,data,{trusted:true,...options});
@@ -336,7 +288,6 @@ exports.staffSetOwnRankingVisibility=onCall(opts,async req=>{
   return {...p,rankingVisible:visible,updatedAt:Date.now()};
  },undefined,false);
  if(!result.committed||!result.snapshot.val()?.active)throw new HttpsError('failed-precondition','Không thể cập nhật hồ sơ quản lý.');
- await rebuild();
  return {visible,employeeId:id};
 });
 

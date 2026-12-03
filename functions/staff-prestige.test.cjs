@@ -37,12 +37,22 @@ function harness(options={}){
   if(n==='firebase-admin/database')return {getDatabase:()=>({ref})};
   if(n==='firebase-admin/firestore')return {getFirestore:()=>({doc:()=>({set:async value=>data.set('staff_xp_updates/public',value)})})};
   if(n==='firebase-functions/v2/https')return {onCall:(_,fn)=>fn,HttpsError};
-  if(n==='./staff-xp-actions')return {_retryPendingForEmployee:async id=>{if(options.pendingCredit){const path='staffRegistry/'+id,p=data.get(path);data.set(path,{...p,xp:p.xp+options.pendingCredit});options.pendingCredit=0;return {processed:1,failed:0};}return {processed:0,failed:0};}};
+  if(n==='./staff-xp-actions')return {_queueAward:async (event,by)=>{
+   const path='queue/'+event.employeeId+'/'+event.eventId;
+   if(data.has(path))return {duplicate:true,pending:true};
+   data.set(path,{...event,by});return {duplicate:false,pending:true};
+  }};
   if(n==='./staff-xp-engine.cjs')return engine;
   if(n==='./staff-name-policy.cjs')return require('./staff-name-policy.cjs');
   throw Error(n);
  };
  vm.runInNewContext(fs.readFileSync(__dirname+'/staff-prestige.js','utf8'),ctx);
+ let day=3;
+ api.publish=async (date='2026-12-0'+day++)=>{
+  await api._publishBoard({registry:read('staffRegistry'),rankings:{revenue:[],work:[]},day:date,cutoff:Date.parse(date+'T12:00:00+07:00')});
+  return read('staffPrestige/public');
+ };
+ api.settle=async(event)=>api._awardTrustedLiveXP(event,{settle:true});
  return {api,data};
 }
 const req=(user,data={})=>({auth:user?{uid:user}:null,data});
@@ -51,7 +61,9 @@ test('manager-only grants reject client spoofing and persist idempotent XP',asyn
  const payload={employeeId:'DOL-0001',eventId:'show:archive:001',source:'revenue',amount:2290};
  await assert.rejects(()=>api.staffGrantVerifiedXP(req('lanDevice',payload)),x=>x.code==='permission-denied');
  await assert.rejects(()=>api.staffGrantVerifiedXP(req(null,payload)),x=>x.code==='unauthenticated');
- const first=await api.staffGrantVerifiedXP(req('manager',payload));
+ const queued=await api.staffGrantVerifiedXP(req('manager',payload));
+ assert.equal(queued.pending,true);assert.equal(data.get('staffRegistry/DOL-0001').xp,0);
+ const first=await api.settle(payload);
  assert.equal(first.duplicate,false);
  assert.equal(first.xp,2290);
  assert.equal(first.level,1);
@@ -63,10 +75,10 @@ test('manager-only grants reject client spoofing and persist idempotent XP',asyn
 });
 test('XP correction locks premium effects even though historical levelPeak remains',async()=>{
  const {api,data}=harness();
- await api.staffGrantVerifiedXP(req('manager',{employeeId:'DOL-0001',eventId:'revenue:verified:high',source:'revenue',amount:20000}));
+ await api.settle({employeeId:'DOL-0001',eventId:'revenue:verified:high',source:'revenue',amount:20000});
  assert.equal((await api.staffGetMyProgress(req('lanDevice'))).level,3);
  await api.staffSetPersonalStyle(req('lanDevice',{theme:'dark',nameFlame:true}));
- await api.staffGrantVerifiedXP(req('manager',{employeeId:'DOL-0001',eventId:'correction:verified:001',source:'correction',amount:-19500}));
+ await api.settle({employeeId:'DOL-0001',eventId:'correction:verified:001',source:'correction',amount:-19500});
  const mine=await api.staffGetMyProgress(req('lanDevice'));
  assert.equal(mine.xp,500);
  assert.equal(mine.level,1);
@@ -87,17 +99,17 @@ test('personal premium theme requires server-side level and cannot be forged',as
 test('cold-cache RTDB transaction still credits active profile exactly once',async()=>{
  const {api,data}=harness({coldCacheProfile:true});
  const payload={employeeId:'DOL-0001',eventId:'live:revenue:coldcache01',source:'revenue',amount:2500};
- const result=await api._awardTrustedLiveXP(payload);
+ const result=await api.settle(payload);
  assert.equal(result.duplicate,false);
  assert.equal(data.get('staffRegistry/DOL-0001').xp,2500);
- const again=await api._awardTrustedLiveXP(payload);
+ const again=await api.settle(payload);
  assert.equal(again.duplicate,true);
  assert.equal(data.get('staffRegistry/DOL-0001').xp,2500);
 });
 test('if active profile is deleted during transaction do not recreate it; retain a retryable pending XP receipt',async()=>{
  const {api,data}=harness({coldCacheProfile:true,removeBeforeServerRetry:true});
  const payload={employeeId:'DOL-0001',eventId:'live:revenue:removed01',source:'revenue',amount:1000};
- await assert.rejects(()=>api._awardTrustedLiveXP(payload),e=>e.code==='internal');
+ await assert.rejects(()=>api.settle(payload),e=>e.code==='internal');
  assert.equal(data.has('staffRegistry/DOL-0001'),false);
  assert.equal(data.get('staffXpLedger/DOL-0001/'+payload.eventId).state,'pending');
 });
@@ -152,7 +164,7 @@ test('sandbox admin defaults to hidden from public XP leaderboard or Emperor',as
  data.set('staffRegistry/DOL-0001',{...data.get('staffRegistry/DOL-0001'),xp:900000,levelPeak:14});
  data.set('staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Binh Nguyen',active:true,avatar:'🐬',xp:500,levelPeak:1});
  assert.deepEqual(Array.from(api._leaderboard({a:data.get('staffRegistry/DOL-0001'),b:data.get('staffRegistry/DOL-0002')}).map(p=>p.employeeId)),['DOL-0002']);
- await api._rebuildPrestige();
+ await api.publish();
  const board=await api.staffGetPrestige(req('lanDevice'));
  assert.equal(board.champion.employeeId,'DOL-0002');
  assert.equal(board.leaderboard.length,1);
@@ -229,7 +241,7 @@ test('Server rejects forged gradient and unknown cosmetic values at Level 1',asy
 test('Public board publishes equipped titles and frames, excluding DOL-0001 tester',async()=>{
  const {api,data}=harness();
  data.set('staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Colleague',active:true,avatar:'🐯',xp:engine.xpForLevel(15),levelPeak:15,selectedFrame:'bronze',selectedTitle:'rookie',selectedBanner:'wave',personalTheme:'spring'});
- await api._rebuildPrestige();
+ await api.publish();
  const board=await api.staffGetPrestige(req('lanDevice'));
  assert.equal(board.leaderboard.length,1);assert.equal(board.leaderboard[0].employeeId,'DOL-0002');
  assert.equal(board.leaderboard[0].selectedFrame,'bronze');
@@ -243,10 +255,13 @@ test('DOL-0001 can opt into and out of public ranking only when verified',async(
  data.set('staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Binh Nguyen',active:true,xp:500,levelPeak:1});
  await assert.rejects(()=>api.staffSetOwnRankingVisibility(req('manager',{visible:true})),e=>e.code==='permission-denied');
  await api.staffSetOwnRankingVisibility(req('lanDevice',{visible:true}));
+ await api.publish();
  const board=await api.staffGetPrestige(req('lanDevice'));
  assert.equal(board.showAdminRanking,true);
  assert.ok(board.leaderboard.some(p=>p.employeeId==='DOL-0001'));
  await api.staffSetOwnRankingVisibility(req('lanDevice',{visible:false}));
+ assert.equal((await api.staffGetPrestige(req('lanDevice'))).showAdminRanking,true);
+ await api.publish();
  const hidden=await api.staffGetPrestige(req('lanDevice'));
  assert.equal(hidden.showAdminRanking,false);
  assert.equal(hidden.leaderboard.some(p=>p.employeeId==='DOL-0001'),false);
@@ -279,13 +294,13 @@ test('personal progress preserves earned XP from retired missions without rewrit
  assert.deepEqual(data.get(path).dailyMissions,dailyMissions);
 });
 
-test('public Level board is rebuilt on demand for the new 2450 threshold',async()=>{
+test('legacy Level remains visible until noon then uses the current level formula',async()=>{
  const {api,data}=harness();
  data.set('staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Visible Crew',avatar:'🐬',active:true,xp:2450,levelPeak:1});
  data.set('staffPrestige/public',{leaderboard:[{employeeId:'DOL-0002',name:'Visible Crew',xp:2450,level:1}],updatedAt:123});
  const first=await api.staffGetPrestige(req('lanDevice'));
- assert.equal(first.levelRulesVersion,5);
- assert.equal(first.leaderboard[0].level,2);
+ assert.equal(first.leaderboard[0].level,1);
+ await api.publish();
  const second=await api.staffGetPrestige(req('lanDevice'));
  assert.equal(second.leaderboard[0].level,2);
  assert.equal(data.get('staffPrestige/public').levelRulesVersion,5);
@@ -297,13 +312,13 @@ test('pending registrations never enter Level rankings, Emperor or legends, even
  const pending={employeeId:'DOL-0003',name:'Pending',avatar:'🐬',active:true,registrationSource:'self',approved:false,xp:9999999};
  data.set('staffRegistry/DOL-0002',approved);
  data.set('staffRegistry/DOL-0003',pending);
- await api._rebuildPrestige();
+ await api.publish();
  let board=await api.staffGetPrestige(req('lanDevice'));
  assert.deepEqual(Array.from(board.leaderboard.map(p=>p.employeeId)),['DOL-0002']);
  assert.equal(board.champion.employeeId,'DOL-0002');
  assert.equal(board.legends.some(p=>p.name==='Pending'),false);
- // Revoke a former winner without a rebuild: even cached results must exclude them.
  data.set('staffRegistry/DOL-0002',{...approved,approved:false});
+ await api.publish();
  board=await api.staffGetPrestige(req('lanDevice'));
  assert.equal(board.leaderboard.length,0);
  assert.equal(board.champion,null);
@@ -321,33 +336,36 @@ test('manager and trusted live grants cannot credit unapproved registrations',as
 
 test('a lost ledger acknowledgement retries without losing or doubling committed profile XP',async()=>{
  const options={failReceiptAck:true},h=harness(options),event={employeeId:'DOL-0001',eventId:'live:crash:receipt01',source:'revenue',amount:250};
- await assert.rejects(()=>h.api._awardTrustedLiveXP(event),/ack offline/);
+ await assert.rejects(()=>h.api.settle(event),/ack offline/);
  assert.equal(h.data.get('staffRegistry/DOL-0001').xp,250);
  assert.equal(h.data.get('staffXpLedger/DOL-0001/'+event.eventId).state,'pending');
- options.failReceiptAck=false;await h.api._awardTrustedLiveXP(event);await h.api._awardTrustedLiveXP(event);
+ options.failReceiptAck=false;await h.api.settle(event);await h.api.settle(event);
  assert.equal(h.data.get('staffRegistry/DOL-0001').xp,250);
  assert.equal(h.data.get('staffXpLedger/DOL-0001/'+event.eventId).state,'credited');
 });
 
-test('personal XP refresh repairs pending obligations only for the linked employee and returns fresh XP',async()=>{
- const h=harness({pendingCredit:250});
- const result=await h.api.staffGetMyProgress(req('lanDevice',{employeeId:'DOL-9999'}));
- assert.equal(result.employeeId,'DOL-0001');assert.equal(result.xp,250);
- assert.equal((await h.api.staffGetMyProgress(req('lanDevice'))).xp,250);
+test('manual personal XP read returns only settled XP and does not drain a pending award',async()=>{
+ const {api,data}=harness();
+ const event={employeeId:'DOL-0001',eventId:'pending:daily:001',source:'work',amount:250};
+ await api.staffGrantVerifiedXP(req('manager',event));
+ const result=await api.staffGetMyProgress(req('lanDevice',{employeeId:'DOL-9999'}));
+ assert.equal(result.employeeId,'DOL-0001');assert.equal(result.xp,0);
+ assert.equal(data.has('queue/DOL-0001/'+event.eventId),true);
+ await api.settle(event);
+ assert.equal((await api.staffGetMyProgress(req('lanDevice'))).xp,250);
 });
-
 test('verified XP equips automatically; customization survives refresh, duplicate awards and same-level XP until the next level',async()=>{
  const {api,data}=harness();
  const payload={employeeId:'DOL-0001',eventId:'live:auto-style:level6',source:'work',amount:engine.xpForLevel(6)};
- const leveled=await api.staffGrantVerifiedXP(req('manager',payload));
+ const leveled=await api.settle(payload);
  assert.equal(leveled.level,6);assert.equal(leveled.selectedFrame,'bronze');assert.equal(leveled.selectedAvatarMotion,'comet');assert.equal(leveled.selectedAura,'ripple');
  assert.equal(leveled.nameFlame,true);assert.equal(leveled.personalTheme,'abyss');
  await api.staffSetPersonalStyle(req('lanDevice',{theme:'gray',nameFlame:false,selectedNameFx:'none',selectedFrame:'none'}));
  await api.staffGrantVerifiedXP(req('manager',payload));
- await api.staffGrantVerifiedXP(req('manager',{...payload,eventId:'live:auto-style:small',amount:1}));
+ await api.settle({...payload,eventId:'live:auto-style:small',amount:1});
  const custom=await api.staffGetMyProgress(req('lanDevice'));
  assert.equal(custom.selectedFrame,'none');assert.equal(custom.selectedNameFx,'none');assert.equal(custom.personalTheme,'gray');
- const next=await api.staffGrantVerifiedXP(req('manager',{...payload,eventId:'live:auto-style:level7',amount:engine.xpForLevel(7)-custom.xp}));
+ const next=await api.settle({...payload,eventId:'live:auto-style:level7',amount:engine.xpForLevel(7)-custom.xp});
  assert.equal(next.level,7);assert.equal(next.selectedTitle,'navigator');assert.equal(next.selectedFrame,'bronze');assert.equal(next.nameFlame,true);
  assert.equal(data.get('staffRegistry/DOL-0001').autoStyleLevel,7);
 });
@@ -371,7 +389,7 @@ test('Linh hihi zero XP falls to Level 1 but retains unlocked Level 54 cosmetics
  assert.equal(profile.rank,'Bronze');assert.equal(profile.highestLevel,54);
  assert.equal(profile.selectedFrame,'none');assert.equal(profile.selectedTitle,'none');
  assert.equal(profile.selectedAvatarMotion,'none');
- await api._rebuildPrestige();
+ await api.publish();
  const board=await api.staffGetPrestige(req('lanDevice'));
  assert.equal(board.leaderboard[0].level,1);
  assert.equal(board.leaderboard[0].xp,0);
@@ -386,7 +404,7 @@ test('duplicate name aliases are not separate Level entries; keep stored Staff I
  const alias={employeeId:'DOL-0011',name:'  linh   hihi ',active:true,
   createdAt:200,registrationSource:'manager',xp:4102.5,levelPeak:21};
  data.set('staffRegistry/DOL-0010',first);data.set('staffRegistry/DOL-0011',alias);
- const publicBoard=await api._rebuildPrestige();
+ const publicBoard=await api.publish();
  assert.equal(publicBoard.leaderboard.filter(x=>x.name.trim().toLowerCase().includes('linh')).length,1);
  assert.equal(publicBoard.leaderboard.find(x=>x.name==='Linh hihi').employeeId,'DOL-0010');
  assert.equal(data.get('staffRegistry/DOL-0011').xp,4102.5,'No employee record is deleted or merged');
@@ -398,12 +416,15 @@ test('wrong registry key alias cannot create an extra Level row',()=>{
  assert.equal(board.length,1);
  assert.equal(board[0].level,2);
 });
-test('public Level response reflects current XP even when cached snapshot has same Staff IDs',async()=>{
+test('published Level snapshot stays fixed through XP changes and same-day retries',async()=>{
  const {api,data}=harness();
  const original={employeeId:'DOL-0010',name:'Linh hihi',active:true,xp:2450*53*53,levelPeak:54};
  data.set('staffRegistry/DOL-0010',original);
- await api._rebuildPrestige();
+ await api.publish();
  data.set('staffRegistry/DOL-0010',{...original,xp:0,selectedFrame:'gold'});
+ await api.publish('2026-12-03');
+ assert.equal((await api.staffGetPrestige(req('lanDevice'))).champion.level,54);
+ await api.publish();
  const updated=await api.staffGetPrestige(req('lanDevice'));
  assert.equal(updated.leaderboard.find(x=>x.employeeId==='DOL-0010').xp,0);
  assert.equal(updated.leaderboard.find(x=>x.employeeId==='DOL-0010').level,1);
@@ -418,7 +439,7 @@ test('Linh hihi Level 2 cannot show Guardian or high-tier effects on public lead
   selectedAvatarMotion:'supernova',selectedCardFx:'mythic',selectedNameFx:'royal',
   personalTheme:'cosmic',nameFlame:true,nameGradient:true};
  data.set('staffRegistry/DOL-0003',p);
- await api._rebuildPrestige();
+ await api.publish();
  const board=await api.staffGetPrestige(req('lanDevice'));
  const lin=board.leaderboard.find(x=>x.employeeId==='DOL-0003');
  assert.equal(lin.level,2);assert.equal(lin.xp,4102.5);
@@ -458,16 +479,14 @@ test('DOL-0001 sandbox reaches every ascension tier and lowering relocks effects
 });
 
 
-test('existing prestige request can return a minimal verified ranking roster without avatars',async()=>{
+test('one published snapshot contains ranking rows without an employee roster',async()=>{
  const {api,data}=harness();
  data.set('staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Nhân viên thử',nameAliases:['Tên trước'],avatar:'🐯',active:true,xp:500});
- data.set('staffRegistry/DOL-0003',{employeeId:'DOL-0003',name:'Chưa phê duyệt',avatar:'🐬',active:true,registrationSource:'self'});
- data.set('staffRegistry/DOL-0004',{employeeId:'DOL-0004',name:'Đã nghỉ việc',active:false});
- assert.equal((await api.staffGetPrestige(req('lanDevice'))).rankingRoster,undefined);
+ await api.publish();
  const result=await api.staffGetPrestige(req('lanDevice',{includeRankingRoster:true}));
- const second=result.rankingRoster.find(p=>p.employeeId==='DOL-0002');
- assert.deepEqual(Object.keys(second).sort(),['employeeId','name','nameAliases']);
- assert.deepEqual(Array.from(second.nameAliases),['Tên trước']);
- assert.equal(result.rankingRoster.some(p=>['DOL-0003','DOL-0004'].includes(p.employeeId)),false);
+ assert.equal(result.rankingRoster,undefined);
  assert.equal(result.leaderboard.find(p=>p.employeeId==='DOL-0002').avatar,'🐯');
+ assert.equal(result.publicationDay,'2026-12-03');
+ assert.deepEqual(Array.from(result.revenue),[]);
+ assert.deepEqual(Array.from(result.work),[]);
 });

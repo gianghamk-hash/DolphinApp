@@ -68,8 +68,8 @@ async function approve(){
  const btn=$('prestige-approve');btn.disabled=true;
  try{
   const result=await window.DolphinPrestige.call('staffApproveArchiveXP',{eventIds:ids});
-  $('prestige-admin-status').textContent='Đã duyệt '+result.credited+' sự kiện, '+result.duplicates+' sự kiện đã có trước đó.';
-  await window.DolphinPrestige.refresh();await preview();
+  $('prestige-admin-status').textContent='Đã duyệt '+(result.queued??result.credited)+' sự kiện để chốt lúc 00:00. '+result.duplicates+' sự kiện đã có trước đó.';
+  await preview();
  }catch(e){$('prestige-admin-status').textContent='Không thể duyệt: '+e.message;btn.disabled=false;}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

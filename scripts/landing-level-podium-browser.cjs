@@ -1,5 +1,5 @@
 'use strict';
-/* Browser acceptance of the real Landing podium and ranking relay, no Firebase writes. */
+/* Browser acceptance of the real Landing podium with the daily board, no Firebase writes. */
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),origin='http://127.0.0.1:8877';
 const champion={
@@ -12,16 +12,12 @@ const directoryProfiles=[
  {employeeId:'DOL-0042',name:'Chiến',avatar:'🦊',selectedFrame:'mythic',selectedAvatarMotion:'ascension',selectedAura:'celestial',selectedTrail:'nova',selectedNameFx:'prism',selectedTitle:'legend',selectedBanner:'mythic',selectedCardFx:'mythic',personalTheme:'winter'},
  {employeeId:'DOL-0088',name:'Louis Đặng',avatar:'🐉',selectedFrame:'gold',selectedAvatarMotion:'float',selectedAura:'spark',selectedTrail:'wave',selectedNameFx:'ember',selectedTitle:'wave',selectedBanner:'gold',selectedCardFx:'energy',personalTheme:'autumn'}
 ];
-let snapshotRequests=0;
-const landingSnapshot='<!doctype html><script>parent.postMessage({type:"dolphin-landing-leaders",revenue:{name:"Chiến",employeeId:"DOL-0042",value:250000},work:{name:"Louis Đặng",value:1}},location.origin)</script>';
-const rankingPage='<!doctype html><html><body>'+
- '<span id="leader-emperor-avatar"></span><span id="leader-emperor-name"></span><span id="leader-emperor-value"></span>'+
- '<script>window.fixtureBoard={leaderboard:'+JSON.stringify([champion,{...champion,employeeId:'DOL-0100',name:'Second place',xp:100000}])+',champion:null};'+
- 'window.DolphinPrestige={getBoard:()=>window.fixtureBoard,getMine:()=>null};'+
- 'window.DolphinAvatars={profile:()=>null,get:()=>null,subscribe:()=>()=>{}};</script>'+
- '<script src="/ranking/staff-prestige-ranking.js" defer></script></body></html>';
+let rankingRequests=0;
+const fixtureBoard={publicationDay:'2026-12-04',
+ leaderboard:[champion,{...champion,employeeId:'DOL-0100',name:'Second place',xp:100000}],champion,
+ revenue:[{...directoryProfiles[0],rev:250000}],work:[{...directoryProfiles[1],points:1}]};
 const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><meta name="viewport" content="width=device-width,initial-scale=1">'+
- '<script>window.fixtureBoard={leaderboard:'+JSON.stringify([champion,{...champion,employeeId:'DOL-0100',name:'Second place',xp:100000}])+',champion:null};'+
+ '<script>window.fixtureBoard='+JSON.stringify(fixtureBoard)+';'+
  'window.DolphinPrestige={getBoard:()=>window.fixtureBoard};'+
  'window.directoryReads=0;window.DolphinStaffId={ready:()=>Promise.resolve(),get:()=>null,avatarDirectory:async()=>{directoryReads++;return {profiles:'+JSON.stringify(directoryProfiles)+'}}};</script>'+
  '<script src="/royal-leaders.js" defer></script><script src="/dolphin-avatars.js" defer></script></head>'+
@@ -29,17 +25,14 @@ const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><me
  '<button data-staff-directory-refresh aria-describedby="directory-status">Làm mới danh mục nhân viên</button><p id="directory-status" role="status"></p>'+
  '<div id="announcementBar">Thông báo</div></div></body></html>';
 (async()=>{
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.DOLPHIN_CHROMIUM_PATH||undefined});
  try{
   const context=await browser.newContext({viewport:{width:1180,height:890},serviceWorkers:'block',reducedMotion:'no-preference'});
   await context.route('**/*',async route=>{
    const url=new URL(route.request().url());
    if(url.origin!==origin)return route.abort();
    if(url.pathname==='/landing-podium-test.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:landingPage});
-   if(url.pathname==='/ranking/index.html'&&url.searchParams.get('landingSnapshot')==='1'){
-    snapshotRequests++;return route.fulfill({contentType:'text/html; charset=utf-8',body:landingSnapshot});
-   }
-   if(url.pathname==='/ranking/'||url.pathname==='/ranking/index.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:rankingPage});
+   if(url.pathname.startsWith('/ranking/'))rankingRequests++;
    const file=path.resolve(root,'.'+url.pathname);
    if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:'missing '+url.pathname});
    const type=file.endsWith('.css')?'text/css':file.endsWith('.js')?'application/javascript':'text/plain';
@@ -86,25 +79,36 @@ const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><me
   assert.equal(await page.locator('#dolphin-royal-leaders article').count(),3);
   await page.waitForFunction(()=>document.getElementById('drl-revenue-name')?.textContent==='Chiến' &&
     document.getElementById('drl-work-name')?.textContent==='Louis Đặng'&&!document.querySelector('#landing iframe'));
-  assert.equal(snapshotRequests,1,'Exactly one ranking snapshot is fetched');
+  assert.equal(rankingRequests,0,'Landing has no ranking iframe or ranking page fetch');
   await page.evaluate(()=>{
    window.dispatchEvent(new Event('focus'));
    document.dispatchEvent(new Event('visibilitychange'));
    window.dispatchEvent(new CustomEvent('dolphin-staff-id-changed',{detail:null}));
   });
   await page.clock.fastForward(125000);
-  assert.equal(await page.evaluate(()=>directoryReads),0,'Load, focus, visibility, identity and timer do not fetch a directory');
-  assert.equal(await page.locator('#drl-revenue-glyph').textContent(),'🐬');
+  assert.equal(await page.evaluate(()=>directoryReads),0,'Load and focus do not fetch a directory');
+  for(const [kind,person] of [['revenue',directoryProfiles[0]],['work',directoryProfiles[1]]]){
+   const values=await page.evaluate(kind=>{
+    const get=id=>document.getElementById('drl-'+kind+'-'+id);
+    return [get('glyph').textContent,get('avatar').dataset.frame,get('avatar').dataset.avatarMotion,
+     get('avatar').dataset.crewAura,get('name-wrap').dataset.crewTrail,get('name').dataset.nameFx,
+     get('surface').dataset.banner,get('surface').dataset.crewCard,get('surface').dataset.personalTheme,
+     get('title').textContent];
+   },kind);
+   assert.deepEqual(values.slice(0,9),[person.avatar,person.selectedFrame,person.selectedAvatarMotion,
+    person.selectedAura,person.selectedTrail,person.selectedNameFx,person.selectedBanner,person.selectedCardFx,person.personalTheme]);
+   assert.ok(values[9]);
+  }
+  assert.equal(await page.locator('#drl-revenue-avatar .crew-mythic-orbit').count(),4);
+  assert.equal(await page.locator('#drl-work-avatar .crew-fx-ring').count(),3);
   await page.getByRole('button',{name:'Làm mới danh mục nhân viên'}).click();
-  await page.waitForFunction(()=>document.getElementById('drl-revenue-glyph')?.textContent==='🦊');
-  assert.equal(await page.evaluate(()=>directoryReads),1,'Only one explicit directory download');
-  console.log('PASS: verified rankings display with zero automatic directory requests, and manual refresh updates avatars.');
-
+  await page.waitForFunction(()=>directoryReads===1);
+  assert.equal(await page.locator('#drl-revenue-glyph').textContent(),'🦊');
   await page.reload();
   await page.waitForFunction(()=>document.getElementById('drl-work-name')?.textContent==='Louis Đặng');
-  assert.equal(snapshotRequests,1,'Reload uses the cached snapshot during the refresh interval');
-  assert.equal(await page.evaluate(()=>directoryReads),0,'Reload restores manually cached avatars with no cloud read');
-  assert.equal(await page.locator('#drl-revenue-glyph').textContent(),'🦊');
+  assert.equal(rankingRequests,0);
+  assert.equal(await page.evaluate(()=>directoryReads),0);
+  console.log('PASS: Revenue and Work get the complete effects from the daily board with no roster fetch.');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'no horizontal overflow on mobile');
   // Any other window attempting to post a forged champion must be rejected.
   await page.evaluate(()=>window.postMessage({type:'dolphin-level-leader',leader:{employeeId:'DOL-0009',name:'FORGED',level:60}},location.origin));

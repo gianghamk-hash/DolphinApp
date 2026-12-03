@@ -11,7 +11,7 @@ test('Landing displays all three ranking categories',()=>{
  assert.match(landing,/#drl-level\{width:100%;min-width:0;grid-area:level;transform:translateY\(-12px\)/);
  assert.match(landing,/:is\(#drl-level,#drl-revenue,#drl-work\) \.drl-level-surface/);
  assert.match(landing,/\.drl-level-surface\[data-banner="mythic"\]::before/);
- assert.match(index,/royal-leaders\.js\?v=landing-snapshot-v2/);
+ assert.match(index,/royal-leaders\.js\?v=daily-rankings-v1/);
  assert.match(landing,/podium\('level'/);
  assert.match(landing,/podium\('revenue'/);
  assert.match(landing,/podium\('work'/);
@@ -39,17 +39,13 @@ test('Level podium renders the equipped Staff ID effects',()=>{
  assert.match(avatars,/selectedBanner:p\.selectedBanner/);
  assert.match(avatars,/personalTheme:p\.personalTheme/);
 });
-test('Level uses its authoritative leaderboard and operational leaders are fetched as a snapshot',()=>{
+test('all three podiums use one daily publication with no hidden ranking page',()=>{
  assert.match(landing,/window\.DolphinPrestige\?\.getBoard\?\.\(\)/);
- assert.match(landing,/window\.addEventListener\('dolphin-prestige-updated',event=>applyLevelBoard\(event\.detail\)\)/);
- assert.match(landing,/Array\.isArray\(board\?\.leaderboard\)\?board\.leaderboard\[0\]/);
- assert.doesNotMatch(landing,/if\(event\.data\.type==='dolphin-level-leader'\)/);
- assert.match(ranking,/window\.parent\.postMessage\(\{type:'dolphin-level-leader',leader:view\},location\.origin\)/);
- assert.match(server,/leaderboard:employees/);
- assert.doesNotMatch(landing,/getFirestore|onSnapshot\(/);
- assert.match(landing,/landingSnapshot=1/);
- assert.match(landing,/const refreshMs=30\*60\*1000/);
- assert.match(get('ranking/index.html'),/getDocsFromServer\(source.target\)/);
+ assert.match(landing,/window\.addEventListener\('dolphin-prestige-updated',event=>applyBoard\(event\.detail\)\)/);
+ for(const key of ['leaderboard','revenue','work'])assert.ok(landing.includes('board?.'+key+'?.[0]'));
+ assert.match(server,/publicationDay:day/);
+ assert.match(ranking,/board\?\.\[kind\]/);
+ for(const source of [landing,get('ranking/index.html')])assert.doesNotMatch(source,/getFirestore|onSnapshot\(|landingSnapshot=1|setInterval/);
 });
 
 test('Manager APK Landing has no inserted daily overview or redundant staff-online dashboard listener',()=>{

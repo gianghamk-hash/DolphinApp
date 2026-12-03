@@ -26,7 +26,7 @@ async function write(col,id,data){
    let body;
    if(name==='firebase-app.js')body=`export * from '${base}/__sdk/firebase-app.js';import {initializeApp as real} from '${base}/__sdk/firebase-app.js';export function initializeApp(c,...args){return real({...c,projectId:'demo-dolphin-tft'},...args);}`;
    else if(name==='firebase-auth.js')body=`export function getAuth(){return {currentUser:{uid:'emulator-staff'}}}export async function signInAnonymously(){return {user:{uid:'emulator-staff'}}}`;
-   else if(name==='firebase-functions.js')body=`export const getFunctions=()=>({});export const httpsCallable=(_functions,name)=>async params=>({data:name==='staffGetPublicRevenueDeductions'?{weekStart:params.weekStart,deductions:{}}:name==='staffGetPrestige'?{rankingRoster:[{employeeId:'DOL-0909',name:'Ranking Fixture'}]}:{}});`;
+   else if(name==='firebase-functions.js')body=`export const getFunctions=()=>({});export const httpsCallable=(_functions,name)=>async params=>({data:name==='staffGetPublicRevenueDeductions'?{weekStart:params.weekStart,deductions:{}}:name==='staffGetPrestige'?{revenue:[{employeeId:'DOL-0909',name:'Ranking Fixture',rev:1000000}],work:[{employeeId:'DOL-0909',name:'Ranking Fixture',points:0.25}]}:{}});`;
    else if(name==='firebase-firestore.js')body=`export * from '${base}/__sdk/firebase-firestore.js';import {initializeFirestore as real,connectFirestoreEmulator} from '${base}/__sdk/firebase-firestore.js';const seen=new WeakSet();export function getFirestore(app){let db=real(app,{experimentalForceLongPolling:true,useFetchStreams:false});if(!seen.has(db)){connectFirestoreEmulator(db,'127.0.0.1',8088);seen.add(db)}return db}`;
    if(body)return route.fulfill({body,contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'}});
   }
@@ -77,20 +77,11 @@ async function write(col,id,data){
  }
  assert.equal(await home.locator('#orderNotif.show').count(),0,'no new-order banner for status-only changes');
  console.log('Home: real-time order/call updates, Lounge add-on, and silent status and delay alerts');
- await write('lounge_tables','ranking-fixture',{openedByStaff:'Ranking Fixture',openedByStaffId:'DOL-0909',pax:4,payment:'CASH'});
- await write('lounge_orders','ranking-completed',{status:'completed',timestamp:Date.now(),completedAt:Date.now(),completedBy:'Ranking Fixture',table:'RANKING-TEST'});
- await home.evaluate(()=>{
-  localStorage.removeItem('dolphin-landing-leaders-v2');
-  document.documentElement.classList.remove('dolphin-access-allowed');
-  window.DolphinAvatars.setOwn({employeeId:'DOL-0909',name:'Ranking Fixture',avatar:'🐬'});
-  document.documentElement.classList.add('dolphin-access-allowed');
-  window.dispatchEvent(new Event('pageshow'));
- });
  await home.waitForFunction(()=>document.getElementById('drl-revenue-name')?.textContent==='Ranking Fixture'&&
   document.getElementById('drl-work-name')?.textContent==='Ranking Fixture',null,{timeout:15000});
- assert.equal(await home.locator('#landing iframe').count(),0,'Snapshot collector is removed after reading the two leaders');
+ assert.equal(await home.locator('#landing iframe').count(),0,'Landing uses the published rankings directly');
  assert.equal(await home.locator('#card-dashboard').count(),0);
- console.log('Landing: operational ranking snapshot from Firestore, no persistent collector and no Dashboard shortcut');
+ console.log('Landing: published operational rankings, no collector and no Dashboard shortcut');
  await home.close();
  const manager=await context.newPage();manager.on('pageerror',e=>errors.push('dashboard: '+e.message));await manager.goto(base+'/manager/dashboard.html');await manager.waitForFunction(()=>window.__db);await manager.waitForTimeout(1000);
  await write('res_calls','manager-'+Date.now(),{status:'pending',timestamp:Date.now(),table:'MANAGER-TEST'});

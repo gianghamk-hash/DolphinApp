@@ -38,13 +38,12 @@ test('registration alerts are target-scoped to verified owner devices',()=>{
  assert.match(push,/dolphin_push_devices/);
 });
 test('only the owner can change ranking visibility and all three public boards filter accordingly',()=>{
- const backend=read('functions/staff-prestige.js'),ranking=read('ranking/index.html');
+ const backend=read('functions/staff-prestige.js'),daily=read('functions/staff-daily-sync.js');
  assert.match(backend,/staffSetOwnRankingVisibility/);
  assert.match(backend,/!testAdmin/);
- assert.match(backend,/rankingVisible===true/);
- assert.match(ranking,/rankingAllowed/);
-  assert.match(ranking,/e\.rev > 0 && rankingAllowed\(e\.name,e\.employeeId\)/);
- assert.match(ranking,/e\.points>0&&rankingAllowed\(e\.name\)/);
+ assert.match(backend,/rankingVisible!==true/);
+ assert.match(daily,/staffResolver\(_rankableProfiles\(registry\)\)/);
+ assert.match(backend,/const board=leaderboard\(registry\)/);
 });
 test('Mythic remains exactly two moving stars with stronger glow, and avatar context follows Staff ID',()=>{
  const css=read('crew-cosmetics.css'),shared=read('dolphin-avatars.js');

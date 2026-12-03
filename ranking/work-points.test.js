@@ -1,11 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const src=fs.readFileSync(require('node:path').join(__dirname,'index.html'),'utf8');
-const start=src.indexOf('function vnDateToTimestamp('),end=src.indexOf('/* ════════ FIREBASE',start);
-const funcs=src.slice(start,end)
- +src.slice(src.indexOf('function isExcludedFromRevenue('),src.indexOf('function renderRevenue(){'))
- +src.slice(src.indexOf('function parseStaffNames('),src.indexOf('function renderPoints(){'));
-const state={weekStart:Date.UTC(2026,9,25,17),weekEnd:Date.UTC(2026,10,1,17),loungeTables:{},bunTables:{},showTables:{},loungeOrders:[],bunOrders:[],resOrders:[],loungeHistory:[],bunHistory:[],resHistory:[],showHistory:[]};
-const context={state,TOP_N:10,PRICE_LOUNGE_PAX:250000,PRICE_BUNGALOW:2000000,PRICE_SHOW_BGL:2000000,PRICE_SHOW_VPS:1390000,PRICE_SHOW_BARVIEW:790000,EXCLUDE_PAYMENTS:['FOC','TA_UNPAID','KTOUR'],Date,Intl,Set,Object,Math,Number,String,console};vm.createContext(context);vm.runInContext(funcs,context);
+const {calculateRankings,staffResolver}=require('../functions/staff-ranking-calculations.cjs');
+const state={weekStart:Date.UTC(2026,9,25,17),weekEnd:Date.UTC(2026,10,1,17),cutoff:Date.UTC(2026,10,1,17),loungeTables:{},bunTables:{},showTables:{},loungeOrders:[],bunOrders:[],resOrders:[],loungeHistory:[],bunHistory:[],resHistory:[],showHistory:[]};
+let resolve;
+const fixtureActor=(name,id)=>name||id?{name:String(name||'').normalize('NFC').trim().replace(/\s+/g,' '),employeeId:id||String(name).normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()}:null;
+const context={
+ calcPoints:()=>calculateRankings(state,resolve||fixtureActor).work,
+ calcRevenue:()=>calculateRankings(state,resolve||fixtureActor).revenue
+};
 test('new and old archived Lounge work orders count using existing formula',()=>{
  state.loungeOrders=[{status:'completed',completedAt:Date.UTC(2026,9,27),preparedBy:'A',completedBy:'A'}];
  state.loungeHistory=[{date:'2026-10-27',orders:[{status:'completed',completedTime:'12:30',preparedBy:'B',completedBy:'C'}]}];
@@ -35,8 +37,8 @@ test('Lounge and Bungalow/Restaurant use different scoring rules with shared nam
  assert.equal(points.Nam,.5);
 });
 test('Lounge fractional points render with two decimals',()=>{
- const a=src.indexOf('function formatPoints('),b=src.indexOf('/* ════════ WEEK RANGE',a);
- vm.runInContext(src.slice(a,b),context);
+ const a=src.indexOf('function formatPoints('),b=src.indexOf('function rankingTitle',a);
+ vm.runInNewContext(src.slice(a,b),context);
  assert.equal(context.formatPoints(.25),'0,25');
  assert.equal(context.formatPoints(.1),'0,1');
 });
@@ -58,7 +60,7 @@ test('sales merge case, spaces and equivalent Unicode names across outlets and a
  assert.equal(rows[0].name,'Giang Đập Chai');
  assert.equal(rows[0].rev,6890000);
  assert.equal(rows[0].cnt,5);
- assert.equal(rows[0].details.length,5);
+ assert.equal(rows[0].details.length,3);
  assert.equal(rows[1].name,'Giang Đẹp Chai');
  assert.equal(rows[1].rev,250000);
  assert.equal(JSON.stringify(state),original,'Source orders and names must remain untouched');
@@ -116,13 +118,7 @@ test('Show archive revenue counts only sessions within week and excludes FOC',()
 
 test('DOL-0006 Lounge sales follow Staff ID across a corrected nickname and archived session',()=>{
  const profile={employeeId:'DOL-0006',name:'Đặng Văn Đạt',avatar:'🐬',nameAliases:['Dat G']};
- context.window={
-  DolphinAvatars:{profile:(name,id)=>{
-   if(id)return id==='DOL-0006'?profile:null;
-   return ['Dat G','Đặng Văn Đạt'].includes(String(name).trim())?profile:null;
-  }},
-  DolphinStaffId:{get:()=>({employeeId:'DOL-0003',verified:true})}
- };
+ resolve=staffResolver([profile]);
  state.loungeTables={
   first:{openedByStaff:'Dat G',openedByStaffId:'DOL-0006',pax:3,paymentMethod:'TM'},
   second:{openedByStaff:'Đặng Văn Đạt',openedByStaffId:'DOL-0006',pax:2,paymentMethod:'TM'},
@@ -140,12 +136,10 @@ test('DOL-0006 Lounge sales follow Staff ID across a corrected nickname and arch
   assert.equal(rows[0].name,'Đặng Văn Đạt');
   assert.equal(rows[0].rev,1500000); // 3 + 2 + 1 PAX; excludes FOC and mismatched ID.
   assert.equal(rows[0].cnt,3);
- }finally{delete context.window;}
+ }finally{resolve=undefined;}
 });
 test('excluded Lounge payments remain zero revenue even when valid Staff ID exists',()=>{
- context.window={DolphinAvatars:{profile:(name,id)=>id==='DOL-0006'
-  ?{employeeId:'DOL-0006',name:'Đặng Văn Đạt',avatar:'🐬'}:null},
-  DolphinStaffId:{get:()=>({employeeId:'DOL-0003',verified:true})}};
+ resolve=staffResolver([{employeeId:'DOL-0006',name:'Đặng Văn Đạt'}]);
  state.loungeTables={
   foc:{openedByStaff:'Dat G',openedByStaffId:'DOL-0006',pax:5,paymentMethod:'FOC'},
   pending:{openedByStaff:'Dat G',openedByStaffId:'DOL-0006',pax:4,paymentMethod:'TA_UNPAID'},
@@ -153,7 +147,7 @@ test('excluded Lounge payments remain zero revenue even when valid Staff ID exis
  };
  state.loungeHistory=[];state.bunTables={};state.bunHistory=[];state.showTables={};state.showHistory=[];
  try{assert.equal(context.calcRevenue().length,0);}
- finally{delete context.window;}
+ finally{resolve=undefined;}
 });
 
 
@@ -164,11 +158,10 @@ test('verified weekly revenue deduction changes competition score without changi
   deductions:state.revenueDeductions
  };
  const profile={employeeId:'DOL-0006',name:'Đặng Văn Đạt',avatar:'🐬'};
- context.window={DolphinAvatars:{profile:(name,id)=>id==='DOL-0006'?profile:null},
-  DolphinStaffId:{get:()=>({employeeId:'DOL-0003',verified:true})}};
+ resolve=staffResolver([profile]);
  state.loungeTables={one:{openedByStaff:'Đặng Văn Đạt',openedByStaffId:'DOL-0006',pax:5,paymentMethod:'TM'}};
  state.loungeHistory=[];state.bunTables={};state.bunHistory=[];state.showTables={};state.showHistory=[];
- state.revenueDeductions={'DOL-0006':750000};
+ state.revenueDeductions={'DOL-0006':{totalDeducted:750000}};
  const unchanged=JSON.stringify(state.loungeTables);
  try{
   const rows=context.calcRevenue();
@@ -177,10 +170,10 @@ test('verified weekly revenue deduction changes competition score without changi
   assert.equal(rows[0].revenueDeduction,750000);
   assert.equal(rows[0].rev,500000);
   assert.equal(JSON.stringify(state.loungeTables),unchanged);
-  state.revenueDeductions={'DOL-0006':2000000};
+  state.revenueDeductions={'DOL-0006':{totalDeducted:2000000}};
   assert.equal(context.calcRevenue().length,0,'A deduction never produces negative ranking revenue');
  }finally{
-  delete context.window;
+  resolve=undefined;
   state.loungeTables=original.loungeTables;state.bunTables=original.bunTables;state.showTables=original.showTables;
   state.loungeHistory=original.loungeHistory;state.bunHistory=original.bunHistory;state.showHistory=original.showHistory;
   state.revenueDeductions=original.deductions;
@@ -188,13 +181,7 @@ test('verified weekly revenue deduction changes competition score without changi
 });
 
 test('revenue and work use the verified identities without loading any avatar directory',()=>{
- const {rankingIdentity}=require('../dolphin-avatars.js');
- const roster=[{employeeId:'DOL-0006',name:'Đặng Văn Đạt',nameAliases:['Dat G']}];
- context.window={
-  DolphinPrestige:{getBoard:()=>({rankingRoster:roster})},
-  DolphinAvatars:{rankingIdentity,profile:()=>null},
-  DolphinStaffId:{get:()=>({employeeId:'DOL-0003',verified:true})}
- };
+ resolve=staffResolver([{employeeId:'DOL-0006',name:'Đặng Văn Đạt',nameAliases:['Dat G']}]);
  const original={...state};
  state.loungeTables={
   verified:{openedByStaff:'Dat G',openedByStaffId:'DOL-0006',pax:3},
@@ -212,9 +199,9 @@ test('revenue and work use the verified identities without loading any avatar di
   assert.equal(revenue.length,1);
   assert.equal(revenue[0].employeeId,'DOL-0006');
   assert.equal(revenue[0].rev,750000);
-  assert.deepEqual(Array.from(context.calcPoints(),row=>row.name),['Dat G']);
+  assert.deepEqual(Array.from(context.calcPoints(),row=>row.name),['Đặng Văn Đạt']);
  }finally{
-  delete context.window;
+  resolve=undefined;
   Object.assign(state,original);
  }
 });

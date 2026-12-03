@@ -456,3 +456,18 @@ test('DOL-0001 sandbox reaches every ascension tier and lowering relocks effects
  assert.equal([...data.keys()].some(k=>k.startsWith('staffXpLedger/')),false);
  for(const amount of [0,101,1.5,'100'])await assert.rejects(()=>api.staffAdjustOwnTestXP(req('lanDevice',{action:'level',amount})),e=>e.code==='invalid-argument');
 });
+
+
+test('existing prestige request can return a minimal verified ranking roster without avatars',async()=>{
+ const {api,data}=harness();
+ data.set('staffRegistry/DOL-0002',{employeeId:'DOL-0002',name:'Nhân viên thử',nameAliases:['Tên trước'],avatar:'🐯',active:true,xp:500});
+ data.set('staffRegistry/DOL-0003',{employeeId:'DOL-0003',name:'Chưa phê duyệt',avatar:'🐬',active:true,registrationSource:'self'});
+ data.set('staffRegistry/DOL-0004',{employeeId:'DOL-0004',name:'Đã nghỉ việc',active:false});
+ assert.equal((await api.staffGetPrestige(req('lanDevice'))).rankingRoster,undefined);
+ const result=await api.staffGetPrestige(req('lanDevice',{includeRankingRoster:true}));
+ const second=result.rankingRoster.find(p=>p.employeeId==='DOL-0002');
+ assert.deepEqual(Object.keys(second).sort(),['employeeId','name','nameAliases']);
+ assert.deepEqual(Array.from(second.nameAliases),['Tên trước']);
+ assert.equal(result.rankingRoster.some(p=>['DOL-0003','DOL-0004'].includes(p.employeeId)),false);
+ assert.equal(result.leaderboard.find(p=>p.employeeId==='DOL-0002').avatar,'🐯');
+});

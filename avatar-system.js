@@ -4,13 +4,6 @@
 (function(){
   'use strict';
 
-  var FIREBASE_CONFIG = {
-    apiKey: "AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ",
-    authDomain: "dolphin-f6d67.firebaseapp.com",
-    projectId: "dolphin-f6d67"
-  };
-
-  var COL_PROFILES = 'staff_profiles';
   var AVATAR_KEY = 'dolphinAvatar';
 
   var AVATARS = {
@@ -255,61 +248,10 @@
       el.classList.toggle('selected', el.dataset.emoji === emoji);
     });
 
-    // Lưu Firebase
-    window.DolphinAvatars&&window.DolphinAvatars.refresh();
-
     // Thông báo
     if (window.ChatSystem && window.ChatSystem.pushSystemMessage && name === getStaffName()){
       // Không cần thông báo cho toàn hệ thống
     }
-  }
-
-  function saveToFirebase(name, emoji){
-    fetch('https://firestore.googleapis.com/v1/projects/dolphin-f6d67/databases/(default)/documents/' + COL_PROFILES + '/' + encodeURIComponent(name) + '?key=' + FIREBASE_CONFIG.apiKey, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fields: {
-          name: { stringValue: name },
-          avatar: { stringValue: emoji },
-          updatedAt: { integerValue: String(Date.now()) }
-        }
-      })
-    }).then(function(r){
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      console.log('[Avatar] Saved:', name, emoji);
-      // Trigger refresh cho tất cả UI
-      try {
-        window.dispatchEvent(new CustomEvent('dolphinAvatarCacheUpdated', {
-          detail: { cache: state.cache }
-        }));
-      } catch(e){}
-    }).catch(function(e){
-      console.warn('[Avatar] Save error:', e);
-      alert('Không lưu được avatar. Vui lòng thử lại.');
-    });
-  }
-
-  function fetchAllAvatars(){
-    fetch('https://firestore.googleapis.com/v1/projects/dolphin-f6d67/databases/(default)/documents/' + COL_PROFILES + '?key=' + FIREBASE_CONFIG.apiKey + '&pageSize=200', { cache: 'no-store' })
-      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function(data){
-        var cache = {};
-        if (data && data.documents){
-          data.documents.forEach(function(d){
-            if (d.fields && d.fields.name && d.fields.avatar){
-              cache[d.fields.name.stringValue] = d.fields.avatar.stringValue;
-            }
-          });
-        }
-        state.cache = cache;
-        try {
-          window.dispatchEvent(new CustomEvent('dolphinAvatarCacheUpdated', {
-            detail: { cache: cache }
-          }));
-        } catch(e){}
-      })
-      .catch(function(e){ console.warn('[Avatar] fetch error', e); });
   }
 
   function getAvatarFor(name){
@@ -370,7 +312,6 @@
       setTimeout(function(){
         injectModal();
         bindChatClicks();
-        fetchAllAvatars();
       }, 600);
     };
 
@@ -379,8 +320,6 @@
     } else {
       start();
     }
-
-    setInterval(fetchAllAvatars, 5 * 60 * 1000);
   }
 
   window.AvatarSystem = {
@@ -398,8 +337,7 @@
       var reward=window.DolphinRankRewards && window.DolphinRankRewards.get(name);
       if(reward) return '<span class="drr-frame drr-'+reward.tier+'" title="'+reward.title+'"><div class="'+cls+'">'+content+'</div></span>';
       return '<div class="' + cls + '">' + content + '</div>';
-    },
-    refresh: fetchAllAvatars
+    }
   };
 
   init();

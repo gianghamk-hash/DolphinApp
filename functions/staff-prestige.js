@@ -110,6 +110,11 @@ exports.staffGetPrestige=onCall(opts,async req=>{
  if(JSON.stringify(cached.map(signature))!==JSON.stringify(eligible.map(signature))){
   try{pub=await rebuild();}catch(error){console.warn('[Prestige] Public ranking refresh pending:',error?.message||error);}
  }
+ const roster=req.data?.includeRankingRoster===true
+  ?Object.values(registry).filter(p=>isApprovedProfile(p)&&staffPattern.test(p.employeeId)&&p.name)
+   .map(p=>({employeeId:p.employeeId,name:p.name,
+    nameAliases:Array.isArray(p.nameAliases)?p.nameAliases.filter(x=>typeof x==='string').slice(p.employeeId===TEST_ADMIN_ID?0:-10):[]}))
+  :null;
  const admin=registry[TEST_ADMIN_ID];
  const showAdmin=isApprovedProfile(admin)&&admin.rankingVisible===true;
  // Registry wins over a stale public board even if publishing fails.
@@ -122,7 +127,7 @@ exports.staffGetPrestige=onCall(opts,async req=>{
  }
  const champion=employees[0]?{...employees[0],title:'Dolphin Emperor',
   tiedWith:employees.filter(p=>p.xp===employees[0].xp).map(p=>p.employeeId)}:null;
- return {...pub,showAdminRanking:!!showAdmin,champion,leaderboard:employees,
+ return {...pub,showAdminRanking:!!showAdmin,champion,leaderboard:employees,...(roster?{rankingRoster:roster}:{}),
   legends:Object.entries(legends.val()||{}).filter(([id])=>isApprovedProfile(registry[id])&&(id!==TEST_ADMIN_ID||showAdmin))
    .map(([id,p])=>({...p,name:registry[id]?.name||p.name})).sort((a,b)=>b.firstAt-a.firstAt)};
 });

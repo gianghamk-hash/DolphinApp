@@ -90,9 +90,9 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 @media(prefers-reduced-motion:reduce){.crew-name-gradient{animation:none}}
 </style>
 <script src="../staff-sync.js" defer></script>
-<script src="../staff-id.js?v=1.1.162" defer></script>
-<script src="../dolphin-avatars.js?v=xp-lock-v4" defer></script>
-<script src="../staff-prestige-client.js?v=1.1.162" defer></script>
+<script src="../staff-id.js?v=crew-operational-auth-v1-manual-directory" defer></script>
+<script src="../dolphin-avatars.js?v=manual-directory-v1" defer></script>
+<script src="../staff-prestige-client.js?v=ranking-roster-v1" defer></script>
 </head>
 <body class="dolphin-ranking-page">
 
@@ -113,6 +113,8 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
     <div class="label">📅 Tuần hiện tại · Lịch sử tối đa 5 ngày (giờ Việt Nam)</div>
     <div class="value" id="week-range">Đang tải...</div>
     <div class="stat" id="week-stat"></div>
+    <button class="tab-btn" type="button" data-staff-directory-refresh aria-describedby="rank-directory-status">Làm mới danh mục nhân viên</button>
+    <div class="stat" id="rank-directory-status" role="status"></div>
   </div>
 
   <div class="leaders-strip" aria-label="Ba danh hiệu dẫn đầu">
@@ -306,7 +308,18 @@ function staffNameKey(value){
   return cleanStaffName(value).toLocaleLowerCase('vi-VN');
 }
 // Resolve by verified Staff ID directory (and unique previous-name aliases), not by emoji fallback alone.
-function rankingStaffProfile(name,employeeId){return window.DolphinAvatars?.profile?.(name,employeeId)||null;}
+function rankingBoard(){
+ if(window.dolphinLandingRankSnapshot)return window.parent.DolphinPrestige;
+ return window.DolphinPrestige;
+}
+function rankingStaffProfile(name,employeeId){
+ const avatars=window.DolphinAvatars,roster=rankingBoard()?.getBoard?.()?.rankingRoster;
+ if(!Array.isArray(roster))return avatars?.profile?.(name,employeeId)||null;
+ const identity=avatars?.rankingIdentity?.(roster,name,employeeId);
+ if(!identity)return null;
+ const cosmetics=avatars.profile?.(identity.name,identity.employeeId);
+ return {...cosmetics,employeeId:identity.employeeId,name:identity.name};
+}
 function rankingAvatar(name,employeeId){
   const profile=rankingStaffProfile(name,employeeId);
   return esc(window.DolphinAvatars?.get(name,profile?.employeeId)||'👤');
@@ -320,13 +333,12 @@ function rankingAvatarFrame(name,employeeId){
 function rankingAllowed(name,employeeId){
  // Pure ranking formula tests run without a browser; production still checks the roster.
  if(typeof window==='undefined')return true;
- // staffGetAvatarDirectory returns approved staff only. Unknown, unapproved or
- // unresolved names must not appear on revenue/work leaderboards.
+ // Revenue and work accept only identities in the approved ranking roster.
  const profile=rankingStaffProfile(name,employeeId);
  if(!profile?.employeeId)return false;
  const mine=window.DolphinStaffId?.get?.();
  if(mine?.employeeId===profile.employeeId&&mine.verified!==true)return false;
- return profile.employeeId!=='DOL-0001'||window.DolphinPrestige?.getBoard?.()?.showAdminRanking===true;
+ return profile.employeeId!=='DOL-0001'||rankingBoard()?.getBoard?.()?.showAdminRanking===true;
 }
 function rankingCardFx(name,employeeId){
  return rankingStaffProfile(name,employeeId)?.selectedCardFx||'none';
@@ -390,8 +402,13 @@ async function connectRankings(){
     await Promise.all([
       ...sources.map(async source=>applyRankingSnapshot(source,await getDocsFromServer(source.target))),
       refreshRevenueDeductions(functions),
-      parent.DolphinAvatars?.refresh?.()
+      rankingBoard()?.loadBoard?.()
     ]);
+    const roster=rankingBoard()?.getBoard?.()?.rankingRoster;
+    if(!Array.isArray(roster)&&!window.DolphinAvatars?.hasDirectory?.()){
+      parent.postMessage({type:'dolphin-landing-roster-needed'},location.origin);
+      return;
+    }
     const revenue=calcRevenue()[0],work=calcPoints()[0];
     parent.postMessage({
       type:'dolphin-landing-leaders',
@@ -692,7 +709,6 @@ state.weekEnd=range.end;
 if(!landingSnapshot){
   window.DolphinAvatars?.subscribe?.(renderAll);
   window.addEventListener('dolphin-prestige-updated',renderAll);
-  window.DolphinAvatars?.refresh?.();
   $('week-range').textContent=formatWeekRange(range.startDate,range.endDate);
   window.switchMain(location.hash.slice(1));
   window.addEventListener('hashchange',()=>window.switchMain(location.hash.slice(1)));

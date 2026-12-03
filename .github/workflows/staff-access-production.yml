@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/staff-access-production.yml'
       - 'functions/staff-profile.js'
+      - 'functions/staff-prestige.js'
       - 'functions/staff-manager-adjustments.js'
       - 'functions/staff-manager-adjustments.test.cjs'
       - 'manager-apk-profile.js'

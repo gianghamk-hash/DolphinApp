@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const out=path.resolve('.firebase-guest-ai/functions');
 fs.mkdirSync(out,{recursive:true});
-for(const file of ['guest-note-summary.js','guest-request-translation.js','guest-note-classification.js','guest-nationalities.js','guest-country-codes.json']){
+for(const file of ['guest-note-summary.js','guest-request-translation.js','guest-nationalities.js','guest-country-codes.json']){
  fs.copyFileSync(path.join('functions',file),path.join(out,file));
 }
 const pkg=JSON.parse(fs.readFileSync('functions/package.json','utf8'));

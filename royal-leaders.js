@@ -277,8 +277,9 @@ function ready(){
   }
  });
  const refreshMs=30*60*1000;
- const cacheKey='dolphin-landing-leaders-v1';
+ const cacheKey='dolphin-landing-leaders-v2';
  let lastAttempt=0, displayedAt=0, frame=null, timeout=null;
+ const directoryBox=document.getElementById('landing-directory-sync');
  function cached(){
   try{return JSON.parse(localStorage.getItem(cacheKey)||'null');}catch(e){return null;}
  }
@@ -306,6 +307,11 @@ function ready(){
  }
  window.addEventListener('message',event=>{
   if(!frame||event.origin!==location.origin||event.source!==frame.contentWindow)return;
+  if(event.data?.type==='dolphin-landing-roster-needed'){
+   if(directoryBox)directoryBox.hidden=false;
+   clearFrame();
+   return;
+  }
   if(event.data?.type!=='dolphin-landing-leaders')return;
   const {revenue,work}=event.data;
   const valid=entry=>entry===null||(entry&&typeof entry.name==='string'&&
@@ -314,7 +320,11 @@ function ready(){
   const next={revenue,work,updatedAt:Date.now()};
   try{localStorage.setItem(cacheKey,JSON.stringify(next));}catch(e){}
   display(next);
+  if(directoryBox)directoryBox.hidden=true;
   clearFrame();
+ });
+ window.addEventListener('dolphin-staff-directory-updated',()=>{
+  if(directoryBox?.hidden===false){lastAttempt=0;refresh();}
  });
  window.addEventListener('storage',event=>{if(event.key===cacheKey)refresh();});
  window.addEventListener('pagehide',clearFrame);

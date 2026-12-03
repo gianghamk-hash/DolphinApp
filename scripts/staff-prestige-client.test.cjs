@@ -4,16 +4,16 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../staff-prestige-client.js'),'utf8').replace(/\bimport\(/g,'loadModule(');
 function harness({linked=true,boardFails=false,mineFails=false,connectHangs=false,landing=false}={}){
- const events=[],calls=[],timers=new Set();
+ const events=[],calls=[],payloads=[],timers=new Set();
  const window={DolphinStaffId:{ready:()=>connectHangs?new Promise(()=>{}):Promise.resolve(),get:()=>linked?{employeeId:'DOL-0001'}:null},dispatchEvent:e=>events.push(e),addEventListener(){}};
  const document={currentScript:{src:'https://example.test/staff-prestige-client.js'},readyState:'loading',hidden:false,getElementById:id=>landing&&id==='landing'?{}:null,addEventListener(){}};
- const modules={getApp:()=>({}),getAuth:()=>({currentUser:{uid:'test'},authStateReady:async()=>{}}),getFunctions:()=>({}),httpsCallable:(_,name)=>async()=>{
-  calls.push(name);
+ const modules={getApp:()=>({}),getAuth:()=>({currentUser:{uid:'test'},authStateReady:async()=>{}}),getFunctions:()=>({}),httpsCallable:(_,name)=>async data=>{
+  calls.push(name);payloads.push(data);
   if(name==='staffGetPrestige'&&boardFails||name==='staffGetMyProgress'&&mineFails)throw Error('unavailable');
   return {data:name==='staffGetPrestige'?{champion:null,leaderboard:[]}:{level:1,xp:0}};
  }};
  vm.runInNewContext(source,{window,document,URL,location:{href:'https://example.test/'},console:{warn(){}},CustomEvent:class{constructor(type,opts){this.type=type;this.detail=opts.detail;}},loadModule:async()=>modules,setTimeout:fn=>{timers.add(fn);return fn;},clearTimeout:fn=>timers.delete(fn),localStorage:{getItem(){return null;},setItem(){}}});
- return {api:window.DolphinPrestige,calls,events,timers};
+ return {api:window.DolphinPrestige,calls,payloads,events,timers};
 }
 test('Hall of Fame failure does not block personal XP; failure is visible',async()=>{
  const h=harness({boardFails:true});await h.api.refresh();
@@ -49,4 +49,13 @@ test('Landing refreshes personal XP without polling its public leaderboard on ev
  await h.api.refresh();
  await h.api.refresh();
  assert.deepEqual(h.calls,['staffGetPrestige','staffGetMyProgress','staffGetMyProgress']);
+});
+
+
+test('the ranking iframe shares the landing board request and receives an identity roster on that request',async()=>{
+ const h=harness({landing:true});
+ await Promise.all([h.api.refresh(),h.api.loadBoard(),h.api.loadBoard()]);
+ await h.api.loadBoard();
+ assert.equal(h.calls.filter(name=>name==='staffGetPrestige').length,1);
+ assert.equal(h.payloads[h.calls.indexOf('staffGetPrestige')].includeRankingRoster,true);
 });

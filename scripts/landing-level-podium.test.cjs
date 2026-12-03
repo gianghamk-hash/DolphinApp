@@ -11,7 +11,7 @@ test('Landing displays all three ranking categories',()=>{
  assert.match(landing,/#drl-level\{width:100%;min-width:0;grid-area:level;transform:translateY\(-12px\)/);
  assert.match(landing,/:is\(#drl-level,#drl-revenue,#drl-work\) \.drl-level-surface/);
  assert.match(landing,/\.drl-level-surface\[data-banner="mythic"\]::before/);
- assert.match(index,/royal-leaders\.js\?v=landing-snapshot-v1/);
+ assert.match(index,/royal-leaders\.js\?v=landing-snapshot-v2/);
  assert.match(landing,/podium\('level'/);
  assert.match(landing,/podium\('revenue'/);
  assert.match(landing,/podium\('work'/);

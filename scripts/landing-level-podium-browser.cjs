@@ -23,9 +23,10 @@ const rankingPage='<!doctype html><html><body>'+
 const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<script>window.fixtureBoard={leaderboard:'+JSON.stringify([champion,{...champion,employeeId:'DOL-0100',name:'Second place',xp:100000}])+',champion:null};'+
  'window.DolphinPrestige={getBoard:()=>window.fixtureBoard};'+
- 'window.DolphinStaffId={ready:()=>Promise.resolve(),get:()=>null,avatarDirectory:async()=>({profiles:'+JSON.stringify(directoryProfiles)+'})};</script>'+
+ 'window.directoryReads=0;window.DolphinStaffId={ready:()=>Promise.resolve(),get:()=>null,avatarDirectory:async()=>{directoryReads++;return {profiles:'+JSON.stringify(directoryProfiles)+'}}};</script>'+
  '<script src="/royal-leaders.js" defer></script><script src="/dolphin-avatars.js" defer></script></head>'+
  '<body style="background:#071d1b;color:#fff;margin:0"><div id="landing" style="width:100%;max-width:1100px;margin:auto">'+
+ '<button data-staff-directory-refresh aria-describedby="directory-status">Làm mới danh mục nhân viên</button><p id="directory-status" role="status"></p>'+
  '<div id="announcementBar">Thông báo</div></div></body></html>';
 (async()=>{
  const browser=await chromium.launch({headless:true});
@@ -47,6 +48,7 @@ const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><me
   const page=await context.newPage();
   page.setDefaultTimeout(20000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.clock.install();
   await page.goto(origin+'/landing-podium-test.html');
   await page.waitForFunction(()=>document.querySelector('#drl-level')?.dataset.status==='ready'&&
    document.querySelectorAll('#drl-level-avatar .crew-mythic-orbit').length===4&&
@@ -85,9 +87,24 @@ const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><me
   await page.waitForFunction(()=>document.getElementById('drl-revenue-name')?.textContent==='Chiến' &&
     document.getElementById('drl-work-name')?.textContent==='Louis Đặng'&&!document.querySelector('#landing iframe'));
   assert.equal(snapshotRequests,1,'Exactly one ranking snapshot is fetched');
+  await page.evaluate(()=>{
+   window.dispatchEvent(new Event('focus'));
+   document.dispatchEvent(new Event('visibilitychange'));
+   window.dispatchEvent(new CustomEvent('dolphin-staff-id-changed',{detail:null}));
+  });
+  await page.clock.fastForward(125000);
+  assert.equal(await page.evaluate(()=>directoryReads),0,'Load, focus, visibility, identity and timer do not fetch a directory');
+  assert.equal(await page.locator('#drl-revenue-glyph').textContent(),'🐬');
+  await page.getByRole('button',{name:'Làm mới danh mục nhân viên'}).click();
+  await page.waitForFunction(()=>document.getElementById('drl-revenue-glyph')?.textContent==='🦊');
+  assert.equal(await page.evaluate(()=>directoryReads),1,'Only one explicit directory download');
+  console.log('PASS: verified rankings display with zero automatic directory requests, and manual refresh updates avatars.');
+
   await page.reload();
   await page.waitForFunction(()=>document.getElementById('drl-work-name')?.textContent==='Louis Đặng');
   assert.equal(snapshotRequests,1,'Reload uses the cached snapshot during the refresh interval');
+  assert.equal(await page.evaluate(()=>directoryReads),0,'Reload restores manually cached avatars with no cloud read');
+  assert.equal(await page.locator('#drl-revenue-glyph').textContent(),'🦊');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'no horizontal overflow on mobile');
   // Any other window attempting to post a forged champion must be rejected.
   await page.evaluate(()=>window.postMessage({type:'dolphin-level-leader',leader:{employeeId:'DOL-0009',name:'FORGED',level:60}},location.origin));

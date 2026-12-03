@@ -186,3 +186,35 @@ test('verified weekly revenue deduction changes competition score without changi
   state.revenueDeductions=original.deductions;
  }
 });
+
+test('revenue and work use the verified identities without loading any avatar directory',()=>{
+ const {rankingIdentity}=require('../dolphin-avatars.js');
+ const roster=[{employeeId:'DOL-0006',name:'Đặng Văn Đạt',nameAliases:['Dat G']}];
+ context.window={
+  DolphinPrestige:{getBoard:()=>({rankingRoster:roster})},
+  DolphinAvatars:{rankingIdentity,profile:()=>null},
+  DolphinStaffId:{get:()=>({employeeId:'DOL-0003',verified:true})}
+ };
+ const original={...state};
+ state.loungeTables={
+  verified:{openedByStaff:'Dat G',openedByStaffId:'DOL-0006',pax:3},
+  other:{openedByStaff:'Dat G',openedByStaffId:'DOL-9999',pax:50},
+ };
+ state.loungeHistory=[];state.bunTables={};state.bunHistory=[];state.showTables={};state.showHistory=[];
+ state.loungeOrders=[
+  {status:'completed',completedAt:Date.UTC(2026,9,27),completedBy:'Dat G'},
+  {status:'completed',completedAt:Date.UTC(2026,9,27),completedBy:'Unknown employee'},
+ ];
+ state.bunOrders=[];state.resOrders=[];state.resHistory=[];
+ state.revenueDeductions={};
+ try{
+  const revenue=context.calcRevenue();
+  assert.equal(revenue.length,1);
+  assert.equal(revenue[0].employeeId,'DOL-0006');
+  assert.equal(revenue[0].rev,750000);
+  assert.deepEqual(Array.from(context.calcPoints(),row=>row.name),['Dat G']);
+ }finally{
+  delete context.window;
+  Object.assign(state,original);
+ }
+});

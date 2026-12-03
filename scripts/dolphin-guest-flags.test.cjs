@@ -36,3 +36,21 @@ test('area nationality flags retain exact counts and escape labels',()=>{
  assert.match(rendered,/<dd>02<\/dd>/);assert.match(rendered,/<dd>06<\/dd>/);assert.doesNotMatch(rendered,/<script>/);
  assert.equal(area.nationalities['Ả RẬP XÊ ÚT'],2);
 });
+
+
+test('the model receives only deduplicated unknown labels from the nationality field',async()=>{
+ const messages=[],w=setup(async names=>{
+  messages.push(Array.from(names));
+  return {nationalities:names.map((name,id)=>({id,codes:['tw'],uncertain:false}))};
+ });
+ await w.DolphinGuestFlags.ensure([
+  {nat:'Việt Nam',dietNoteRaw:'2 suất chay Việt'},
+  {nat:'Taiwann  Island',dietNoteRaw:'Dị ứng đậu phộng'},
+  {nat:' taiwann island ',noteRaw:'Bungalow 401'},
+  {nat:'',dietNoteRaw:'Đặt 2 bungalow'},
+ ]);
+ assert.deepEqual(messages,[['Taiwann  Island']]);
+ assert.match(w.DolphinGuestFlags.html('TAIWANN ISLAND'),/assets\/flags\/tw.svg/);
+ await w.DolphinGuestFlags.ensure([{nat:'Taiwann island'}]);
+ assert.equal(messages.length,1);
+});

@@ -1,34 +1,50 @@
 {
-  "version": "1.1.161",
-  "previousVersion": "1.1.160",
-  "commit": "924ed24",
-  "previousCommit": "c19926a",
-  "buildDate": "2026-12-03T12:36:42.612Z",
-  "summary": "Remove mascot from Dolphin landing (#302)",
+  "version": "1.1.162",
+  "previousVersion": "1.1.161",
+  "commit": "c6c3a35",
+  "previousCommit": "924ed24",
+  "buildDate": "2026-12-03T13:40:02.025Z",
+  "summary": "Classify booking notes offline in Guest List (#303)",
   "changes": {
-    "totalCommits": 383,
-    "filesChanged": 5,
+    "totalCommits": 384,
+    "filesChanged": 9,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Remove mascot from Dolphin landing (#302)"
+    "Classify booking notes offline in Guest List (#303)"
   ],
   "fileChanges": [
     {
-      "file": ".github/workflows/dolphin-companion-bulletin.yml",
+      "file": "dolphin-guest-audit.js",
       "type": "update"
     },
     {
-      "file": "index.html",
+      "file": "dolphin-guest-note-summary.js",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-landing-browser.cjs",
+      "file": "dolphin-guests.html",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-living-browser.cjs",
+      "file": "scripts/dolphin-guest-audit.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-entry-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-note-summary.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-special.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-table-input.test.cjs",
       "type": "update"
     },
     {

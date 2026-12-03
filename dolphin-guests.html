@@ -592,14 +592,19 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 #assignTables:disabled{opacity:.5;cursor:wait}
 #unassignedBookings{scroll-margin-top:150px;margin-bottom:16px}
 #unassignedBookings input{color:#0f172a;background:white;border:1px solid #64748b;border-radius:8px}
-.guest-flags{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-right:3px}.guest-flag{width:18px;height:14px;object-fit:contain;flex:none;border-radius:2px;box-shadow:0 0 0 1px #ffffff30}.guest-flag-unknown{font-size:11px;opacity:.7}
+.guest-flags{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-right:3px}
+.guest-flag{display:inline-block;width:18px;height:14px;flex:none;border-radius:2px;box-shadow:0 0 0 1px #ffffff30;background:url("./assets/flags/atlas-v1.png") var(--flag-x) var(--flag-y)/288px 224px no-repeat}
+.guest-flag-unknown{font-size:11px;opacity:.7}
+.flag-library{width:min(480px,calc(100% - 28px));max-height:85vh;color:var(--ink,#fff);overflow:auto}
+.flag-library::backdrop{background:rgba(3,13,21,.82)}
+#guestFlagPreview{min-height:14px;margin:6px 0}
 </style>
 <script src="./staff-prestige-client.js?v=1" defer></script>
 <script src="./dolphin-guest-special-rules.js?v=fnb-notes-v1"></script>
-<script src="./staff-id.js?v=guest-flags-v2"></script>
+<script src="./staff-id.js?v=guest-offline-flags-v1"></script>
 <script src="./dolphin-country-data.js?v=flags-v2"></script>
 <script src="./dolphin-guest-audit.js?v=local-v1"></script>
-<script src="./dolphin-guest-flags.js?v=flags-v3"></script>
+<script src="./dolphin-guest-flags.js?v=offline-flags-v1"></script>
 <script src="./dolphin-guest-note-summary.js?v=local-v1"></script>
 <script src="./dolphin-guest-table-input.js?v=range-v3"></script>
 <script src="./dolphin-table-signs.js?v=a4-grouped-20261114"></script>
@@ -630,6 +635,7 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
       <button id="dNext" aria-label="Ngày sau">›</button>
     </div>
     <button class="today-btn" id="dToday">Hôm nay</button>
+    <button type="button" class="today-btn" id="flagLibraryButton">Cờ quốc tịch</button>
     <button type="button" class="btn" id="auditGuests">🔎 Kiểm tra danh sách</button>
     <button type="button" id="assignTables" aria-controls="unassignedBookings">✏️ Xếp bàn / Nhập số bàn</button>
     <button type="button" id="printSigns" class="today-btn print-signs-btn" title="Tự tạo biển đặt bàn theo mẫu Word, chia theo từng khu">🖨️ Tự tạo biển bàn</button>
@@ -651,6 +657,21 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 <div id="out"></div>
 
 <div id="toast" role="status"></div>
+<dialog id="guestFlagLibrary" class="dbox flag-library" aria-labelledby="guestFlagTitle">
+  <div class="pkhd" id="guestFlagTitle">Cờ quốc tịch</div>
+  <p class="hint" id="guestFlagCounts"></p>
+  <form id="guestFlagForm">
+    <div class="pkf"><label for="guestFlagLabel">Tên trong danh sách khách</label><select id="guestFlagLabel"></select></div>
+    <div class="pkf"><label for="guestFlagCountry">Quốc gia hoặc vùng lãnh thổ</label><select id="guestFlagCountry"></select></div>
+    <div id="guestFlagPreview"></div>
+    <p class="hint" id="guestFlagLibraryStatus" role="status"></p>
+    <div class="drow">
+      <button type="button" class="btn-ghost" id="guestFlagClose">Đóng</button>
+      <button type="button" class="btn-ghost" id="guestFlagForget" hidden>Gỡ cách gọi</button>
+      <button type="submit" class="btn" id="guestFlagSave">Lưu cờ</button>
+    </div>
+  </form>
+</dialog>
 <div id="loungePushDlg" role="dialog" aria-modal="true" aria-labelledby="lgTitle" style="display:none;position:fixed;inset:0;z-index:90;background:rgba(3,13,21,.82);align-items:center;justify-content:center;padding:14px">
   <div class="dbox" style="max-width:480px;max-height:90vh;overflow:auto">
     <div class="pkhd" id="lgTitle">🎟️ Gửi vé sang Premium Lounge</div>
@@ -1750,7 +1771,11 @@ function load(){
     if(my!==loadSeq)return;
     if(!f&&lastSheetUpdate&&!titlesKnown)throw new Error('Chưa xác minh được danh sách mới');
     if(!f){status='missing';B=[];foundName='';lastSheetUpdate=''}
-    else{replaceBookings(parse(csv(f.text)));status='ok';foundName=f.name;lastSheetUpdate=new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}
+    else{
+      replaceBookings(parse(csv(f.text)));
+      window.DolphinGuestFlags?.observe(B);
+      status='ok';foundName=f.name;lastSheetUpdate=new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+    }
     usingLastSheet=false;
     $('upd').textContent=lastSheetUpdate?'Cập nhật '+lastSheetUpdate:'';
   }).catch(function(e){
@@ -1762,7 +1787,7 @@ function load(){
     }
     status='error';B=[];foundName='';$('upd').textContent='';
     $('out').innerHTML='<div class="err"><i class="ic ic-alert"></i> Không tải được dữ liệu ('+esc(e.message)+').<br>Kiểm tra: Google Sheet đang để <b>"Bất kỳ ai có đường liên kết đều xem được"</b> và mạng còn hoạt động.</div>';
-  }).then(function(){if(my===loadSeq){btn.disabled=false;render();if(status==='ok'&&!usingLastSheet&&window.DolphinGuestFlags)window.DolphinGuestFlags.ensure(B)}});
+  }).then(function(){if(my===loadSeq){btn.disabled=false;render()}});
 }
 
 $('reload').onclick=async function(){
@@ -1803,6 +1828,7 @@ $('dToday').onclick=function(){setDate(vnToday())};
 $('tAm').onclick=function(){setTour('am')};
 $('tDn').onclick=function(){setTour('dn')};
 $('auditGuests').onclick=showGuestAudit;
+$('flagLibraryButton').onclick=function(){window.DolphinGuestFlags?.openLibrary()};
 $('q').oninput=function(){auditFocus=null;query=this.value.trim().toLowerCase();render()};
 $('tabs').onclick=function(e){var t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;render()}};
 

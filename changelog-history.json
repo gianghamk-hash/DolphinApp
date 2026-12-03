@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.160",
+      "releaseDate": "2026-12-03T12:20:41.396Z",
+      "summary": "Restore landing rankings and limit order bells to new requests (#301)",
+      "details": [
+        "Restore landing rankings and limit order bells to new requests (#301)"
+      ]
+    },
+    {
       "version": "1.1.159",
       "releaseDate": "2026-12-03T11:34:43.294Z",
       "summary": "Merge pull request #300 from gianghamk-hash/codex/reduce-cloud-costs",
@@ -390,14 +398,6 @@
       "summary": "perf(games): smoother online sync + live Firebase ping HUD (#256)",
       "details": [
         "perf(games): smoother online sync + live Firebase ping HUD (#256)"
-      ]
-    },
-    {
-      "version": "1.1.110",
-      "releaseDate": "2026-11-11T10:54:41.965Z",
-      "summary": "fix(profile): overlay staff identity, level and XP on illustrated card",
-      "details": [
-        "fix(profile): overlay staff identity, level and XP on illustrated card"
       ]
     }
   ]

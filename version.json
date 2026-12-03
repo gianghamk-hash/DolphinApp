@@ -1,7 +1,7 @@
 {
-  "version": "1.1.160",
-  "buildDate": "2026-12-03T12:20:41.396Z",
-  "commit": "c19926a",
-  "notes": "Restore landing rankings and limit order bells to new requests (#301)",
+  "version": "1.1.161",
+  "buildDate": "2026-12-03T12:36:42.612Z",
+  "commit": "924ed24",
+  "notes": "Remove mascot from Dolphin landing (#302)",
   "forceUpdate": false
 }

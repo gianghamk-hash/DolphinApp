@@ -1,50 +1,22 @@
 {
-  "version": "1.1.160",
-  "previousVersion": "1.1.159",
-  "commit": "c19926a",
-  "previousCommit": "2be88b9",
-  "buildDate": "2026-12-03T12:20:41.396Z",
-  "summary": "Restore landing rankings and limit order bells to new requests (#301)",
+  "version": "1.1.161",
+  "previousVersion": "1.1.160",
+  "commit": "924ed24",
+  "previousCommit": "c19926a",
+  "buildDate": "2026-12-03T12:36:42.612Z",
+  "summary": "Remove mascot from Dolphin landing (#302)",
   "changes": {
-    "totalCommits": 382,
-    "filesChanged": 21,
+    "totalCommits": 383,
+    "filesChanged": 5,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Restore landing rankings and limit order bells to new requests (#301)"
+    "Remove mascot from Dolphin landing (#302)"
   ],
   "fileChanges": [
     {
-      "file": ".github/workflows/build.yml",
-      "type": "update"
-    },
-    {
-      "file": "android/manager/DolphinMessagingService.java",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-alerts.js",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-bungalow.html",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-lounge.html",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-restaurant.html",
-      "type": "update"
-    },
-    {
-      "file": "functions/push.js",
-      "type": "update"
-    },
-    {
-      "file": "functions/push.test.js",
+      "file": ".github/workflows/dolphin-companion-bulletin.yml",
       "type": "update"
     },
     {
@@ -52,51 +24,15 @@
       "type": "update"
     },
     {
-      "file": "manager/dashboard.html",
+      "file": "scripts/dolphin-landing-browser.cjs",
       "type": "update"
     },
     {
-      "file": "ranking/index.html",
-      "type": "update"
-    },
-    {
-      "file": "ranking/staff-prestige-ranking.js",
-      "type": "update"
-    },
-    {
-      "file": "royal-leaders.js",
-      "type": "update"
-    },
-    {
-      "file": "scripts/landing-level-podium-browser.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/landing-level-podium.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/order-alerts-browser.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/order-alerts.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/staff-prestige-client.test.cjs",
+      "file": "scripts/dolphin-living-browser.cjs",
       "type": "update"
     },
     {
       "file": "service-worker.js",
-      "type": "update"
-    },
-    {
-      "file": "staff-id.js",
-      "type": "update"
-    },
-    {
-      "file": "staff-prestige-client.js",
       "type": "update"
     }
   ]

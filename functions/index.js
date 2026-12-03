@@ -94,21 +94,7 @@ exports.staffClaimLinkCode=onCall(opts,async req=>{
  if(!linked.committed||linked.snapshot.val()?.employeeId!==profile.employeeId)throw new HttpsError('failed-precondition','Thiết bị vừa được liên kết với hồ sơ khác.');
  return {employeeId:profile.employeeId,name:profile.name,verified,linked:true};
 });
-exports.staffGetIdentity=onCall(opts,async req=>{
- const uid=requireUid(req);
- const snap=await getDatabase().ref('staffIdentity/'+uid).once('value'),v=snap.val();
- if(!v||!v.employeeId)return {verified:false};
- const profile=(await staffRoot().child(v.employeeId).once('value')).val();
- if(!profile||!profile.active)return {
-  verified:false,linked:false,rejected:profile?.registrationSource==='self'&&profile?.rejected===true,
-  canRegisterAgain:profile?.registrationSource==='self'&&profile?.rejected===true
- };
- const registry=(await staffRoot().once('value')).val()||{};
- const requiresNameChange=staffNames.needsRename(registry,profile.employeeId);
- return {verified:!requiresNameChange&&(v.verified===true||profile.approved===true)&&(profile.registrationSource!=='self'||profile.approved===true),requiresNameChange,approved:profile.registrationSource!=='self'||profile.approved===true,linked:true,employeeId:profile.employeeId,name:profile.name,
-  avatar:profile.avatar||'🐬',profileVersion:profile.profileVersion||0,department:profile.department||'',createdAt:profile.createdAt||null,
-  registrationSource:profile.registrationSource||'manager'};
-});
+exports.staffGetIdentity=require('./staff-identity-lookup').staffGetIdentity;
 
 for(const [name,handler] of Object.entries(require('./staff-profile')))exports[name]=handler;
 for(const [name,handler] of Object.entries(require('./staff-prestige')))if(!name.startsWith('_'))exports[name]=handler;

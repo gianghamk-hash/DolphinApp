@@ -1,5 +1,7 @@
 # Guest service classification recovery
 
+This incident notes the former Gemini implementation. The current Guest List uses the [offline booking filter](GUEST_NOTE_AI.md).
+
 ## Incident
 
 DP4634122 has `- bungalow 401, phụ thu 2tr trên tàu` in column H, but an empty or failed AI result left the Bungalow view empty. The frontend discarded legacy classifications while waiting for AI. Strict backend validation could reject an entire booking when one model item had an unsupported number. The particular live model response was not accessible, so this is a verified failure path, not a claim about the exact production response.

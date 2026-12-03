@@ -32,6 +32,9 @@ jobs:
           path: reports/ascension-preview/
   deploy:
     needs: test
+    concurrency:
+      group: firebase-crew-xp-serialized-production
+      cancel-in-progress: false
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     environment: production

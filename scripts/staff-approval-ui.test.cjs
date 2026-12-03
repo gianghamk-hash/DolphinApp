@@ -12,7 +12,7 @@ test('pending count changes only text label, never destroys badge DOM',()=>{
  assert.match(ui,/if\(polling\)return/);
 });
 test('rejection has confirmation, server authority and fresh registration requirement',()=>{
- const ui=read('staff-admin-profile.js'),backend=read('functions/staff-profile.js'),id=read('functions/index.js');
+ const ui=read('staff-admin-profile.js'),backend=read('functions/staff-profile.js'),id=read('functions/staff-identity-lookup.js');
  assert.match(ui,/rejectRegistration\(p\.employeeId\)/);
  assert.match(ui,/bắt buộc|phải đăng ký lại|đăng ký lại/i);
  assert.match(backend,/exports\.staffRejectRegistration=onCall/);
@@ -20,7 +20,7 @@ test('rejection has confirmation, server authority and fresh registration requir
  assert.match(backend,/active:false,approved:false,rejected:true/);
  assert.match(backend,/uid\+':reregister:'\+rejectedId/);
  assert.match(id,/verified:false,linked:false,rejected:/);
- assert.match(id,/oldProfile\?\.rejected===true/);
+ assert.match(read('functions/index.js'),/oldProfile\?\.rejected===true/);
 });
 test('manager notifications remain in-app after dismissal of one pending request',()=>{
  const ui=read('staff-admin-profile.js'),client=read('staff-id.js');

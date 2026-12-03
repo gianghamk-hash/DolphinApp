@@ -18,4 +18,38 @@ function needsRename(registry,id){
  const first=ordered(registry).find(x=>key(x.name)===key(p.name));
  return !!first&&first.employeeId!==id;
 }
-module.exports={normalize,key,valid,approved,ordered,nameConflict,needsRename};
+// Staff mutations still validate names transactionally against the registry.
+// Hot operational reads use a bounded, per-process index and refresh early
+// for changed, missing or colliding names.
+const indexes=new WeakMap();
+const refreshMs=60000;
+async function liveNameCheck(db,profile){
+ const id=profile.employeeId;
+ let entry=indexes.get(db);
+ if(!entry||entry.loading||entry.until<=Date.now()||entry.names.get(id)!==profile.name||entry.rename.has(id)){
+  if(!entry?.loading){
+   entry={loading:(async()=>{
+    const registry=(await db.ref('staffRegistry').once('value')).val()||{};
+    const names=new Map(),rename=new Set(),owners=new Map();
+    for(const staff of ordered(registry)){
+     const nameKey=key(staff.name);
+     if(!owners.has(nameKey))owners.set(nameKey,staff.employeeId);
+    }
+    for(const [employeeId,staff] of Object.entries(registry)){
+     if(!staff?.active||staff.employeeId!==employeeId)continue;
+     names.set(employeeId,staff.name);
+     if(!valid(staff.name)||owners.get(key(staff.name))!==employeeId)rename.add(employeeId);
+    }
+    return {names,rename,until:Date.now()+refreshMs};
+   })()};
+   indexes.set(db,entry);
+  }
+  try{
+   const loaded=await entry.loading;
+   if(indexes.get(db)===entry)indexes.set(db,loaded);
+   entry=loaded;
+  }catch(error){if(indexes.get(db)===entry)indexes.delete(db);throw error;}
+ }
+ return entry.rename.has(id);
+}
+module.exports={normalize,key,valid,approved,ordered,nameConflict,needsRename,liveNameCheck};

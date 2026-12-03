@@ -58,7 +58,7 @@ async function readCorrectionHistory(){
   for(const entry of items){
    const e=document.createElement('div');e.className='manager-score-entry';
    e.textContent=new Date(entry.at).toLocaleString('vi-VN')+' · '+(scoreActions[entry.kind]||entry.kind)
-    +' '+money(entry.amount)+(entry.kind==='revenue_deduct'?' đ':' XP')+' · '+entry.reason+(entry.state==='pending'?' · Chờ chốt 00:00':entry.state==='rejected'?' · Vượt hạn mức khi chốt':'');
+    +' '+money(entry.amount)+(entry.kind==='revenue_deduct'?' đ':' XP')+' · '+entry.reason+(entry.state==='pending'?' · Chờ chốt 12:00':entry.state==='rejected'?' · Vượt hạn mức khi chốt':'');
    history.append(e);
   }
  }catch(error){if(chosenCorrection===selected)history.textContent='Không tải được lịch sử: '+error.message;}
@@ -93,7 +93,7 @@ $('manager-score-submit').onclick=async()=>{
    employeeId:current.employeeId,kind:current.kind,requestId:current.requestId,amount,reason
   });
   $('manager-score-feedback').textContent=(result.duplicate?'Giao dịch đã được ghi trước đó; không cộng/trừ trùng.':'Đã lưu điều chỉnh thành công.')
-   +(result.pending?' XP sẽ cập nhật lúc 00:00.':result.after!==undefined?' XP hiện tại '+money(result.after):'');
+   +(result.pending?' XP sẽ cập nhật lúc 12:00.':result.after!==undefined?' XP hiện tại '+money(result.after):'');
   current.requestId=null;
   await readCorrectionHistory();
  }catch(error){$('manager-score-feedback').textContent='Chưa xác nhận lưu: '+error.message+'. Thử lại sẽ dùng cùng mã giao dịch.';}

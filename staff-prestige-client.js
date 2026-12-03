@@ -2,7 +2,8 @@
 (function(){
 'use strict';
 let api=null,connection=null,me=null,publicBoard=null,boardRequest=null,mineRequest=null;
-let timer=null,retriedDay='',attemptedDay='',retryAt=0,activeEmployeeId='';
+let timer=null,attemptedDay='',retryAt=0,retryCount=0,activeEmployeeId='';
+const retryDelays=[60000,120000,360000];
 const statuses={};
 const boardCacheKey='dolphin-daily-rankings-v1';
 const dayMs=86400000;
@@ -63,13 +64,15 @@ function loadBoard({force=false}={}){
  const day=publicationDay(Date.now()),cached=cachedBoard();
  if(cached?.publicationDay&&cached.publicationDay!==publicBoard?.publicationDay)adoptBoard(cached);
  if(publicBoard?.publicationDay===day||(!force&&attemptedDay===day))return Promise.resolve(publicBoard);
+ retryCount=attemptedDay===day?retryCount+1:0;
  attemptedDay=day;
- retryAt=Date.now()+120000;
+ retryAt=Date.now()+(retryDelays[retryCount]||0);
  status('board','loading');
  boardRequest=(async()=>{
   try{
    const call=await connect();
-   const board=await bounded(call('staffGetPrestige'));
+   const board=await bounded(call('staffGetPrestige',publicBoard?.publicationDay?{waitForDay:day}:undefined));
+   if(board?.pending){status('board','ready');return publicBoard;}
    if(board?.publicationDay){
     try{localStorage.setItem(boardCacheKey,JSON.stringify(board));}catch(_){}
    }
@@ -92,7 +95,7 @@ function setMine(value){
  }
  window.dispatchEvent(new CustomEvent('dolphin-my-progress-updated',{detail:me}));
  status('mine',me?'ready':activeEmployeeId?'idle':'unlinked',
-  activeEmployeeId?'XP được chốt lúc 00:00. Bấm Tải XP để xem.':'Liên kết hồ sơ nhân viên để xem XP.');
+  activeEmployeeId?'XP được chốt lúc 12:00. Bấm Tải XP để xem.':'Liên kết hồ sơ nhân viên để xem XP.');
 }
 async function refresh(){
  if(mineRequest)return mineRequest;
@@ -122,11 +125,10 @@ function synchronizeBoard(){
  if(document.hidden)return;
  const now=Date.now(),day=publicationDay(now);
  const next=Date.parse(day+'T05:00:00Z')+dayMs;
- const canRetry=!boardRequest&&attemptedDay===day&&retriedDay!==day&&publicBoard?.publicationDay!==day&&now>=retryAt;
- if(canRetry)retriedDay=day;
+ const canRetry=!boardRequest&&attemptedDay===day&&retryCount<retryDelays.length&&publicBoard?.publicationDay!==day&&now>=retryAt;
  void loadBoard({force:canRetry}).then(()=>{
   if(document.hidden)return;
-  const retry=publicBoard?.publicationDay!==day&&retriedDay!==day;
+  const retry=publicBoard?.publicationDay!==day&&retryCount<retryDelays.length;
   clearTimeout(timer);
   timer=setTimeout(synchronizeBoard,Math.max(1000,(retry?retryAt:next+1000)-Date.now()));
  });

@@ -6,7 +6,7 @@
  const loungeLabel='(?:premium\\s*lounge|lounge(?: tra banh)?|tra banh|tea (?:and|&) cake)';
  const lobsterLabel='(?:tom hum|lobster)';
  const lobsterStyle='(?:nuong moi|nuong pho mai|nuong bo toi|hap bia|hap|luoc|nuong)';
- const order='(?:(?:da )?(?:dat(?: them)?|mua(?: them)?|tang|book(?:ed)?|order(?:ed)?) |foc )?';
+ const order='(?:(?:da )?(?:dat(?: them)?|mua(?: them)?|tang|chot|book(?:ed)?|order(?:ed)?|confirmed) |foc )?';
  const roomNumber=new RegExp('^'+order+roomLabel+'\\s*(?:[#:]\\s*|(?:so|p\\.?)\\s*)?(\\d{3})$');
  const roomCount=new RegExp('^'+order+'(\\d{1,2})\\s*(?:phong )?(?:private )?'+roomLabel+'$');
  const lounge=new RegExp('^'+order+'(?:(\\d{1,3})\\s*(?:(?:ve|suat|slot|luot) )?|ve |suat |luot )('+loungeLabel+')$');
@@ -26,6 +26,22 @@
   category,hint,
   pattern:new RegExp('^'+order+'(?:we are )?(?:(\\d{1,3})\\s*(?:(?:set(?: menu)?|suat|phan|khach|pax|guests?) )?)?(?:set(?: menu)? |suat )?(?:an )?(?:'+label+')(?: set menu)?$')
  }));
+ const allergens=[
+  ['Hành, tỏi',/\b(?:hanh(?: tay)?|toi|onions?|garlic)\b/],
+  ['Hải sản',/\b(?:hai san|do bien|seafood|shellfish|crustaceans?|tom|shrimp|prawns?)\b/],
+  ['Đậu phộng, hạt',/\b(?:dau phong|lac|peanuts?|tree nuts?|nuts?)\b/],
+  ['Sữa',/\b(?:sua|milk|dairy|lactose)\b/],
+  ['Trứng',/\b(?:trung|eggs?)\b/],
+  ['Gluten',/\b(?:gluten|wheat|lua mi)\b/]
+ ];
+ function isDietRestriction(text){
+  return restrictedFood.test(text)||/\b(?:no|without|khong (?:dung|co)|omit)\b/.test(text)&&allergens.some(([,pattern])=>pattern.test(text));
+ }
+ function markedQuantity(core){
+  // A literal multiplier disambiguates explicit counts from names like “Veg 1”.
+  const match=core.match(/^(.+?)\s*[x×]\s*(\d{1,3})$/);
+  return match?match[2]+' '+match[1]:core.replace(/\b(\d{1,3})\s*[x×]\s*(?=[a-z])/,'$1 ');
+ }
  const distinctStyles=new Set(['nuong moi','nuong pho mai','nuong bo toi','hap bia','luoc']);
  const surcharge=/^(?:co )?(?:phu thu(?: them)?|thu them)(?: (?:tren tau|on board))?(?:[ :]+\d+(?:[.,]\d+)?\s*(?:trieu|tr|nghin|ngan|k|vnd|d|dong|₫)(?:\d{1,3})?)?(?: (?:tren tau|on board))?$/;
  const payment=/(?:\s+|^)(?:da thanh toan|chua thanh toan|thanh toan roi|prepaid|unpaid|paid)$/;
@@ -46,7 +62,7 @@
   const groups=[];
   if(/bungalow|\bbgl\b/.test(text))groups.push('bungalow');
   if(/\b(?:lounge|tra banh|tea (?:and|&) cake)\b/.test(text))groups.push('lounge');
-  if(lobsterDeclared.test(text)||restrictedFood.test(text)||meals.some(meal=>meal.hint.test(text))||
+  if(lobsterDeclared.test(text)||isDietRestriction(text)||meals.some(meal=>meal.hint.test(text))||
      /\b(?:pakor(?:a|e)?|pakoda|coconut welcome|welcome coconut|tra an|indian tea|dat mon|mua them)\b/.test(text))groups.push('food');
   return groups;
  }
@@ -72,25 +88,26 @@
   const text=rules.normalize(evidence).replace(/[.!]+$/,'').trim();
   if(conditional.test(text)||/[<>]/.test(text))return null;
   if(surcharge.test(text))return {category:'surcharge',state:'confirmed',quantity:0,evidence};
-  if(restrictedFood.test(text))return null;
+  if(isDietRestriction(text))return null;
 
   const core=text.replace(payment,'').replace(price,'').trim();
   const request=core.replace(cancelPrefix,'').replace(cancelSuffix,'');
   const state=request===core?'confirmed':'excluded';
+  const counted=markedQuantity(request);
   const item=(category,quantity=0,room='',style='')=>({category,state,quantity,room,style,evidence});
   let match=request.match(roomNumber);
   if(match)return rooms.includes(match[1])?item('bungalow',1,match[1]):null;
-  match=request.match(roomCount);
+  match=counted.match(roomCount);
   if(match)return +match[1]>0&&+match[1]<=10?item('bungalow',+match[1]):null;
   if(state==='excluded'&&roomOnly.test(request))return item('bungalow');
-  match=request.match(lounge);
+  match=counted.match(lounge);
   if(match)return match[1]&&+match[1]===0?null:item(match[2].startsWith('premium')?'premium-lounge':'lounge',Number(match[1])||0);
   if(state==='excluded'&&loungeOnly.test(request))return item('lounge');
-  match=request.match(lobster);
+  match=counted.match(lobster);
   if(match)return +match[1]>0?item('lobster',+match[1],'',match[2]||''):null;
   if(state==='excluded'&&lobsterOnly.test(request))return item('lobster');
   for(const meal of meals){
-   match=request.match(meal.pattern);
+   match=counted.match(meal.pattern);
    if(match)return match[1]&&+match[1]===0?null:item(meal.category,Number(match[1])||0);
   }
 
@@ -104,7 +121,7 @@
 
  function readClause(evidence,rooms){
   const text=rules.normalize(evidence);
-  if(conditional.test(text)||restrictedFood.test(text)||/[<>]/.test(evidence))return [];
+  if(conditional.test(text)||isDietRestriction(text)||/[<>]/.test(evidence))return [];
   // Separate independent services only when every part can be read on its own.
   const parts=evidence.split(/\s+\+\s+|\s+(?:và|and)\s+|,\s+|:\s+(?=\d{1,3}\s*(?:(?:suất|suat|phần|phan|con)\s+)?(?:tôm hùm|tom hum|lobster)\b)/i);
   if(parts.length>1){
@@ -116,7 +133,7 @@
  }
 
  function classify(note,rooms){
-  const reviewGroups=new Set(),unresolvedFood=new Set();
+  const reviewGroups=new Set(),unresolvedFood=new Set(),restrictions=new Set();
   const items=[],seen=new Set();
   let needsReview=false;
   const review=groups=>{
@@ -129,7 +146,8 @@
    if(!parsed.length){
     const text=rules.normalize(clause);
     review(hints(text));
-    if(lobsterDeclared.test(text)||(restrictedFood.test(text)&&shellfish.test(text)))unresolvedFood.add('lobster');
+    if(isDietRestriction(text))for(const [label,pattern] of allergens){if(pattern.test(text))restrictions.add(label);}
+    if(lobsterDeclared.test(text)||(isDietRestriction(text)&&shellfish.test(text)))unresolvedFood.add('lobster');
     for(const meal of meals)if(meal.hint.test(text))unresolvedFood.add(meal.category);
     continue;
    }
@@ -162,7 +180,7 @@
     confirmed.forEach(item=>item.state='uncertain');
    }
   }
-  return {items,needsReview,reviewGroups};
+  return {items,needsReview,reviewGroups,restrictions:[...restrictions]};
  }
 
  function apply(booking,rooms){

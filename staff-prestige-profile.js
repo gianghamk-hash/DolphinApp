@@ -283,7 +283,7 @@ async function adminTestXP(action,amount){
 function showStatus(){
  const states=window.DolphinPrestige?.getStatus?.()||{},errors=Object.values(states).filter(x=>x.state==='error');
  $('staff-xp-retry').hidden=!errors.length;$('staff-xp-retry').disabled=Object.values(states).some(x=>x.state==='loading');
- $('staff-xp-status').textContent=errors.length?'Chưa cập nhật được dữ liệu. Vui lòng thử lại.':'XP chốt lúc 00:00 · Bảng xếp hạng công bố lúc 12:00 (giờ Việt Nam).';
+ $('staff-xp-status').textContent=errors.length?'Chưa cập nhật được dữ liệu. Vui lòng thử lại.':'XP chốt lúc 12:00 · Bảng xếp hạng công bố lúc 12:00 (giờ Việt Nam).';
  const personal=states.mine;
  if(['error','unlinked','idle'].includes(personal?.state))$('staff-xp-summary').textContent=personal.message;
  $('staff-save-style').disabled=!mine||personal?.state!=='ready';

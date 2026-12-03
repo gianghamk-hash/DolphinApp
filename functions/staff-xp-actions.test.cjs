@@ -27,6 +27,7 @@ function harness(){
   if(n==='./staff-xp-engine.cjs')return require('./staff-xp-engine.cjs');
   if(n==='./staff-prestige')return {_awardTrustedLiveXP:async d=>{if(failAward)throw Error('credit offline');const k='staffXpLedger/'+d.employeeId+'/'+d.eventId;if(data.has(k))return {duplicate:true};data.set(k,d);awards.push(d);return {duplicate:false}}};
   if(n==='./staff-name-policy.cjs')return require('./staff-name-policy.cjs');
+  if(n==='./staff-ranking-history.cjs')return require('./staff-ranking-history.cjs');
   throw Error(n);
  };
  vm.runInNewContext(fs.readFileSync(__dirname+'/staff-xp-actions.js','utf8'),ctx);

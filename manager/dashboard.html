@@ -1240,9 +1240,9 @@ setTimeout(autoCleanReminders, 9000);
 const RECENT_DAYS=14,MAX_ORDERS=180;let orderStops=[];
 const dashboardStartedAt=Date.now(),dashboardFeeds=new Map();
 function alertDashboard(key,cfg,snap,type){
- let feed=dashboardFeeds.get(key+type);if(!feed){feed=DolphinAlerts.createFeed(dashboardStartedAt);dashboardFeeds.set(key+type,feed);}
+ let feed=dashboardFeeds.get(key+type);if(!feed){feed=DolphinAlerts.createFeed(dashboardStartedAt,type==='order');dashboardFeeds.set(key+type,feed);}
  const fresh=feed(snap);if(!fresh.length)return;
- DolphinAlerts.announce(cfg.name+' · '+(type==='call'?'Khách gọi phục vụ':'Đơn mới')+' · Bàn '+(fresh[fresh.length-1].table||'--'));
+ DolphinAlerts.announce(cfg.name+' · '+(type==='call'?'Khách gọi phục vụ':'Đơn mới')+' · Bàn '+(fresh[fresh.length-1].table||'--'),type==='order');
 }
 let dashboardUnsubscribers=[],dashboardListening=false;
 function stopDashboardStreams(){dashboardUnsubscribers.splice(0).forEach(fn=>{try{fn();}catch(e){}});dashboardListening=false;}

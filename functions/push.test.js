@@ -19,9 +19,11 @@ const ctx={exports:{},process,URLSearchParams,Date,console,
 vm.runInNewContext(source,ctx,{filename:'push.js'});
 const { _pushTest }=ctx.exports;
 
-test('new and reopened pending orders/calls trigger a notification',()=>{
+test('new orders and reopened service calls trigger a notification',()=>{
   assert.equal(_pushTest.needsAlert(null,{status:'pending',timestamp:100}),true);
-  assert.equal(_pushTest.needsAlert({status:'cooking',timestamp:100},{status:'pending',timestamp:100}),true);
+  assert.equal(_pushTest.needsAlert({status:'cooking',timestamp:100},{status:'pending',timestamp:100},'call'),true);
+  assert.equal(_pushTest.needsAlert({status:'cooking',timestamp:100},{status:'pending',timestamp:100},'order'),false);
+  assert.equal(_pushTest.needsAlert({status:'cooking',timestamp:100},{status:'pending',timestamp:200},'order'),true);
   assert.equal(_pushTest.needsAlert({status:'pending',timestamp:100},{status:'pending',timestamp:100}),false);
   assert.equal(_pushTest.needsAlert({status:'pending',timestamp:100},{status:'pending',timestamp:200}),true);
   assert.equal(_pushTest.needsAlert(null,{status:'done',timestamp:100}),false);

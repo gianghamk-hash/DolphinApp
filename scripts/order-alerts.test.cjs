@@ -8,10 +8,11 @@ test('cache baseline and historical data do not trigger false alerts; first serv
  assert.equal(feed(snapshot([['old','pending',5],['new','pending',101]])).length,0);
 });
 test('additional Lounge order on same ID triggers once; status and metadata updates do not replay',()=>{
- const feed=createFeed(100);feed(snapshot([['o','pending',5]]));
+ const feed=createFeed(100,true);feed(snapshot([['o','pending',5]]));
  assert.equal(feed(snapshot([['o','pending',110]])).length,1);
  assert.equal(feed(snapshot([['o','pending',110]])).length,0);
  assert.equal(feed(snapshot([['o','preparing',110]])).length,0);
+ assert.equal(feed(snapshot([['o','pending',110]])).length,0,'status-only requeue stays silent');
  assert.equal(feed(snapshot([['o','pending',120]])).length,1);
 });
 test('server acknowledgment of local request triggers; reconnect does not repeat',()=>{
@@ -34,7 +35,7 @@ test('FCM only de-duplicates order/call alerts; Manager reminder alarms still no
   const emitted=[];
   class FakeNotification {
     static permission='granted';
-    constructor(title,options){this.title=title;this.options=options;emitted.push(title);}
+    constructor(title,options){this.title=title;this.options=options;emitted.push([title,options.silent]);}
     close(){}
   }
   const window={DolphinPush:{active:true},Notification:FakeNotification};
@@ -44,5 +45,8 @@ test('FCM only de-duplicates order/call alerts; Manager reminder alarms still no
   assert.equal(await alerts.systemNotify('Đơn mới','BGL 201','bun_orders-order1'),false);
   assert.equal(await alerts.systemNotify('Khách gọi','BGL 201','bun_calls-call1'),false);
   assert.equal(await alerts.systemNotify('Báo thức Manager','Họp giao ca','alarm-reminder1'),true);
-  assert.deepEqual(emitted,['Báo thức Manager']);
+  window.DolphinPush.active=false;
+  assert.equal(await alerts.systemNotify('Khách gọi','BGL 201','bun_calls-call1'),true);
+  assert.equal(await alerts.systemNotify('Đơn mới','BGL 201','bun_orders-order1'),true);
+  assert.deepEqual(emitted,[['Báo thức Manager',true],['Khách gọi',true],['Đơn mới',false]]);
 });

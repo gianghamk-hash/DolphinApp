@@ -441,8 +441,6 @@ jobs:
           cp functions/staff-avatar-catalog.json app/src/main/assets/functions/
           cp master.js app/src/main/assets/
           cp staff-sync.js app/src/main/assets/
-          mkdir -p app/src/main/assets/manager
-          cp manager/dashboard.html app/src/main/assets/manager/
           cp avatar-system.js app/src/main/assets/
 
           # Both APKs use native FCM; their registered app IDs are distinct.

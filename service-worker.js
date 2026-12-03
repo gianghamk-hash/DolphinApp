@@ -111,7 +111,7 @@ const CACHE_URLS = [
   BASE + '/dolphin-avatars.js?v=xp-lock-v4',
   BASE + '/functions/staff-avatar-catalog.json?v=crew-global-v9',
   BASE + '/manifest.json',
-  BASE + '/royal-leaders.js?v=crew-global-v9',
+  BASE + '/royal-leaders.js?v=landing-snapshot-v1',
   BASE + '/ranking/staff-prestige-ranking.js?v=xp-lock-v4',
   BASE + '/ranking/index.html',
   BASE + '/staff-access.js?v=crew-name-policy-v1',
@@ -260,7 +260,8 @@ self.addEventListener('push', event => {
       icon: BASE + '/pwa-icons/icon-192.png.png',
       badge: BASE + '/pwa-icons/icon-96.png.png',
       data: {url: payload.url || BASE + '/'},
-      renotify: false
+      renotify: false,
+      silent: payload.kind !== 'order'
     };
     await self.registration.showNotification(String(payload.title || 'Dolphin · Thông báo mới').slice(0,100),options);
   })());

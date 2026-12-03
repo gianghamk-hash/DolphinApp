@@ -188,9 +188,9 @@ function stamp(data) {
   if(value&&typeof value.toMillis==='function')return value.toMillis();
   return Number(value)||0;
 }
-function needsAlert(before,after) {
+function needsAlert(before,after,kind) {
   if(!after||after.status!=='pending')return false;
-  if(!before||before.status!=='pending')return true;
+  if(!before||(kind!=='order'&&before.status!=='pending'))return true;
   return Boolean(stamp(after)&&stamp(after)!==stamp(before));
 }
 function safeTable(data) {
@@ -304,7 +304,7 @@ async function sendAlert(event,collection,label,kind,outlet) {
   const rawAfter=event.data?.after.exists?event.data.after.data():null;
   const before=collection==='show_tables'?showService(rawBefore):rawBefore;
   const after=collection==='show_tables'?showService(rawAfter):rawAfter;
-  if(!needsAlert(before,after)||!enabled())return;
+  if(!needsAlert(before,after,kind)||!enabled())return;
   const info=notificationPayload(collection,label,kind,event.params.id,after,outlet);
   const dispatch=getFirestore().collection(DISPATCHES).doc(info.eventId);
   try {

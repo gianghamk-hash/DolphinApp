@@ -350,7 +350,6 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
     <div class="text-center py-2 border-b border-teal-800/50 mb-4 relative">
       <h1 class="text-2xl font-serif font-black logo-shimmer tracking-[0.2em]">DOLPHIN</h1>
       <p class="text-[10px] text-teal-400 uppercase font-bold tracking-widest mt-1">Admin Center</p>
-      <button onclick="playNotificationAlert()" class="absolute right-0 top-1 bg-gradient-to-r from-red-600 to-red-700 text-white text-[10px] font-black px-4 py-3 md:py-2.5 rounded-xl shadow-lg flex items-center gap-1.5 uppercase tracking-wider">🔔 Thử Chuông</button>
     </div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div class="glass-card p-5 rounded-2xl border border-teal-700/50 shadow-lg relative overflow-hidden"><div class="absolute -right-4 -bottom-4 text-4xl opacity-10">📊</div><span class="text-[10px] text-teal-300 font-bold uppercase block tracking-wider mb-1">TỔNG ĐƠN</span><span id="stat-total" class="text-3xl font-black text-white drop-shadow-md">0</span></div>
@@ -677,70 +676,6 @@ window.startCloudConnection = function() {
   } catch(e){ console.error('[Lounge Firebase Init]',e); window.showToast('Lỗi khởi tạo Firebase: '+(e?.message||e),'❌'); }
 };
 
-let isInitialOrderLoad = true, isInitialCallLoad = true, globalAudioCtx = null;
-window.unlockAudio = function() {
-  if(!globalAudioCtx) globalAudioCtx = new (window.AudioContext||window.webkitAudioContext)();
-  if(globalAudioCtx.state==='suspended') globalAudioCtx.resume();
-};
-['click','touchstart','touchend','keydown','scroll'].forEach(e=>document.addEventListener(e,window.unlockAudio,{capture:true,passive:true}));
-
-window.playNotificationAlert = function() {
-  if(navigator.vibrate){ try{ navigator.vibrate([500,120,500,120,500,120,500,120,800]); }catch(e){} }
-  try {
-    let ctx = globalAudioCtx;
-    if(!ctx){ ctx = new (window.AudioContext||window.webkitAudioContext)(); globalAudioCtx = ctx; }
-    if(ctx.state==='suspended') ctx.resume();
-    const notifGain = ctx.createGain();
-    notifGain.gain.value = 0.85;
-    notifGain.connect(ctx.destination);
-    const delayL = ctx.createDelay(); delayL.delayTime.value = 0.02;
-    const delayR = ctx.createDelay(); delayR.delayTime.value = 0.032;
-    const mergeL = ctx.createGain(); mergeL.gain.value = 0.35;
-    const mergeR = ctx.createGain(); mergeR.gain.value = 0.35;
-    delayL.connect(mergeL); delayR.connect(mergeR);
-    mergeL.connect(notifGain); mergeR.connect(notifGain);
-    const strikeBell = (freq, startTime, loudness, decay) => {
-      const partials = [
-        { r:1.00, g:1.00, d:1.00 },{ r:2.00, g:0.65, d:0.85 },{ r:2.76, g:0.45, d:0.75 },
-        { r:4.07, g:0.30, d:0.60 },{ r:5.43, g:0.20, d:0.45 },{ r:7.10, g:0.12, d:0.32 },{ r:8.93, g:0.08, d:0.22 }
-      ];
-      partials.forEach(p => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq * p.r;
-        osc.detune.value = (Math.random() - 0.5) * 4;
-        const a = startTime;
-        const peak = 0.42 * loudness * p.g;
-        const dec = decay * p.d;
-        g.gain.setValueAtTime(0.0001, a);
-        g.gain.exponentialRampToValueAtTime(peak, a + 0.004);
-        g.gain.exponentialRampToValueAtTime(peak * 0.4, a + 0.06);
-        g.gain.exponentialRampToValueAtTime(0.0001, a + dec);
-        osc.connect(g); g.connect(notifGain); g.connect(delayL); g.connect(delayR);
-        osc.start(a); osc.stop(a + dec + 0.05);
-      });
-      const clickOsc = ctx.createOscillator();
-      const clickG = ctx.createGain();
-      clickOsc.type = 'triangle';
-      clickOsc.frequency.value = freq * 3;
-      clickG.gain.setValueAtTime(0.15 * loudness, startTime);
-      clickG.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.02);
-      clickOsc.connect(clickG); clickG.connect(notifGain);
-      clickOsc.start(startTime); clickOsc.stop(startTime + 0.03);
-    };
-    const now = ctx.currentTime + 0.05;
-    const baseFreq = 1046.50;
-    for (let i = 0; i < 6; i++) strikeBell(baseFreq, now + i * 0.22, 1.0 - i * 0.03, 1.4);
-    strikeBell(baseFreq, now + 2.1, 1.0, 6.5);
-    strikeBell(baseFreq * 0.75, now + 2.1, 0.6, 6.0);
-    strikeBell(baseFreq * 0.50, now + 2.15, 0.4, 5.0);
-    strikeBell(baseFreq, now + 3.5, 0.75, 5.0);
-  } catch(e){ console.log('Bell error:', e); }
-};
-
-// Lounge music player removed by request; operational alert sounds remain available.
-
 function tickClock(){
   const el = document.getElementById('vn-clock-text');
   if(!el) return;
@@ -810,7 +745,7 @@ document.addEventListener('mouseout', e=>{ const card = e.target.closest('.menu-
 
 addEventListener('scroll', ()=>{ const h = document.documentElement.scrollHeight - innerHeight; const p = h>0 ? (scrollY/h)*100 : 0; const bar = document.getElementById('scroll-progress'); if(bar) bar.style.width = p+'%'; });
 
-const orderAlertFeed=DolphinAlerts.createFeed(),callAlertFeed=DolphinAlerts.createFeed();
+const orderAlertFeed=DolphinAlerts.createFeed(undefined,true),callAlertFeed=DolphinAlerts.createFeed();
 const LIVE_ORDER_DAYS=14,LIVE_ORDER_LIMIT=180,LIVE_CALL_LIMIT=80;
 let activeStreams=[],streamsRunning=false;
 function stopStreams(){activeStreams.splice(0).forEach(stop=>{try{stop();}catch(e){}});streamsRunning=false;}
@@ -825,14 +760,14 @@ function setupRealtimeListeners(){
     const arr=[]; snap.forEach(d=>arr.push({id:d.id,...d.data()}));
     arr.sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
     state.orders = arr;
-    if(hasNew && ['staff','admin','bungalow'].includes(state.currentRole)){ if(!DolphinAlerts.parentHandlesOrders())playNotificationAlert(); window.showToast("🚨 CÓ YÊU CẦU MỚI TỪ LOUNGE!","🔔"); }
+    if(hasNew && ['staff','admin','bungalow'].includes(state.currentRole)){ if(!DolphinAlerts.parentHandlesOrders())DolphinAlerts.playNewOrder(); window.showToast("🚨 CÓ YÊU CẦU MỚI TỪ LOUNGE!","🔔"); }
     renderAll();
   }));
   activeStreams.push(onSnapshot(liveCalls,{includeMetadataChanges:true},snap=>{
     const hasNew=callAlertFeed(snap).length>0;
     const arr=[]; snap.forEach(d=>arr.push({id:d.id,...d.data()}));
     state.activeCalls = arr.filter(c=>c.status==='pending');
-    if(hasNew && ['staff','admin','bungalow'].includes(state.currentRole)){if(!DolphinAlerts.parentHandlesOrders())playNotificationAlert();window.showToast('🛎️ KHÁCH GỌI PHỤC VỤ!','🛎️');}
+    if(hasNew && ['staff','admin','bungalow'].includes(state.currentRole)){window.showToast('🛎️ KHÁCH GỌI PHỤC VỤ!','🛎️');}
     renderAll();
   }));
   activeStreams.push(onSnapshot(collection(db,'lounge_tables'), snap=>{

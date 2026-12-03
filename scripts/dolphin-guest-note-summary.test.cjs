@@ -1,79 +1,133 @@
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-function setup(){let calls=0,fail=false;const nodes=[],status={textContent:''};const window={DolphinStaffId:{summarizeGuestNotes:async notes=>{calls++;if(fail)throw Error('offline');return {summaries:notes.map((n,id)=>({id,summaryScope:'services-v2',text:'Tóm tắt '+n,classification:{items:[],needsReview:false}}))};}}};vm.runInNewContext(fs.readFileSync(require.resolve('../dolphin-guest-note-summary.js'),'utf8'),{window,document:{querySelectorAll:()=>nodes,getElementById:()=>status}});return {status,api:window.DolphinGuestNoteSummary,nodes,calls:()=>calls,fail:()=>fail=true};}
-test('AI responses update only the matching note without replacing disclosure DOM',async()=>{
- const h=setup(),node={dataset:{guestSummary:h.api.key('Ghi chú A')},textContent:''};h.nodes.push(node);
- await h.api.ensure([{dietNoteRaw:'Ghi chú A'}]);assert.equal(node.textContent,'Tóm tắt Ghi chú A');
- node.dataset.guestSummary=h.api.key('Ghi chú B');await h.api.ensure([{dietNoteRaw:'Ghi chú A'}]);assert.equal(node.textContent,'Xem ghi chú gốc');
- await h.api.ensure([{dietNoteRaw:'Ghi chú A'}]);assert.equal(h.calls(),1);
-});
-test('missing AI keeps source preview and backs off instead of blocking notes',async()=>{
- const h=setup();h.fail();await h.api.ensure([{dietNoteRaw:'Ghi chú gốc'}]);assert.equal(h.api.preview('Ghi chú gốc'),'Xem ghi chú gốc');assert.match(h.status.textContent,/Chưa tạo được tóm tắt/);
- await h.api.ensure([{dietNoteRaw:'Ghi chú gốc'}]);assert.equal(h.calls(),1);
+
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const rules=require('../dolphin-guest-special-rules.js');
+const source=fs.readFileSync(require.resolve('../dolphin-guest-note-summary.js'),'utf8');
+const knownRooms=['401','402'];
+
+function setup(){
+ const window={DolphinGuestSpecialRules:rules};
+ Object.defineProperty(window,'DolphinStaffId',{get(){assert.fail('Booking notes must not touch a cloud callable');}});
+ vm.runInNewContext(source,{window,fetch(){assert.fail('Booking notes must not send a network request');}});
+ const api=window.DolphinGuestNoteSummary;
+ return {api,read:(dietNoteRaw,other={})=>api.apply({dietNoteRaw,...other},knownRooms)};
+}
+
+test('the local classifier reads explicit rooms, quantities, lounge tickets and meal categories offline',()=>{
+ const {read,api}=setup();
+ const booking=read('Đặt 2 bungalow; 3 vé Premium Lounge; 01 suất Chay Âu; 2 set Non-veg');
+ assert.equal(booking.bung[0].n,2);
+ assert.equal(booking.loungeTicket.category,'Premium Lounge');
+ assert.equal(booking.loungeTicket.quantity,3);
+ assert.deepEqual(Array.from(booking.diet,item=>item.t),['Chay Âu','Non-veg']);
+ assert.equal(booking.noteClassification.needsReview,false);
+ assert.match(api.preview(booking),/Bungalow ×2.*Premium Lounge ×3.*Chay Âu ×1/);
 });
 
-test('column I is never sent to AI; I-only booking has no summary request',async()=>{
- const h=setup();await h.api.ensure([{noteRaw:'Không kayak/bamboo',dietNoteRaw:''}]);assert.equal(h.calls(),0);
- await h.api.ensure([{noteRaw:'H + Không kayak/bamboo',dietNoteRaw:'H'}]);assert.equal(h.api.preview('H'),'Tóm tắt H');
-});
-test('AI classifications replace keyword hits, exclude canceled tickets, preserve mixed service groups',async()=>{
- const window={},document={querySelectorAll:()=>[],getElementById:()=>null};
- vm.runInNewContext(fs.readFileSync(require.resolve('../dolphin-guest-note-summary.js'),'utf8'),{window,document});
- const api=window.DolphinGuestNoteSummary,note='Không ăn tôm hùm; đặt 2 bungalow; hủy lounge; 1 khách chay Việt';
- const b={dietNoteRaw:note,lob:['incorrect regex hit'],loungeTicket:{},bung:[]};api.prepare(b);
- assert.equal(b.lob.length,0);assert.equal(b.loungeTicket,null);
- window.DolphinStaffId={summarizeGuestNotes:async()=>({summaries:[{id:0,text:note,source:'original',classification:{needsReview:false,items:[
- {category:'diet-note',evidence:'Không ăn tôm hùm',state:'confirmed',quantity:0,room:''},
- {category:'lobster',evidence:'Không ăn tôm hùm',state:'excluded',quantity:0,room:''},
- {category:'bungalow',evidence:'đặt 2 bungalow',state:'confirmed',quantity:2,room:''},
- {category:'lounge',evidence:'hủy lounge',state:'excluded',quantity:0,room:''},
- {category:'Chay Việt',evidence:'1 khách chay Việt',state:'confirmed',quantity:1,room:''}
- ]}}]})};
- let renders=0;await api.ensure([b],()=>renders++);
- assert.equal(b.lob.length,0);assert.equal(b.loungeTicket,null);assert.equal(b.bung[0].n,2);assert.equal(b.diet.length,2);assert.equal(renders,1);
- const fresh={dietNoteRaw:note};api.prepare(fresh);await api.ensure([fresh]);assert.equal(fresh.bung[0].n,2);
-});
-test('switching tours while AI is pending never assigns old requirements to the new booking',async()=>{
- const window={},document={querySelectorAll:()=>[],getElementById:()=>null};
- vm.runInNewContext(fs.readFileSync(require.resolve('../dolphin-guest-note-summary.js'),'utf8'),{window,document});
- const api=window.DolphinGuestNoteSummary;let release,calls=0;
- window.DolphinStaffId={summarizeGuestNotes:async notes=>{calls++;if(calls===1)await new Promise(r=>release=r);return {summaries:notes.map((n,id)=>({id,text:n,classification:{needsReview:false,items:[{category:n==='A'?'lobster':'lounge',evidence:n,state:'confirmed',quantity:0,room:''}]}}))};}};
- const a=api.prepare({dietNoteRaw:'A'}),b=api.prepare({dietNoteRaw:'B'});
- const first=api.ensure([a]);await api.ensure([b]);release();await first;await new Promise(r=>setImmediate(r));
- assert.equal(b.lob.length,0);assert.equal(b.loungeTicket.note,'B');
+test('room numbers and prices never become room quantities, and Show types are retained',()=>{
+ const {read,api}=setup();
+ const booking=read('- bungalow 401, phụ thu 2tr trên tàu',{
+  showSlots:[{type:'VPS',num:3},{type:'BAR VIEW',num:4},{type:'BGL',num:402}]
+ });
+ assert.equal(booking.bung[0].num,'401');
+ assert.equal(booking.bung[0].n,1);
+ assert.deepEqual(Array.from(booking.showSlots,slot=>[slot.type,slot.num]),[['VPS',3],['BAR VIEW',4],['BGL',401]]);
+ assert.equal(api.preview(booking),'Có phụ thu · Bungalow ×1 (401)');
+ assert.equal(read('Đặt 02 bungalow (1tr8) đã thanh toán').bung[0].n,2);
+ assert.equal(read('Đặt bungalow 999').bung.length,0);
+ assert.equal(read('Đặt 11 bungalow').bung.length,0);
+ assert.equal(read('Đặt 0 bungalow').bung.length,0);
 });
 
-test('old backend text never leaks ignored guide, seat or allergy notes into preview',async()=>{
- const window={DolphinStaffId:{summarizeGuestNotes:async()=>({summaries:[{id:0,text:'HDV ăn như khách; dị ứng; cửa sổ',classification:{items:[],needsReview:false}}]})}};
- vm.runInNewContext(fs.readFileSync(require.resolve('../dolphin-guest-note-summary.js'),'utf8'),{window,document:{querySelectorAll:()=>[]}});
- await window.DolphinGuestNoteSummary.ensure([{dietNoteRaw:'Original H'}]);
- assert.equal(window.DolphinGuestNoteSummary.preview('Original H'),'Xem ghi chú gốc');
+test('cancellations and dietary restrictions do not create orders or counts',()=>{
+ const {read,api}=setup();
+ const booking=read('Không ăn tôm hùm; đặt 2 bungalow; hủy 2 vé lounge; 1 khách ăn chay Việt');
+ assert.equal(booking.lob.length,0);
+ assert.equal(booking.loungeTicket,null);
+ assert.equal(booking.bung[0].n,2);
+ assert.equal(booking.diet[0].t,'Chay Việt');
+ assert.equal(booking.noteClassification.needsReview,true);
+ assert.equal(api.pending(booking,'food'),true);
+ assert.equal(api.pending(booking,'lounge'),false);
+ assert.equal(read('Đặt 1 BGL; Hủy BGL').bung.length,0);
+ assert.equal(read('2 vé Premium Lounge đã hủy').loungeTicket,null);
 });
-test('DP4634122 remains discoverable in Bungalow when AI fails or silently omits it',async()=>{
- const h=setup(),b=h.api.prepare({code:'DP4634122',dietNoteRaw:'- bungalow 401, phụ thu 2tr trên tàu'});
- assert(h.api.pending(b,'bungalow'));assert.equal(b.bung.length,0,'review cannot create a room assignment');
- await h.api.ensure([b]);assert(h.api.pending(b,'bungalow'),'empty AI output cannot hide the evidence');
- assert.match(h.status.textContent,/cần kiểm tra/);
+
+test('options, conditions, overlap and tentative changes stay visible for review',()=>{
+ const {read,api}=setup();
+ for(const note of [
+  'Bungalow 401 hoặc Lounge',
+  'Bungalow 401; hoặc 2 vé Lounge',
+  'Nếu còn phòng, đặt 2 bungalow',
+  'Đặt 2 bungalow; chờ xác nhận',
+  'Đặt 2 bungalow; hủy 1',
+  'Đặt 2 bungalow; đặt 1 bungalow',
+  'Đặt 1 bungalow, chưa chốt',
+  'Gần Bungalow 401',
+  '2 vé Lounge; Lounge đang hỏi',
+  'Ngồi gần Lounge',
+  '2 vé Lounge + 2 vé Premium Lounge',
+  '2 vé hoặc 3 vé Lounge',
+  'Đặt 2 bungalow và hủy 1 bungalow'
+ ]){
+  const booking=read(note);
+  assert.equal(booking.bung.length,0,note);
+  assert.equal(booking.loungeTicket,null,note);
+  assert.equal(booking.noteClassification.needsReview,true,note);
+  assert.ok(api.pending(booking,'bungalow')||api.pending(booking,'lounge'),note);
+ }
+ const options=read('Bungalow 401 hoặc Lounge');
+ assert.equal(api.pending(options,'lounge'),true);
+ assert.equal(api.pending(options,'bungalow'),true);
+ assert.equal(read('1 vé Lounge; hủy 2 vé Premium Lounge').loungeTicket,null);
 });
-test('missing service categories remain in review even when another service is confirmed',()=>{
- const h=setup(),b={dietNoteRaw:'2 set Veg; 1 tôm hùm; bungalow 401; 1 Lounge',_aiClassification:{needsReview:false,items:[{category:'Veg',state:'confirmed',setMenu:true}]}};
- assert(h.api.pending(b,'food'));assert(h.api.pending(b,'bungalow'));assert(h.api.pending(b,'lounge'));
- b._aiClassification.items.push({category:'lobster',state:'excluded'},{category:'bungalow',state:'confirmed'},{category:'lounge',state:'excluded'});
- assert(!h.api.pending(b,'food'));assert(!h.api.pending(b,'bungalow'));assert(!h.api.pending(b,'lounge'));
+
+test('independent named rooms and different explicit lobster dishes can be totaled safely',()=>{
+ const {read,api}=setup();
+ const booking=read('Bungalow 401; Bungalow 402; phụ thu 2tr trên tàu, 2 suất tôm hùm nướng mọi + 3 suất tôm hùm hấp bia');
+ assert.deepEqual(Array.from(booking.bung,item=>item.num),['401','402']);
+ assert.equal(booking.lob.length,2);
+ const itemised=read('Phụ thu 2 triệu trên tàu: 2 phần tôm hùm nướng mọi + 3 suất tôm hùm hấp bia');
+ assert.equal(api.preview(itemised),'Có phụ thu · Tôm hùm ×5');
+ assert.match(api.preview(booking),/^Có phụ thu · Tôm hùm ×5/);
+ assert.equal(read('1 tôm hùm nướng; 2 tôm hùm nướng mọi').lob.length,0);
+ assert.equal(read('2 suất tôm hùm; hủy tôm hùm').lob.length,0);
+ assert.equal(read('2 suất tôm hùm; dị ứng hải sản').lob.length,0);
+ assert.equal(read('Đặt 2 bungalow và 3 suất tôm hùm').lob.length,1);
+ assert.equal(read('2 suất tôm hùm; 2 suất tôm hùm').lob.length,1);
 });
-test('all requested meal labels, compact room notes and irrelevant notes are covered',()=>{
- const h=setup();
- for(const note of ['Chay Việt','Chay Âu','Indian Food','Veg','Non-veg','Jain','Halal','Gói menu Ấn','2 set noveg 1','1 suất tôm hùm'])assert(h.api.pending({dietNoteRaw:note},'food'),note);
- for(const note of ['01 HDV ăn như khách; đoàn không ăn bò','dị ứng tôm, bò, dê; cửa sổ; guide Trung','Không kayak/bamboo'])assert.equal(h.api.candidates(note).length,0,note);
- assert(h.api.pending({dietNoteRaw:'1private bungalow.'},'bungalow'));
- assert(!h.api.pending({noteRaw:'Đặt bungalow 401',dietNoteRaw:''},'bungalow'),'column I never used');
- assert.deepEqual(Array.from(h.api.candidates('2 set Non-veg')),['Non-veg']);
+
+test('unread or unstructured notes stay reviewable with no invented values',()=>{
+ const {read,api}=setup();
+ const note='13 set Veg 1 => nhờ bếp chia thành 14 set';
+ const booking=read(note);
+ assert.equal(booking.dietNoteRaw,note);
+ assert.equal(booking.diet.length,0);
+ assert.equal(api.pending(booking,'food'),true);
+ assert.equal(api.preview(booking),'Cần kiểm tra ghi chú');
+ assert.equal(read('Nội dung khác').noteClassification.needsReview,true);
+ assert.equal(read('Bungalow 401 '+'*'.repeat(2001)).bung.length,0);
+ assert.equal(read('2 set Veg; Veg đang hỏi').diet.length,0);
+ assert.equal(read('  ').noteClassification.needsReview,false);
 });
-test('a failed batch does not prevent later bookings from being classified and manual retry is allowed',async()=>{
- let calls=0,forced=false;
- const window={DolphinStaffId:{summarizeGuestNotes:async(notes,options)=>{calls++;forced=options.refresh;if(calls===1)throw Error('offline');return {summaries:notes.map((note,id)=>({id,text:'',classification:{items:[],needsReview:false}}))};}}};
- vm.runInNewContext(fs.readFileSync(require.resolve('../dolphin-guest-note-summary.js'),'utf8'),{window,document:{querySelectorAll:()=>[],getElementById:()=>null}});
- const api=window.DolphinGuestNoteSummary,rows=Array.from({length:21},(_,i)=>api.prepare({dietNoteRaw:'Note '+i}));
- await api.ensure(rows);assert.equal(calls,2);assert(rows[20]._aiClassification);assert(!rows[0]._aiClassification);
- await api.retry();assert.equal(calls,4);assert(forced);assert(rows[0]._aiClassification);
+
+test('alternate labels, catering add-ons, and column H scope survive reload and tour switches',()=>{
+ const {read,api}=setup();
+ const cases=[
+  ['pure vegetarian','Veg'],['non-veg','Non-veg'],['Jain','Jain'],['Halal','Halal'],
+  ['Chay Việt','Chay Việt'],['Western vegetarian','Chay Âu'],['Indian Food','Indian Food'],
+  ['Gói menu Ấn','Indian Food']
+ ];
+ for(const [note,category] of cases)assert.equal(read(note).diet[0].t,category,note);
+ const raw='Đặt 01 set Pakora cho 04 khách (200k) đã thanh toán';
+ const booking=read(raw,{noteRaw:raw+'\nĐặt bungalow 401'});
+ assert.equal(booking.specialFood[0].payment,'paid');
+ assert.equal(booking.bung.length,0);
+ assert.equal(read('',{noteRaw:'Đặt bungalow 401'}).bung.length,0);
+ assert.equal(api.preview(read('Bungalow 402')),'Bungalow ×1 (402)');
+ assert.equal(api.preview(read('Bungalow 401')),'Bungalow ×1 (401)');
+ assert.equal(read('1private bungalow.').bung[0].n,1);
 });

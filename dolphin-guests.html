@@ -598,9 +598,9 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 <script src="./dolphin-guest-special-rules.js?v=fnb-notes-v1"></script>
 <script src="./staff-id.js?v=guest-flags-v2"></script>
 <script src="./dolphin-country-data.js?v=flags-v2"></script>
-<script src="./dolphin-guest-audit.js?v=1"></script>
+<script src="./dolphin-guest-audit.js?v=local-v1"></script>
 <script src="./dolphin-guest-flags.js?v=flags-v2"></script>
-<script src="./dolphin-guest-note-summary.js?v=ai-v6"></script>
+<script src="./dolphin-guest-note-summary.js?v=local-v1"></script>
 <script src="./dolphin-guest-table-input.js?v=range-v3"></script>
 <script src="./dolphin-table-signs.js?v=a4-grouped-20261114"></script>
 </head>
@@ -611,8 +611,7 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 <h1><span class="logo"><i class="ic ic-waves"></i></span>Danh sách khách</h1>
     <span class="sp"></span>
     <span class="hd-meta" id="upd"></span>
-    <button class="btn" type="button" onclick="DolphinGuestNoteSummary.retry()">Đọc lại AI</button>
-    <span class="hd-meta" id="guestNoteAiStatus" role="status" aria-live="polite"></span>
+    <span class="hd-meta" id="guestNoteStatus" role="status" aria-live="polite"></span>
     <span class="hd-meta" id="sheetName"></span>
     <span class="hd-mini-stats" id="hdMiniStats">
       <i class="ic ic-users"></i> <b id="hdMiniGuests">0</b> · <i class="dot dot-r"></i> <b id="hdMiniVip">0</b> · <i class="dot dot-y"></i> <b id="hdMiniDiet">0</b>
@@ -796,25 +795,6 @@ function tables(s){
   return out;
 }
 function areaName(letter){if(letter==='L')return 'Lounge';return letter}
-function seg(s){return (s||'').split(/\n+|\s{3,}|\s\+\s(?=-)/).map(function(x){return x.replace(/^[\s\-–=>+]+/,'').trim()}).filter(Boolean)}
-var BUNG=/bungalow/i,LOB=/tôm\s*hùm|\btom\s*hum\b|\blobster\b/i;
-var DIET=/(?:\b(?:chay|veg(?:an|etarian)?|vegetarian|non[\s-]*(?:veg(?:etarian)?|vegetarian)|halal|jain)\b|\bindian\s*(?:food|meal|menu|set\s*menu|set)\b|\b(?:western|european|vietnamese)\s+(?:vegetarian|veg)\b)/i;
-function dietTypes(s){
-  var n=window.DolphinGuestSpecialRules.normalize(s),types=[];
-  var nonVeg=/\bnon[\s-]*(?:veg(?:etarian)?|vegetarian)\b/i;
-  if(nonVeg.test(n))types.push('Non-veg');
-  var west=/\b(?:chay\s*(?:au|tay)|(?:western|european)\s+(?:vegetarian|veg))\b/i;
-  var viet=/\b(?:chay\s*(?:viet|vn)|vietnamese\s+(?:vegetarian|veg))\b/i;
-  if(west.test(n))types.push('Chay Âu');
-  else if(viet.test(n)||/\bchay\b/.test(n))types.push('Chay Việt');
-  if(/\bjain\b/.test(n))types.push('Jain');
-  if(/\bhalal\b/.test(n))types.push('Halal');
-  var withoutNonVeg=n.replace(/\bnon[\s-]*(?:veg(?:etarian)?|vegetarian)\b/g,' ');
-  if(/\b(?:veg(?:an|etarian)?|vegetarian)\b/.test(withoutNonVeg)&&!west.test(n)&&!viet.test(n))types.push('Veg');
-  if(/\bindian\s*(?:food|meal|menu|set\s*menu|set)\b/.test(n))types.push('Indian Food');
-  return types;
-}
-
 /* ═══════════════════════════════════════════════════════════
    ✅ DETECT SHOW SLOTS — ĐÃ CẬP NHẬT GHI CHÚ
    ═══════════════════════════════════════════════════════════ */
@@ -839,7 +819,7 @@ function typeFromKeyword(kw){
   return null;
 }
 
-function detectShowSlots(noteText, bungalowData){
+function detectShowSlots(noteText){
   var slots = [];
   if (noteText) {
     var lines = String(noteText).split(/[\n\r]+/).map(function(l){return l.trim()}).filter(Boolean);
@@ -853,8 +833,9 @@ function detectShowSlots(noteText, bungalowData){
       while ((m = reSpec.exec(line))){
         var typeSpec = typeFromKeyword(m[1]);
         if (!typeSpec) continue;
-        slots.push({ type: typeSpec, num: parseInt(m[2],10), note: line });
         foundSpecific = true;
+        if (typeSpec === 'BGL') continue;
+        slots.push({ type: typeSpec, num: parseInt(m[2],10), note: line });
       }
 
       if (!foundSpecific){
@@ -863,15 +844,16 @@ function detectShowSlots(noteText, bungalowData){
           var n = parseInt(m[1],10);
           var typeC = typeFromKeyword(m[2]);
           if (!typeC) continue;
-          for (var i = 0; i < n; i++) slots.push({ type: typeC, num: null, note: line });
           foundSpecific = true;
+          if (typeC === 'BGL') continue;
+          for (var i = 0; i < n; i++) slots.push({ type: typeC, num: null, note: line });
         }
       }
 
       var reNoNum = /\b(?:tặng|foc|xem\s*show)\s+(bungalow|bgl|vps|vip\s*pool\s*side|vipoolside|pool\s*side|bar\s*view|vip\s*bar\s*view)\b(?!\s*\d)/gi;
       while ((m = reNoNum.exec(line))){
         var typeN = typeFromKeyword(m[1]);
-        if (!typeN) continue;
+        if (!typeN || typeN === 'BGL') continue;
         var exists = slots.some(function(s){ return s.type === typeN && s.num === null && s.note === line; });
         if (!exists) {
           slots.push({ type: typeN, num: null, family: true, note: line });
@@ -880,29 +862,11 @@ function detectShowSlots(noteText, bungalowData){
     });
   }
 
-  var hasBglSlot = slots.some(function(s){ return s.type === 'BGL' });
-  if (!hasBglSlot && bungalowData && bungalowData.length > 0) {
-    bungalowData.forEach(function(x) {
-      slots.push({ type: 'BGL', num: x.num ? parseInt(x.num, 10) : null, note: x.s });
-    });
-  }
-
   return slots;
 }
 
-/* Ticket keywords are matched in note columns only, not table/location. */
 function normalizeLoungeNote(value){
   return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d');
-}
-function detectLoungeTicket(note){
-  var n=normalizeLoungeNote(note);
-  if(!/(premium\s*lounge|\blounge\b|\btra\s*banh\b|\btea\s*(?:and|&)\s*cake\b)/i.test(n))return null;
-  if(/\b(khong|ko|no|chua)\s+(?:bao\s+gom|co|mua|su\s+dung|ve)\b.{0,35}(?:lounge|tra\s*banh)/i.test(n))return null;
-  var lines=String(note||'').split(/[\n\r]+/).filter(function(x){return /lounge|trà\s*bánh|tra\s*banh|tea\s*(?:and|&)\s*cake/i.test(normalizeLoungeNote(x))});
-  var match=n.match(/(\d{1,3})\s*(?:slot|suat|ve|pax|khach)\s*(?:premium\s*)?lounge/) ||
-            n.match(/dat\s*(\d{1,3})\s*(?:suat|ve|slot|pax)\s*lounge/);
-  var qty=match?parseInt(match[1],10):null;
-  return {note:lines.join('\n').trim()||String(note||'').trim(),quantity:qty&&qty<=999?qty:null,category:/250\s*(?:k|000)|250[.,]000|premium\s*lounge/i.test(n)?'Premium Lounge':'Lounge trà bánh'};
 }
 function loungeBadge(b){return b.loungeTicket ? '<span class="tag s">🎟️ '+esc(b.loungeTicket.category)+'</span>' : '';}
 function loungeTableName(i){return 'LOUNGE '+i;}
@@ -910,14 +874,14 @@ function currentLoungeAssignment(b){
   var sync=window.LoungeSync, rooms=sync&&sync.rooms||{};
   return Object.keys(rooms).find(function(k){var d=rooms[k];return d&&d.sheetCode===b.code&&d.sheetDate===curDate&&d.customerName===b.name;})||'';
 }
-// Keep suspected services visible when AI is unavailable or omits a service.
+// Show service mentions that require staff confirmation.
 function serviceReview(L,group){
  var api=window.DolphinGuestNoteSummary;
  var rows=api&&api.pending?L.filter(function(b){return api.pending(b,group)}):[];
  if(!rows.length)return '';
  var label={bungalow:'Bungalow',lounge:'Lounge',food:'Ăn đặc biệt F&B'}[group];
  return '<section class="service-review" aria-label="'+label+' cần kiểm tra"><h3>⚠ '+label+' · Cần kiểm tra ('+rows.length+')</h3>'+
- '<p>Ghi chú có nhắc dịch vụ nhưng AI chưa xác nhận đầy đủ. Đối chiếu ghi chú gốc; chưa tính vào số suất và chưa gửi dịch vụ.</p><div class="grid">'+
+ '<p>Đối chiếu ghi chú gốc. Có thể làm rõ nội dung trong Google Sheets rồi tải lại danh sách.</p><div class="grid">'+
  rows.map(function(b){return '<div>'+card(b)+'<details><summary>Xem ghi chú cần kiểm tra</summary><div class="slot-note" style="white-space:pre-wrap">'+esc(b.dietNoteRaw)+'</div></details></div>'}).join('')+'</div></section>';
 }
 function loungeView(L){
@@ -970,7 +934,9 @@ function openLoungeSend(stt){
 }
 function closeLoungeSend(){if(loungeBusy)return;$('loungePushDlg').style.display='none';loungeCtx=null;}
 async function submitLoungeSend(){
+  if(usingLastSheet){toast('Cần tải dữ liệu mới trước khi gửi');return;}
   var b=loungeCtx,sync=window.LoungeSync;if(!b||loungeBusy||!sync||!sync.ready)return;
+  if(!B.some(function(current){return sameBookingSource(b,current)})){toast('Booking đã thay đổi, hãy mở lại');closeLoungeSend();return;}
   var table=$('lgTable').value,pax=Number($('lgPax').value),payment=$('lgPayment').value;
   var staff=$('lgStaff').value.trim(),note=$('lgNote').value.trim();
   if(!table){toast('Chọn bàn Premium Lounge');return;}
@@ -1002,31 +968,9 @@ function parse(rows){
       areas:tb.map(function(t){return areaName(t[0])}).filter(function(v,i,a){return a.indexOf(v)===i}),
       bung:[],lob:[],diet:[],specialFood:[],showSlots:[],noteRaw:'',dietNoteRaw:String(r[7]||'').trim(),loungeTicket:null};
 
-    var allNotes = (c[7] || '') + '\n' + (c[8] || '');
-    b.noteRaw = allNotes.trim();
-    b.specialFood = window.DolphinGuestSpecialRules.detect(b.noteRaw);
-    b.loungeTicket = detectLoungeTicket(b.noteRaw);
-
-    var segs=seg(c[7]).concat(seg(c[8]).filter(function(x){return BUNG.test(x)||LOB.test(x)||DIET.test(x)}));
-    var seenDiet=Object.create(null),seenLob=Object.create(null);
-    segs.forEach(function(s){
-      if(BUNG.test(s)){
-        var n=s.match(/(\d+)\s*bungalow/i),num=s.match(/bungalow\s*(deck\s*\d+|\d+)/i),cnt=n?+n[1]:1,room=num?num[1]:'';
-        if(n&&ROOMS.indexOf(n[1])>-1){room=n[1];cnt=1}
-        if(cnt<1||cnt>10)cnt=1;
-        b.bung.push({s:s,n:cnt,num:room});
-      }
-      if(LOB.test(s)){
-        var lobKey=window.DolphinGuestSpecialRules.normalize(s);
-        if(!seenLob[lobKey]){b.lob.push(s);seenLob[lobKey]=true}
-      }
-      if(DIET.test(s))dietTypes(s).forEach(function(type){
-        if(!seenDiet[type]){b.diet.push({t:type,s:s});seenDiet[type]=true}
-      });
-    });
-
-    b.showSlots = detectShowSlots(allNotes, b.bung);
-    if(window.DolphinGuestNoteSummary)window.DolphinGuestNoteSummary.prepare(b);
+    b.noteRaw = [c[7],c[8]].filter(Boolean).join('\n');
+    b.showSlots = detectShowSlots(b.noteRaw);
+    if(window.DolphinGuestNoteSummary)window.DolphinGuestNoteSummary.apply(b,ROOMS);
     return b;
   });
 }
@@ -1082,12 +1026,10 @@ function specialSummaryHtml(b){
  var note=String(b.dietNoteRaw||'');
  if(!note.trim())return '';
  var summary=window.DolphinGuestNoteSummary;
- var plainNote=note.replace(/\s+/g,' ').trim();
- var preview=summary?summary.preview(note):'Xem ghi chú gốc';
- var key=summary?summary.key(note):'';
+ var preview=summary?summary.preview(b):'Xem ghi chú gốc';
  return '<details class="special-source"><summary aria-label="Xem đầy đủ ghi chú khách">'+
-  '<span class="special-note-preview" data-guest-summary="'+esc(key)+'">'+esc(preview)+'</span></summary>'+
-  '<div class="special-source-text">'+(b.aiClassificationState==='review'?'<b>Yêu cầu chưa rõ — cần kiểm tra.</b><br>':'')+esc(note)+'</div></details>';
+  '<span class="special-note-preview">'+esc(preview)+'</span></summary>'+
+  '<div class="special-source-text">'+(b.noteClassification?.needsReview?'<b>Yêu cầu chưa rõ — cần kiểm tra.</b><br>':'')+esc(note)+'</div></details>';
 }
 function tagHtml(b,showSpecial){
  if(showSpecial)return specialSummaryHtml(b);
@@ -1544,7 +1486,9 @@ window.togglePkFocReason = function(){
   if (isFoc){ var inp = $('pkFocReason'); if (inp) setTimeout(function(){ inp.focus(); }, 50); }
 };
 function submitPush(){
+  if(usingLastSheet){toast('Cần tải dữ liệu mới trước khi gửi');return;}
   if (!pushCtx || pushing) return;
+  if(!B.some(function(current){return sameBookingSource(pushCtx.b,current)})){toast('Booking đã thay đổi, hãy mở lại');closePushDlg();return;}
   var pm = ($('pkPayment').value || '').trim();
   var fr = ($('pkFocReason').value || '').trim();
   var sn = ($('pkStaff').value || '').trim();
@@ -1638,14 +1582,10 @@ function renderFilter(){
   $('subRow').style.display=h?'flex':'none';
 }
 
-function refreshGuestClassification(){
-  if($('out').contains(document.activeElement)&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)){updateMiniStats();return;}
-  var opened=Array.from(document.querySelectorAll('details.special-source[open] [data-guest-summary]')).map(function(n){return n.dataset.guestSummary});
-  render(true);
-  document.querySelectorAll('[data-guest-summary]').forEach(function(n){if(opened.indexOf(n.dataset.guestSummary)>-1)n.closest('details').open=true});
-}
 function showGuestAudit(){window.DolphinGuestAudit.open(B,curDate+' · '+(tour==='am'?'Tour sáng':'Tour tối'),function(b){auditFocus=b;tab='ov';floor='all';area='';query='';$('q').value='';render();$('out').scrollIntoView({behavior:'smooth'});});}
-function render(preserveEntry){
+function render(){
+  var notesToReview=B.filter(function(b){return b.dietNoteRaw&&(!b.noteClassification||b.noteClassification.needsReview)}).length;
+  $('guestNoteStatus').textContent=notesToReview?notesToReview+' ghi chú cần kiểm tra':'';
   $('auditGuests').disabled=status!=='ok';
   if(window.DolphinGuestAudit.isOpen())showGuestAudit();
   var L=B.filter(match);
@@ -1662,7 +1602,8 @@ function render(preserveEntry){
   else if(tab==='lg') h=loungeView(L);
   else h = (tour === 'am') ? viewBung(L) : viewShow(L);
   $('out').innerHTML=h;
-  if(!preserveEntry)renderUnassigned();
+  if(usingLastSheet)$('out').querySelectorAll('[data-push],[data-lounge-send]').forEach(function(button){button.disabled=true});
+  renderUnassigned();
   if($('printSigns'))$('printSigns').disabled=status!=='ok'||!B.length;
   $('tAm').classList.toggle('on',tour==='am');
   $('tDn').classList.toggle('on',tour==='dn');
@@ -1680,12 +1621,14 @@ function renderUnassigned(){
   if(!box){box=document.createElement('section');box.id='unassignedBookings';$('out').before(box);}
   if(syncingSheets)return;
   var missing=B.filter(function(b){return !b.tb.length;});
-  $('assignTables').disabled=status!=='ok';
+  $('assignTables').disabled=status!=='ok'||usingLastSheet;
   $('assignTables').textContent='✏️ Xếp bàn / Nhập số bàn'+(status==='ok'?' ('+missing.length+')':'');
-  if(status!=='ok'){box.innerHTML='';return;}
+  if(status!=='ok'||usingLastSheet){box.innerHTML='';return;}
   box.innerHTML='<details open><summary style="padding:14px;cursor:pointer;color:#FBD77A;font-weight:bold">BKK chưa xếp bàn ('+missing.length+')</summary><div class="grid">'+missing.map(function(b,i){return '<form class="bk" data-unassigned="'+i+'"><b>'+esc(b.code)+' · '+esc(b.name)+'</b><span>'+esc(b.agent)+' · '+b.pax+' khách</span><label>Số bàn <input name="table" required placeholder="A11-A16 hoặc A11,A12" style="padding:10px;max-width:100%"></label><button type="submit" class="btn">Lưu vào Google Sheet</button><span role="status"></span></form>';}).join('')+(missing.length?'':'<p>Không có BKK chưa xếp bàn trong ngày/tour này.</p>')+'</div></details>';
   box.querySelectorAll('form').forEach(function(form){form.onsubmit=async function(e){
-    e.preventDefault();var b=missing[Number(form.dataset.unassigned)],button=form.querySelector('button'),msg=form.querySelector('[role=status]');
+    e.preventDefault();
+    if(usingLastSheet)return;
+    var b=missing[Number(form.dataset.unassigned)],button=form.querySelector('button'),msg=form.querySelector('[role=status]');
     button.disabled=true;msg.textContent='Đang lưu vào Google Sheet…';
     try{
       if(!window.DolphinStaffId)throw Error('Chưa tải xác minh Staff ID.');
@@ -1739,7 +1682,11 @@ function updateMiniStats(){
 
 function gv(name){return 'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(name)+'&_='+Date.now()}
 function getTab(name){
-  return fetch(gv(name)).then(function(r){return r.ok?r.text():null}).then(function(t){
+  return fetch(gv(name)).then(function(r){
+    if(r.status===404)return null;
+    if(!r.ok)throw new Error('Không tải được Google Sheets (HTTP '+r.status+')');
+    return r.text();
+  }).then(function(t){
     if(t&&/^\s*<(!doctype|html)/i.test(t))throw new Error('Sheet chưa được chia sẻ công khai');
     return t;
   });
@@ -1778,7 +1725,19 @@ function findByGuess(){
     return find(0);
   });
 }
-var syncingSheets=false;
+function sameBookingSource(a,b){
+  return a.stt===b.stt&&a.code===b.code&&a.name===b.name&&a.tbl===b.tbl&&a.pax===b.pax&&a.noteRaw===b.noteRaw;
+}
+function replaceBookings(rows){
+  var old=new Map(B.map(function(b){return [b.stt,b]}));
+  var next=new Map(rows.map(function(b){return [b.stt,b]}));
+  Object.keys(pick).forEach(function(key){
+    var stt=key.split('|')[2],before=old.get(stt),after=next.get(stt);
+    if(!before||!after||!sameBookingSource(before,after))delete pick[key];
+  });
+  B=rows;
+}
+var syncingSheets=false,lastSheetUpdate='',usingLastSheet=false;
 function load(){
   if(syncingSheets)return Promise.resolve();
   var my=++loadSeq,btn=$('reload');btn.disabled=true;status='loading';
@@ -1789,14 +1748,21 @@ function load(){
     return name?getTab(name).then(function(t){return t===null?null:{name:name,text:t}}):null;
   }).then(function(f){
     if(my!==loadSeq)return;
-    if(!f){status='missing';B=[];foundName=''}
-    else{status='ok';foundName=f.name;B=parse(csv(f.text))}
-    $('upd').textContent='Cập nhật '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+    if(!f&&lastSheetUpdate&&!titlesKnown)throw new Error('Chưa xác minh được danh sách mới');
+    if(!f){status='missing';B=[];foundName='';lastSheetUpdate=''}
+    else{replaceBookings(parse(csv(f.text)));status='ok';foundName=f.name;lastSheetUpdate=new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}
+    usingLastSheet=false;
+    $('upd').textContent=lastSheetUpdate?'Cập nhật '+lastSheetUpdate:'';
   }).catch(function(e){
     if(my!==loadSeq)return;
-    status='error';B=[];foundName='';
+    if(lastSheetUpdate){
+      usingLastSheet=true;status='ok';
+      $('upd').textContent='Đang xem bản lúc '+lastSheetUpdate+' · Không tải được bản mới';
+      return;
+    }
+    status='error';B=[];foundName='';$('upd').textContent='';
     $('out').innerHTML='<div class="err"><i class="ic ic-alert"></i> Không tải được dữ liệu ('+esc(e.message)+').<br>Kiểm tra: Google Sheet đang để <b>"Bất kỳ ai có đường liên kết đều xem được"</b> và mạng còn hoạt động.</div>';
-  }).then(function(){if(my===loadSeq){btn.disabled=false;render();if(status==='ok'&&window.DolphinGuestFlags)window.DolphinGuestFlags.ensure(B);if(status==='ok'&&window.DolphinGuestNoteSummary)window.DolphinGuestNoteSummary.ensure(B,function(){if(my===loadSeq)refreshGuestClassification()})}});
+  }).then(function(){if(my===loadSeq){btn.disabled=false;render();if(status==='ok'&&!usingLastSheet&&window.DolphinGuestFlags)window.DolphinGuestFlags.ensure(B)}});
 }
 
 $('reload').onclick=async function(){
@@ -1826,7 +1792,7 @@ $('printSigns').onclick=function(){
   if(!result.ok)toast('Lỗi tạo biển bàn: '+result.reason);
   else if(result.duplicates)toast('Có '+result.duplicates+' bàn trùng giữa các BKK; vui lòng kiểm tra trước khi in');
 };
-function reset(){B=[];foundName='';status='loading';render()}
+function reset(){B=[];pick={};foundName='';lastSheetUpdate='';usingLastSheet=false;$('upd').textContent='';status='loading';render()}
 function setDate(d){if(!d)return;curDate=d;$('date').value=d;reset();load()}
 function setTour(t){tour=t;reset();load()}
 $('date').value=curDate;

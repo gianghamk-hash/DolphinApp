@@ -12,10 +12,10 @@ function check(rows){
   if(!String(b.code||'').trim())add('action','Thiếu mã BKK',[b]);
   for(const c of new Set(tokens(b))){if(!codes.has(c))codes.set(c,[]);codes.get(c).push(b);}
   for(const t of new Set(b.tb||[])){if(!tables.has(t))tables.set(t,[]);tables.get(t).push(b);}
-  const c=b._aiClassification;
-  if(b.dietNoteRaw&&!c)add('review','Ghi chú chưa được AI kiểm tra',[b]);
+  const c=b.noteClassification;
+  if(b.dietNoteRaw&&!c)add('review','Ghi chú chưa được phân loại',[b]);
   if(c){
-   if(c.needsReview)add('review','Yêu cầu chưa chốt hoặc mâu thuẫn — đối chiếu ghi chú',[b]);
+   if(c.needsReview)add('review','Ghi chú cần xác nhận — đối chiếu nguyên văn',[b]);
    for(const x of c.items||[])if(x.state==='confirmed'&&(x.category==='lobster'||x.category==='bungalow'||x.category==='lounge'||x.category==='premium-lounge'||x.setMenu)&&!x.quantity)add('review','Chưa rõ số lượng: '+({lobster:'tôm hùm',bungalow:'bungalow',lounge:'vé lounge','premium-lounge':'vé Premium Lounge'}[x.category]||x.category),[b]);
   }
  }

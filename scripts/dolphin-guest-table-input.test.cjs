@@ -21,11 +21,11 @@ function ui(raw,fail=false,others=[]){
  const box={innerHTML:'',querySelectorAll:()=>[form]};
  const nodes={unassignedBookings:box,assignTables:{}};
  const b={code:'DP4634118',name:'HDV Mr Hiếu',agent:'TH Ha Long Travel',pax:36,stt:'12',tbl:'',tb:[]};
- const context={B:[b,...others],syncingSheets:false,status:'ok',foundName:'DOLPHIN 14.11',$:id=>nodes[id],esc:s=>s,
+ const context={B:[b,...others],syncingSheets:false,usingLastSheet:false,status:'ok',foundName:'DOLPHIN 14.11',$:id=>nodes[id],esc:s=>s,
  window:{alert:s=>alerts.push(s),DolphinGuestTableInput:input,DolphinStaffId:{assignGuestTable:async p=>{sent.push(p);if(fail)throw Error('Bàn đã có booking khác.');return {ok:true,table:p.table};}}},
  toast:s=>toasts.push(s),load:async()=>loads++};
  vm.runInNewContext(code,context);context.renderUnassigned();
- return {submit:()=>form.onsubmit({preventDefault(){}}),sent,msg,button,toasts,alerts,focused:()=>focused,loads:()=>loads};
+ return {submit:()=>form.onsubmit({preventDefault(){}}),loseSheets:()=>{context.usingLastSheet=true;context.renderUnassigned();},sent,msg,button,toasts,alerts,focused:()=>focused,loads:()=>loads};
 }
 test('real booking form sends expanded tables with exact BKK/STT/tab and only reloads on success',async()=>{
  const h=ui('A11-A16');await h.submit();
@@ -58,4 +58,12 @@ test('local overlap opens a popup before writing, including an interior range ta
  const current={code:'SAME',tb:['A1']};
  assert.equal(input.conflicts('A1',[current],current).length,0);
  assert.equal(input.conflicts('A1',[{code:'SAME',tb:['A1']}],current).length,1);
+});
+
+test('retaining a previously loaded list cannot submit a stale table assignment',async()=>{
+ const h=ui('A11-A16');
+ h.loseSheets();
+ await h.submit();
+ assert.equal(h.sent.length,0);
+ assert.equal(h.loads(),0);
 });

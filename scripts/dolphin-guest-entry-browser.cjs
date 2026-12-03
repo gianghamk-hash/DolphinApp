@@ -2,6 +2,77 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'dolphin-guests.html'),'utf8');
 const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
+async function verifyBookingPage(browser){
+ const guestPage=await browser.newPage({viewport:{width:390,height:844}});
+ const origin='http://127.0.0.1:8894';
+ let csv=[
+  ['1','DEMO-CONFIRMED','Demo','Khách mẫu A','2','Việt Nam','A1','Bungalow 401; 3 vé Lounge; 1 suất Chay Âu',''],
+  ['2','DEMO-REVIEW','Demo','Khách mẫu B','2','Việt Nam','A2','Bungalow 402 hoặc 2 vé Lounge',''],
+  ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','A3','Hủy 2 vé Lounge','']
+ ].map(row=>row.join(',')).join('\n');
+ let sheetsOnline=true,requestsToAI=0;
+ await guestPage.clock.install({time:new Date('2026-12-03T04:00:00Z')});
+ await guestPage.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname==='sheets.googleapis.com'){
+   if(!sheetsOnline)return route.abort('internetdisconnected');
+   return route.fulfill({json:{sheets:[{properties:{title:'DOLPHIN 03.12'}}]}});
+  }
+  if(url.hostname==='docs.google.com'){
+   if(!sheetsOnline)return route.abort('internetdisconnected');
+   return route.fulfill({contentType:'text/csv; charset=utf-8',body:csv});
+  }
+  if(url.origin!==origin){
+   if(/aiplatform|guestSummarizeNotes/.test(url.href))requestsToAI++;
+   return route.abort();
+  }
+  if(url.pathname==='/staff-id.js'){
+   return route.fulfill({contentType:'application/javascript',body:'window.DolphinStaffId={ready:async()=>{},get:()=>({employeeId:"DOL-0002",name:"Demo",verified:true}),summarizeGuestNotes(){window.aiCalls=(window.aiCalls||0)+1;throw Error("Unexpected model call")}}'});
+  }
+  const file=path.resolve(root,'.'+url.pathname);
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404});
+  const ext=path.extname(file),type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml'}[ext];
+  return route.fulfill({path:file,...(type?{contentType:type+(ext==='.html'?'; charset=utf-8':'')}:{})});
+ });
+ await guestPage.goto(origin+'/dolphin-guests.html');
+ await guestPage.waitForFunction(()=>window.DolphinStaffAccess?.isAllowed());
+ await guestPage.locator('#out .special-note-preview').first().waitFor();
+ assert.match(await guestPage.locator('#out').textContent(),/Bungalow ×1 \(401\).*Lounge ×3.*Chay Âu ×1/s);
+ assert.equal(await guestPage.locator('#guestNoteStatus').textContent(),'1 ghi chú cần kiểm tra');
+ await guestPage.locator('#tabs [data-t=lg]').click();
+ assert.equal(await guestPage.locator('#out [data-lounge-send]').count(),1);
+ assert.match(await guestPage.locator('#out .service-review').textContent(),/DEMO-REVIEW/);
+ assert.doesNotMatch(await guestPage.locator('#out').textContent(),/DEMO-CANCEL/);
+ await guestPage.locator('#tabs [data-t=sp]').click();
+ assert.match(await guestPage.locator('#out').textContent(),/Chay Âu/);
+ await guestPage.locator('#tabs [data-t=bg]').click();
+ assert.equal(await guestPage.locator('#out [data-push]').count(),1);
+ assert.equal(await guestPage.locator('#out select[data-pk]').inputValue(),'401');
+
+ sheetsOnline=false;
+ await guestPage.clock.fastForward(65000);
+ await guestPage.waitForFunction(()=>document.getElementById('upd').textContent.includes('Không tải được bản mới'));
+ assert.equal(await guestPage.locator('#out select[data-pk]').inputValue(),'401');
+ assert.match(await guestPage.locator('#out .service-review').textContent(),/DEMO-REVIEW/);
+ assert.equal(await guestPage.locator('#out [data-push]').isDisabled(),true);
+ await guestPage.locator('#tabs [data-t=lg]').click();
+ assert.equal(await guestPage.locator('#out [data-lounge-send]').isDisabled(),true);
+ assert.equal(await guestPage.evaluate(()=>window.aiCalls||0),0);
+ assert.equal(requestsToAI,0);
+ sheetsOnline=true;
+ csv=csv.replace('Bungalow 401','Bungalow 403');
+ await guestPage.clock.fastForward(65000);
+ await guestPage.waitForFunction(()=>document.getElementById('upd').textContent.startsWith('Cập nhật '));
+ assert.equal(await guestPage.locator('#out [data-lounge-send]').isEnabled(),true);
+ await guestPage.locator('#tabs [data-t=bg]').click();
+ assert.equal(await guestPage.locator('#out select[data-pk]').inputValue(),'403');
+ sheetsOnline=false;
+ await guestPage.locator('#tDn').click();
+ await guestPage.locator('#out .err').waitFor();
+ assert.doesNotMatch(await guestPage.locator('#out').textContent(),/DEMO-CONFIRMED|DEMO-REVIEW/);
+ await guestPage.close();
+}
+
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
@@ -11,7 +82,7 @@ const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
   await page.evaluate(()=>{
    window.$=id=>document.getElementById(id);window.esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
    window.B=[{stt:'17',code:'DP4634118',name:'Khách thử nghiệm',agent:'Agent',pax:36,tbl:'',tb:[]},{stt:'18',code:'OTHER-BKK',name:'Khách khác',tb:['A15'],tbl:'A15'}];
-   window.syncingSheets=false;window.status='ok';window.foundName='DOLPHIN 14.11';window.tour='am';
+   window.syncingSheets=false;window.usingLastSheet=false;window.status='ok';window.foundName='DOLPHIN 14.11';window.tour='am';
    window.load=async()=>{};window.toast=()=>{};window.saved=[];
    window.DolphinStaffId={assignGuestTable:async p=>{if(window.remoteConflict)throw Error('Bàn đã có booking khác.');window.saved.push(p);}};
   });
@@ -27,6 +98,7 @@ const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
   await page.locator('input[name=table]').fill('C1');await page.locator('form button').click();
   await page.waitForFunction(()=>document.querySelector('form button').disabled===false);
   assert.equal(dialogs.length,2);assert.match(dialogs[1],/booking khác/);
+  await page.addScriptTag({path:path.join(root,'dolphin-guest-special-rules.js')});
   await page.addScriptTag({path:path.join(root,'dolphin-guest-note-summary.js')});
   await page.addScriptTag({content:part('var SPECIAL_CATEGORIES=[','function getPriority(b){')});
   const raw='FOC 01 HDV ăn như khách\nGhi chú chưa phân loại '+ 'nguyên văn '.repeat(30)+'<img src=x onerror=alert(1)>';
@@ -41,25 +113,13 @@ const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
   assert.equal(await page.locator('#noteTest .special-source-text').textContent(),raw);
   assert.equal(await page.locator('#noteTest img').count(),0);
   assert.equal(await page.locator('#noteTest .special-compact').count(),0,'No generic F&B heading');
-  await page.evaluate(async raw=>{
-   DolphinStaffId.summarizeGuestNotes=async notes=>({summaries:notes.map((n,id)=>({id,summaryScope:'services-v2',text:'Yêu cầu phục vụ đã tóm tắt',classification:{items:[],needsReview:false}}))});
-   await DolphinGuestNoteSummary.ensure([{dietNoteRaw:raw,noteRaw:raw+'\nKhông kayak/bamboo'}]);
-  },raw);
-  assert.equal(await page.locator('#noteTest summary span').textContent(),'Yêu cầu phục vụ đã tóm tắt');
-  assert(await page.locator('#noteTest .special-source-text').isVisible(),'AI update must not close an open note');
-  assert.equal(await page.locator('#noteTest .special-source-text').textContent(),raw);
+  assert.equal(await page.locator('#noteTest summary span').textContent(),'Xem ghi chú gốc');
   await page.locator('#noteTest summary').press('Enter');
   assert.equal(await page.locator('#noteTest .special-source-text').isVisible(),false);
   assert.equal(dialogs.length,2,'Note text must never execute HTML');
-  const classified=await page.evaluate(async()=>{
+  const classified=await page.evaluate(()=>{
    const note='Không ăn tôm hùm; đặt 2 bungalow; hủy lounge';
-   const b=DolphinGuestNoteSummary.prepare({dietNoteRaw:note,lob:['old keyword hit'],bung:[],showSlots:[]});
-   DolphinStaffId.summarizeGuestNotes=async()=>({summaries:[{id:0,text:note,classification:{needsReview:false,items:[
-    {category:'diet-note',state:'confirmed',evidence:'Không ăn tôm hùm',quantity:0,room:''},
-    {category:'bungalow',state:'confirmed',evidence:'đặt 2 bungalow',quantity:2,room:''},
-    {category:'lounge',state:'excluded',evidence:'hủy lounge',quantity:0,room:''}
-   ]}}]});
-   await DolphinGuestNoteSummary.ensure([b]);
+   const b=DolphinGuestNoteSummary.apply({dietNoteRaw:note,lob:['old keyword hit']},['401','402']);
    return {keys:specialCategoryKeys(b),bung:b.bung.length,lob:b.lob.length,lounge:b.loungeTicket};
   });
   assert.deepEqual(classified,{keys:[],bung:1,lob:0,lounge:null});
@@ -88,26 +148,18 @@ const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
   assert.equal(await page.evaluate(()=>window.auditSelected),'AUDIT-BKK');
   assert.equal(await page.locator('dialog').isVisible(),false);
   await page.addScriptTag({content:part('function serviceReview(L,group){','function loungeView(L){')});
-  await page.evaluate(async()=>{
+  await page.evaluate(()=>{
    window.card=b=>'<article>'+esc(b.code)+'</article>';
-   window.recoveryBooking=DolphinGuestNoteSummary.prepare({code:'DP4634122',dietNoteRaw:'- bungalow 401, phụ thu 2tr trên tàu <img src=x onerror=alert(1)>'});
-   DolphinStaffId.summarizeGuestNotes=async()=>{throw Error('offline');};
-   await DolphinGuestNoteSummary.ensure([recoveryBooking]);
-   document.getElementById('noteTest').innerHTML=serviceReview([recoveryBooking],'bungalow');
+   const booking=DolphinGuestNoteSummary.apply({code:'DP-OFFLINE-REVIEW',dietNoteRaw:'- bungalow 401, phụ thu 2tr trên tàu <img src=x onerror=alert(1)>'},['401']);
+   document.getElementById('noteTest').innerHTML=serviceReview([booking],'bungalow');
   });
-  assert.match(await page.locator('#noteTest').textContent(),/DP4634122/);
+  assert.match(await page.locator('#noteTest').textContent(),/DP-OFFLINE-REVIEW/);
   assert.match(await page.locator('#noteTest h3').textContent(),/Cần kiểm tra/);
   assert.equal(await page.locator('#noteTest [data-push]').count(),0);
   assert.equal(await page.locator('#noteTest img').count(),0);
   await page.locator('#noteTest summary').click();
   assert(await page.locator('#noteTest .slot-note').isVisible());
-  await page.evaluate(async()=>{
-   DolphinStaffId.summarizeGuestNotes=async()=>({summaries:[{id:0,text:'Bungalow (P.401)',summaryScope:'services-v2',classification:{needsReview:false,items:[{category:'bungalow',state:'confirmed',quantity:0,room:'401',evidence:recoveryBooking.dietNoteRaw}]}}]});
-   await DolphinGuestNoteSummary.retry();
-   document.getElementById('noteTest').innerHTML=serviceReview([recoveryBooking],'bungalow');
-  });
-  assert.equal(await page.locator('#noteTest .service-review').count(),0);
-  assert.equal(await page.evaluate(()=>recoveryBooking.bung[0].num),'401');
-  console.log('PASS: mobile local/server duplicate popups, corrected save, complete notes, click/keyboard disclosure and escaping');
+  await verifyBookingPage(browser);
+  console.log('PASS: mobile booking notes, review and service counts, zero Gemini requests, and last loaded list remains visible offline.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

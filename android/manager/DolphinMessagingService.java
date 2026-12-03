@@ -18,6 +18,7 @@ import java.util.Map;
 /** Receives FCM even when the WebView is suspended or the Android screen is locked. */
 public class DolphinMessagingService extends FirebaseMessagingService {
     private static final String CHANNEL = "dolphin_manager_orders";
+    private static final String QUIET_CHANNEL = "dolphin_service_requests";
 
     @Override public void onNewToken(@NonNull String token) {
         super.onNewToken(token);
@@ -37,10 +38,16 @@ public class DolphinMessagingService extends FirebaseMessagingService {
         }
         NotificationManager mgr = getSystemService(NotificationManager.class);
         if (mgr == null) return;
+        boolean isOrder = "order".equals(data.get("kind"));
+        String channelId = isOrder ? CHANNEL : QUIET_CHANNEL;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL,
-                    "Dolphin · Order và yêu cầu", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Order mới và yêu cầu phục vụ từ các outlet.");
+            NotificationChannel channel = new NotificationChannel(channelId,
+                    isOrder ? "Dolphin · Order mới" : "Dolphin · Gọi phục vụ",
+                    isOrder ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW);
+            if (!isOrder) {
+                channel.setSound(null, null);
+                channel.enableVibration(false);
+            }
             mgr.createNotificationChannel(channel);
         }
         Intent intent = new Intent(this, MainActivity.class);
@@ -49,12 +56,13 @@ public class DolphinMessagingService extends FirebaseMessagingService {
         int id = data.get("eventId") == null ? (int)System.currentTimeMillis() : data.get("eventId").hashCode();
         PendingIntent tap = PendingIntent.getActivity(this, id, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        NotificationCompat.Builder n = new NotificationCompat.Builder(this, CHANNEL)
+        NotificationCompat.Builder n = new NotificationCompat.Builder(this, channelId)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(data.get("title") == null ? "Dolphin" : data.get("title"))
                 .setContentText(data.get("body") == null ? "Có yêu cầu mới." : data.get("body"))
                 .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(isOrder ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_LOW)
+                .setSilent(!isOrder)
                 .setContentIntent(tap);
         try {
             mgr.notify(id, n.build());

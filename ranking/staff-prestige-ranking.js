@@ -3,6 +3,7 @@
  */
 (function(){
 'use strict';
+if(window.dolphinLandingRankSnapshot)return;
 const $=id=>document.getElementById(id);
 const fmt=(n,max=2)=>Number(n||0).toLocaleString('vi-VN',{maximumFractionDigits:max});
 let board=null,mine=null,expanded=false;

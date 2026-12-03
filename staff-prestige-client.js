@@ -1,8 +1,11 @@
 /* Dolphin Staff Prestige: public champion card, private progress and profile perks. */
 (function(){
 'use strict';
+if(window.dolphinLandingRankSnapshot)return;
 let api=null,me=null,publicBoard=null,refreshing=false,signalUnsubscribe=null;
 const statuses={};
+const landingBoardRefreshMs=30*60*1000;
+let publicBoardLoadedAt=0;
 function status(scope,state,message=''){
  statuses[scope]={scope,state,message};
  window.dispatchEvent(new CustomEvent('dolphin-prestige-status',{detail:statuses[scope]}));
@@ -41,12 +44,15 @@ function injectStyle(){
 }
 async function refresh(){
  if(refreshing||document.hidden)return;refreshing=true;
- status('board','loading');status('mine','loading');
+ const refreshBoard=!document.getElementById('landing')||!publicBoard||Date.now()-publicBoardLoadedAt>=landingBoardRefreshMs;
+ if(refreshBoard)status('board','loading');
+ status('mine','loading');
  try{
   const call=await bounded(connect());
   await Promise.all([
-   (async()=>{try{
+   (async()=>{if(!refreshBoard)return;try{
     publicBoard=await bounded(call('staffGetPrestige'));
+    publicBoardLoadedAt=Date.now();
     window.dispatchEvent(new CustomEvent('dolphin-prestige-updated',{detail:publicBoard}));
     status('board','ready');
    }catch(e){failed('board',e);}})(),
@@ -64,7 +70,7 @@ async function refresh(){
    status('mine','ready');
    }catch(e){failed('mine',e);}})()
   ]);
- }catch(e){failed('board',e);failed('mine',e);}
+ }catch(e){if(refreshBoard)failed('board',e);failed('mine',e);}
  finally{refreshing=false;}
 }
 window.DolphinPrestige={refresh,getBoard:()=>publicBoard,getMine:()=>me,getStatus:()=>statuses,call:async(name,data)=>(await connect())(name,data)};

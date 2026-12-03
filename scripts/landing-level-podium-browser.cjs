@@ -12,13 +12,15 @@ const directoryProfiles=[
  {employeeId:'DOL-0042',name:'Chiến',avatar:'🦊',selectedFrame:'mythic',selectedAvatarMotion:'ascension',selectedAura:'celestial',selectedTrail:'nova',selectedNameFx:'prism',selectedTitle:'legend',selectedBanner:'mythic',selectedCardFx:'mythic',personalTheme:'winter'},
  {employeeId:'DOL-0088',name:'Louis Đặng',avatar:'🐉',selectedFrame:'gold',selectedAvatarMotion:'float',selectedAura:'spark',selectedTrail:'wave',selectedNameFx:'ember',selectedTitle:'wave',selectedBanner:'gold',selectedCardFx:'energy',personalTheme:'autumn'}
 ];
+let snapshotRequests=0;
+const landingSnapshot='<!doctype html><script>parent.postMessage({type:"dolphin-landing-leaders",revenue:{name:"Chiến",employeeId:"DOL-0042",value:250000},work:{name:"Louis Đặng",value:1}},location.origin)</script>';
 const rankingPage='<!doctype html><html><body>'+
  '<span id="leader-emperor-avatar"></span><span id="leader-emperor-name"></span><span id="leader-emperor-value"></span>'+
  '<script>window.fixtureBoard={leaderboard:'+JSON.stringify([champion,{...champion,employeeId:'DOL-0100',name:'Second place',xp:100000}])+',champion:null};'+
  'window.DolphinPrestige={getBoard:()=>window.fixtureBoard,getMine:()=>null};'+
  'window.DolphinAvatars={profile:()=>null,get:()=>null,subscribe:()=>()=>{}};</script>'+
  '<script src="/ranking/staff-prestige-ranking.js" defer></script></body></html>';
-const landingPage='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'+
+const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<script>window.fixtureBoard={leaderboard:'+JSON.stringify([champion,{...champion,employeeId:'DOL-0100',name:'Second place',xp:100000}])+',champion:null};'+
  'window.DolphinPrestige={getBoard:()=>window.fixtureBoard};'+
  'window.DolphinStaffId={ready:()=>Promise.resolve(),get:()=>null,avatarDirectory:async()=>({profiles:'+JSON.stringify(directoryProfiles)+'})};</script>'+
@@ -33,6 +35,9 @@ const landingPage='<!doctype html><html><head><meta name="viewport" content="wid
    const url=new URL(route.request().url());
    if(url.origin!==origin)return route.abort();
    if(url.pathname==='/landing-podium-test.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:landingPage});
+   if(url.pathname==='/ranking/index.html'&&url.searchParams.get('landingSnapshot')==='1'){
+    snapshotRequests++;return route.fulfill({contentType:'text/html; charset=utf-8',body:landingSnapshot});
+   }
    if(url.pathname==='/ranking/'||url.pathname==='/ranking/index.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:rankingPage});
    const file=path.resolve(root,'.'+url.pathname);
    if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:'missing '+url.pathname});
@@ -76,8 +81,13 @@ const landingPage='<!doctype html><html><head><meta name="viewport" content="wid
   assert.equal(state.bannerBackground,'none','Level podium must not have an opaque panel');
   assert.match(state.bannerGlow,/gradient/,'equipped banner still appears as a subtle translucent light accent');
   await page.setViewportSize({width:360,height:800});
-  assert.equal(await page.locator('#dolphin-royal-leaders article').count(),1);
-  assert.equal(page.frames().length,1,'Landing must not start a background ranking page');
+  assert.equal(await page.locator('#dolphin-royal-leaders article').count(),3);
+  await page.waitForFunction(()=>document.getElementById('drl-revenue-name')?.textContent==='Chiến' &&
+    document.getElementById('drl-work-name')?.textContent==='Louis Đặng'&&!document.querySelector('#landing iframe'));
+  assert.equal(snapshotRequests,1,'Exactly one ranking snapshot is fetched');
+  await page.reload();
+  await page.waitForFunction(()=>document.getElementById('drl-work-name')?.textContent==='Louis Đặng');
+  assert.equal(snapshotRequests,1,'Reload uses the cached snapshot during the refresh interval');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'no horizontal overflow on mobile');
   // Any other window attempting to post a forged champion must be rejected.
   await page.evaluate(()=>window.postMessage({type:'dolphin-level-leader',leader:{employeeId:'DOL-0009',name:'FORGED',level:60}},location.origin));

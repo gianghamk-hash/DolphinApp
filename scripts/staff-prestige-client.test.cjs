@@ -3,10 +3,10 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../staff-prestige-client.js'),'utf8').replace(/\bimport\(/g,'loadModule(');
-function harness({linked=true,boardFails=false,mineFails=false,connectHangs=false}={}){
+function harness({linked=true,boardFails=false,mineFails=false,connectHangs=false,landing=false}={}){
  const events=[],calls=[],timers=new Set();
  const window={DolphinStaffId:{ready:()=>connectHangs?new Promise(()=>{}):Promise.resolve(),get:()=>linked?{employeeId:'DOL-0001'}:null},dispatchEvent:e=>events.push(e),addEventListener(){}};
- const document={currentScript:{src:'https://example.test/staff-prestige-client.js'},readyState:'loading',hidden:false,addEventListener(){}};
+ const document={currentScript:{src:'https://example.test/staff-prestige-client.js'},readyState:'loading',hidden:false,getElementById:id=>landing&&id==='landing'?{}:null,addEventListener(){}};
  const modules={getApp:()=>({}),getAuth:()=>({currentUser:{uid:'test'},authStateReady:async()=>{}}),getFunctions:()=>({}),httpsCallable:(_,name)=>async()=>{
   calls.push(name);
   if(name==='staffGetPrestige'&&boardFails||name==='staffGetMyProgress'&&mineFails)throw Error('unavailable');
@@ -42,4 +42,11 @@ test('a stalled connection leaves loading state and allows another attempt',asyn
  pending=h.api.refresh();assert.equal(h.api.getStatus().mine.state,'loading');
  for(const fn of [...h.timers])fn();await pending;
  assert.equal(h.api.getStatus().mine.state,'error');
+});
+
+test('Landing refreshes personal XP without polling its public leaderboard on every visit',async()=>{
+ const h=harness({landing:true});
+ await h.api.refresh();
+ await h.api.refresh();
+ assert.deepEqual(h.calls,['staffGetPrestige','staffGetMyProgress','staffGetMyProgress']);
 });

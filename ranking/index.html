@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script>
+try {
+  window.dolphinLandingRankSnapshot = parent !== window && parent.location.origin === location.origin &&
+    new URLSearchParams(location.search).get('landingSnapshot') === '1';
+} catch (e) {}
+</script>
 <script src="../order-history.js"></script>
 <meta charset="UTF-8">
 <script src="../dolphin-navigation.js?v=1.1.159" defer></script>
@@ -183,7 +189,7 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, query, where, onSnapshot, getDocsFromServer } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 
 const firebaseConfig = {
@@ -191,6 +197,12 @@ const firebaseConfig = {
   authDomain: "dolphin-f6d67.firebaseapp.com",
   projectId: "dolphin-f6d67"
 };
+
+const landingSnapshot=window.dolphinLandingRankSnapshot;
+if(landingSnapshot){
+  window.DolphinStaffId=parent.DolphinStaffId;
+  window.DolphinPrestige=parent.DolphinPrestige;
+}
 
 const PRICE_LOUNGE_PAX = 250000;
 const PRICE_BUNGALOW = 2000000;
@@ -328,92 +340,82 @@ function rankingTitle(name,employeeId){
  * Source orders/history and accounting turnover remain unchanged. */
 async function refreshRevenueDeductions(functions){
  try{
-  const result=await httpsCallable(functions,'staffGetPublicRevenueDeductions')({weekStart:state.weekStart});
+  const result=await httpsCallable(functions,'staffGetPublicRevenueDeductions',{timeout:10000})({weekStart:state.weekStart});
   if(Number(result.data?.weekStart)!==state.weekStart)return;
   const verified={};
   for(const [id,value] of Object.entries(result.data?.deductions||{}))
    if(/^DOL-(?:[0-9]{4,6}|[A-F0-9]{10})$/.test(id)&&
       Number.isSafeInteger(value)&&value>=0)verified[id]=value;
   state.revenueDeductions=verified;
-  renderRevenue();
+  if(!landingSnapshot)renderRevenue();
  }catch(error){console.warn('[Ranking] Revenue corrections unavailable:',error?.code||error?.message);}
 }
 /* ════════ FIREBASE ════════ */
-try {
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
-  const functions=getFunctions(app,'asia-southeast1');
+function rankingQueries(db){
+  const sources=[
+    ['loungeTables','lounge_tables','tables'],['bunTables','bun_tables','tables'],['showTables','show_tables','tables'],
+    ['showHistory','show_history','history'],['loungeHistory','lounge_history_sessions','history'],
+    ['bunHistory','bun_history','history'],['resHistory','res_history','history'],
+    ['loungeOrders','lounge_orders','orders'],['bunOrders','bun_orders','orders'],['resOrders','res_orders','orders']
+  ];
+  return sources.map(([key,path,kind])=>{
+    const ref=collection(db,path);
+    const target=kind==='history'?query(ref,where('date','>=',DolphinOrderHistory.firstDate())):
+      landingSnapshot&&kind==='orders'?query(ref,where('status','==','completed')):ref;
+    return {key,target,kind};
+  });
+}
 
-  signInAnonymously(auth).then(() => {
-    void refreshRevenueDeductions(functions);
-    setInterval(()=>{if(!document.hidden)void refreshRevenueDeductions(functions);},45000);
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshRevenueDeductions(functions);});
-    onSnapshot(collection(db, 'lounge_tables'), snap => {
-      const obj = {};
-      snap.forEach(d => obj[d.id] = d.data());
-      state.loungeTables = obj;
-      renderAll();
-    });
-    onSnapshot(collection(db, 'bun_tables'), snap => {
-      const obj = {};
-      snap.forEach(d => obj[d.id] = d.data());
-      state.bunTables = obj;
-      renderAll();
-    });
-    onSnapshot(collection(db, 'show_tables'), snap => {
-      const obj = {};
-      snap.forEach(d => obj[d.id] = d.data());
-      state.showTables = obj;
-      renderAll();
-    });
-    onSnapshot(query(collection(db, 'show_history'), where('date', '>=', DolphinOrderHistory.firstDate())), snap => {
-      const arr=[];
-      snap.forEach(d=>arr.push({id:d.id,...d.data()}));
-      state.showHistory=arr;
-      renderAll();
-    });
-    onSnapshot(collection(db, 'lounge_orders'), snap => {
-      const arr = [];
-      snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
-      state.loungeOrders = arr;
-      renderAll();
-    });
-    onSnapshot(collection(db, 'bun_orders'), snap => {
-      const arr = [];
-      snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
-      state.bunOrders = arr;
-      renderAll();
-    });
-    onSnapshot(collection(db, 'res_orders'), snap => {
-      const arr = [];
-      snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
-      state.resOrders = arr;
-      renderAll();
-    });
+function applyRankingSnapshot({key,kind},snapshot){
+  if(kind==='tables'){
+    const tables={};
+    snapshot.forEach(doc=>tables[doc.id]=doc.data());
+    state[key]=tables;
+  }else{
+    const rows=[];
+    snapshot.forEach(doc=>rows.push({id:doc.id,...doc.data()}));
+    state[key]=rows;
+  }
+}
 
-    /* ════════ NEW: LẮNG NGHE LỊCH SỬ ĐÓNG CA ════════ */
-    onSnapshot(query(collection(db, 'lounge_history_sessions'), where('date', '>=', DolphinOrderHistory.firstDate())), snap => {
-      const arr = [];
-      snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
-      state.loungeHistory = arr;
-      renderAll();
-    });
-    onSnapshot(query(collection(db, 'bun_history'), where('date', '>=', DolphinOrderHistory.firstDate())), snap => {
-      const arr = [];
-      snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
-      state.bunHistory = arr;
-      renderAll();
-    });
-    onSnapshot(query(collection(db, 'res_history'), where('date', '>=', DolphinOrderHistory.firstDate())), snap => {
-      const arr = [];
-      snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
-      state.resHistory = arr;
-      renderAll();
-    });
+async function connectRankings(){
+  const app=initializeApp(firebaseConfig,landingSnapshot?'dolphin-shell':undefined);
+  const auth=getAuth(app);
+  if(landingSnapshot)await auth.authStateReady?.();
+  if(!auth.currentUser)await signInAnonymously(auth);
+  const db=getFirestore(app),functions=getFunctions(app,'asia-southeast1');
+  const sources=rankingQueries(db);
 
-  }).catch(e => console.warn('Auth error:', e));
-} catch(e){ console.warn(e); }
+  if(landingSnapshot){
+    await Promise.all([
+      ...sources.map(async source=>applyRankingSnapshot(source,await getDocsFromServer(source.target))),
+      refreshRevenueDeductions(functions),
+      parent.DolphinAvatars?.refresh?.()
+    ]);
+    const revenue=calcRevenue()[0],work=calcPoints()[0];
+    parent.postMessage({
+      type:'dolphin-landing-leaders',
+      revenue:revenue?{name:revenue.name,employeeId:revenue.employeeId,value:revenue.rev}:null,
+      work:work?{name:work.name,value:work.points}:null
+    },location.origin);
+    return;
+  }
+
+  void refreshRevenueDeductions(functions);
+  const refresh=()=>{if(!document.hidden)void refreshRevenueDeductions(functions);};
+  const timer=setInterval(refresh,45000);
+  document.addEventListener('visibilitychange',refresh);
+  const unsubscribers=sources.map(source=>onSnapshot(source.target,snapshot=>{
+    applyRankingSnapshot(source,snapshot);
+    renderAll();
+  }));
+  window.addEventListener('pagehide',event=>{
+    if(event.persisted)return;
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange',refresh);
+    unsubscribers.forEach(unsubscribe=>unsubscribe());
+  },{once:true});
+}
 
 /* ════════ LOẠI TRỪ DOANH THU ════════ */
 function isExcludedFromRevenue(t){
@@ -662,8 +664,6 @@ function renderHall(){
  el.innerHTML=['revenue','work'].map(c=>'<div style="margin-top:9px"><b>'+(c==='revenue'?'👑 DOANH THU':'🏆 CÔNG VIỆC')+'</b></div>'+
  (r.history(c).length?r.history(c).filter(x=>rankingAllowed(x.name)).slice(0,6).map(x=>'<div class="drr-hall-item">'+r.escapeHTML(x.name)+' · '+r.escapeHTML(r.formatPeriod(x.week))+'</div>').join(''):'<div class="drr-hall-item">Chưa có dữ liệu trên thiết bị này</div>')).join('');
 }
-window.DolphinAvatars?.subscribe?.(()=>renderAll());
-window.addEventListener('dolphin-prestige-updated',()=>renderAll());
 function renderAll(){
  renderWeekStat();
  renderRevenue();
@@ -686,21 +686,18 @@ window.goBack = function(){
   window.DolphinNavigation.back();
 };
 
-// A directory refresh repaints both leaderboard tabs without waiting for new orders.
-window.DolphinAvatars?.subscribe?.(()=>{renderRevenue();renderPoints();});
-window.addEventListener('dolphin-prestige-updated',()=>{renderRevenue();renderPoints();renderHall();});
-window.DolphinAvatars?.refresh?.();
-/* ════════ INIT ════════ */
-(function init(){
-  const range = getWeekRangeVN();
-  state.weekStart = range.start;
-  state.weekEnd = range.end;
-  const el = $('week-range');
-  if (el) el.textContent = formatWeekRange(range.startDate, range.endDate);
+const range=getWeekRangeVN();
+state.weekStart=range.start;
+state.weekEnd=range.end;
+if(!landingSnapshot){
+  window.DolphinAvatars?.subscribe?.(renderAll);
+  window.addEventListener('dolphin-prestige-updated',renderAll);
+  window.DolphinAvatars?.refresh?.();
+  $('week-range').textContent=formatWeekRange(range.startDate,range.endDate);
   window.switchMain(location.hash.slice(1));
   window.addEventListener('hashchange',()=>window.switchMain(location.hash.slice(1)));
-})();
+}
+connectRankings().catch(error=>console.warn('[Ranking]',error));
 </script>
 </body>
 </html>
-

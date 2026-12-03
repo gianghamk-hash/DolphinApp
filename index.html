@@ -525,7 +525,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 <script src="theme-system.js?v=1.1.159" defer></script>
 <script src="dolphin-clock-extras.js?v=1.1.159" defer></script>
 <script src="rank-rewards.js?v=1.1.159" defer></script>
-<script src="royal-leaders.js?v=crew-global-v9" defer></script>
+<script src="royal-leaders.js?v=landing-snapshot-v1" defer></script>
 <script src="avatar-system.js" defer></script>
 <script src="master.js" defer></script>
 <script src="dolphin-ui.js?v=shared-order-alerts" defer></script>
@@ -696,13 +696,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
           <h3 class="area-title-en">HỒ SƠ NHÂN VIÊN</h3>
           <p class="area-title-vi">ĐĂNG KÝ · AVATAR · THIẾT BỊ</p>
         </button>
-        <!-- 💡 NÚT DASHBOARD ĐÃ ĐƯỢC ĐƯA LÊN CÙNG HÀNG -->
-        <button type="button" class="area-card" id="card-dashboard" onclick="openApp('dashboard')" aria-label="Dashboard" style="display:none;">
-          <span class="area-badge">CHỈ MANAGER</span>
-          <span class="area-icon">📊</span>
-          <h3 class="area-title-en">SYSTEM DASHBOARD</h3>
-          <p class="area-title-vi">TỔNG QUAN 4 KHU VỰC</p>
-        </button>
       </div>
     </div>
   </div>
@@ -736,7 +729,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
     bungalow:   'dolphin-bungalow.html',
     restaurant: 'dolphin-restaurant.html',
     show:       'dolphin-show.html',
-    dashboard:  'manager/dashboard.html',
+
     ranking:    'ranking/index.html',
     guests:     'dolphin-guests.html',
     profile:    'dolphin-profile.html'
@@ -878,11 +871,6 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
       });
     }, 600);
   })();
-
-  if (navigator.userAgent.indexOf('DolphinManager') >= 0) {
-    var cardDash = document.getElementById('card-dashboard');
-    if (cardDash) cardDash.style.display = 'flex';
-  }
 
   window.openApp = function(area){
     if (transitionLock) return;
@@ -1222,42 +1210,7 @@ const WATCH_CALLS = [
   { name: 'res_calls', label: 'Restaurant', icon: '🍽️' }
 ];
 const notificationStartedAt=Date.now();
-let audioCtx = null, hideTimer = null;
-window.dolphinUnlockOrderAudio=unlock;
-function unlock(){ try { if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch(e){} }
-['click','touchstart','keydown'].forEach(ev => document.addEventListener(ev, unlock, { passive: true }));
-
-function bell(){
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const ctx = audioCtx, now = ctx.currentTime;
-    const master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
-    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4; comp.connect(master);
-    const delay = ctx.createDelay(); delay.delayTime.value = 0.02;
-    const dg = ctx.createGain(); dg.gain.value = 0.3; delay.connect(dg); dg.connect(master);
-    function strike(freq, time, g, dec){
-      [{r:1,g:1,d:1},{r:2,g:0.6,d:0.85},{r:2.76,g:0.4,d:0.7},{r:4.07,g:0.25,d:0.55},{r:5.43,g:0.15,d:0.4}].forEach(p => {
-        const o = ctx.createOscillator(), gg = ctx.createGain();
-        o.type = 'sine'; o.frequency.value = freq * p.r;
-        o.detune.value = (Math.random() - 0.5) * 4;
-        const peak = g * p.g, d = dec * p.d;
-        gg.gain.setValueAtTime(0.0001, time);
-        gg.gain.exponentialRampToValueAtTime(peak, time + 0.005);
-        gg.gain.exponentialRampToValueAtTime(0.0001, time + d);
-        o.connect(gg); gg.connect(comp); gg.connect(delay);
-        o.start(time); o.stop(time + d + 0.05);
-      });
-    }
-    const base = 1046.5;
-    strike(base, now + 0.0, 0.5, 1.2);
-    strike(base, now + 0.35, 0.5, 1.2);
-    strike(base, now + 0.70, 0.5, 2.5);
-    strike(base * 0.75, now + 0.70, 0.35, 2.5);
-    strike(base * 0.5, now + 0.72, 0.25, 2.5);
-    if (navigator.vibrate){ try { navigator.vibrate([200,100,200,100,400]); } catch(e){} }
-  } catch(e){ console.warn('[Notif]', e); }
-}
+let hideTimer = null;
 
 function setBadge(area, count){
   const el = document.getElementById('badge-' + area);
@@ -1313,7 +1266,7 @@ try {
   const db = getFirestore(app);
   const notificationFeeds=new Map();
   const pendingOrderTimes=window.dolphinPendingOrderTimes={};
-  function feedFor(name){if(!notificationFeeds.has(name))notificationFeeds.set(name,DolphinAlerts.createFeed(notificationStartedAt));return notificationFeeds.get(name);}
+  function feedFor(name){if(!notificationFeeds.has(name))notificationFeeds.set(name,DolphinAlerts.createFeed(notificationStartedAt, name.endsWith('_orders')));return notificationFeeds.get(name);}
   let notificationStops = [];
   let notificationRunning = false;
   let notificationReady = false;
@@ -1334,14 +1287,14 @@ try {
           return stamp?.toMillis?.() ?? Number(stamp);
         });
         window.dispatchEvent(new Event('dolphin-pending-orders'));
-        detect(snap).forEach(d => { bell(); showNotif(c,d,'order'); });
+        detect(snap).forEach(d => { if(!document.hidden||!window.DolphinPush?.active)DolphinAlerts.playNewOrder(); showNotif(c,d,'order'); });
       }, err => {window.dolphinOrderNotificationsReady=false;DolphinAlerts.connectionError(err);}));
     });
     WATCH_CALLS.forEach(c => {
       const detect=feedFor(c.name);
       const pending = query(collection(db, c.name), where('status', '==', 'pending'), limit(NOTIFICATION_CALL_LIMIT));
       notificationStops.push(onSnapshot(pending,{includeMetadataChanges:true}, snap => {
-        detect(snap).forEach(d => { bell(); showNotif(c,d,'call'); });
+        detect(snap).forEach(d => showNotif(c,d,'call'));
       }, err => {window.dolphinOrderNotificationsReady=false;DolphinAlerts.connectionError(err);}));
     });
   }
@@ -1369,7 +1322,6 @@ const COL_REMINDERS = 'shared_reminders';
 const FIRE_WINDOW = 24 * 60 * 60 * 1000;
 
 let allReminders = [];
-let currentAlarmId = null;
 
 /* ═══ NOTIF PERMISSION ═══ */
 window.toggleNotifPerm = async function(){
@@ -1423,49 +1375,6 @@ function updateNotifBtn(){
 
 function showSystemNotif(title,body,tag){return DolphinAlerts.systemNotify(title,body,tag);}
 
-/* ═══ SOUND (Web Audio Synth) ═══ */
-let alarmCtx = null;
-let alarmInterval = null;
-let alarmCount = 0;
-
-function initAlarmAudio(){
-  try {
-    if (!alarmCtx) alarmCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (alarmCtx.state === 'suspended') alarmCtx.resume();
-  } catch(e){}
-}
-
-function playAlarmSound(){
-  initAlarmAudio();
-  if (!alarmCtx) return;
-  stopAlarmSound();
-  alarmCount = 0;
-  function beep(){
-    if (!alarmCtx || alarmCount >= 8){ stopAlarmSound(); return; }
-    alarmCount++;
-    const t = alarmCtx.currentTime;
-    for (let i = 0; i < 3; i++){
-      const tt = t + i * 0.13;
-      [1,2].forEach(function(mult){
-        const o = alarmCtx.createOscillator();
-        const g = alarmCtx.createGain();
-        o.type = 'sine';
-        o.frequency.value = (mult === 1 ? 880 : 1760) * 1.5;
-        g.gain.setValueAtTime(0.0001, tt);
-        g.gain.exponentialRampToValueAtTime(mult === 1 ? 0.5 : 0.25, tt + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.12);
-        o.connect(g); g.connect(alarmCtx.destination);
-        o.start(tt); o.stop(tt + 0.15);
-      });
-    }
-  }
-  beep();
-  alarmInterval = setInterval(beep, 1000);
-}
-function stopAlarmSound(){
-  if (alarmInterval){ clearInterval(alarmInterval); alarmInterval = null; }
-}
-
 /* ═══ FIRE ALARM ═══ */
 function checkAndFire(){
   const now = Date.now();
@@ -1481,7 +1390,6 @@ function checkAndFire(){
 }
 
 async function fireAlarm(r){
-  currentAlarmId = r.id;
 
   // Nếu tab ẩn → system notification
   if (document.hidden){
@@ -1490,13 +1398,7 @@ async function fireAlarm(r){
       r.text || '',
       'alarm-' + r.id
     );
-    if (shown){
-      playAlarmSound();
-      if (navigator.vibrate){
-        try { navigator.vibrate([300,100,300,100,300,500,300,100,300,100,300]); } catch(e){}
-      }
-      return;
-    }
+    if (shown) return;
   }
 
   // Tab active → popup đỏ
@@ -1509,10 +1411,7 @@ async function fireAlarm(r){
   const mm = String(d.getMinutes()).padStart(2, '0');
   document.getElementById('ralarmTime').textContent = hh + ':' + mm + ' hôm nay';
   modal.classList.add('show');
-  playAlarmSound();
-  if (navigator.vibrate){
-    try { navigator.vibrate([300,100,300,100,300,500,300,100,300,100,300]); } catch(e){}
-  }
+
 }
 
 function escapeHtml(s){
@@ -1524,8 +1423,6 @@ function escapeHtml(s){
 window.closeReminderAlarm = function(){
   const modal = document.getElementById('reminderAlarm');
   if (modal) modal.classList.remove('show');
-  currentAlarmId = null;
-  stopAlarmSound();
   setTimeout(checkAndFire, 800);
 };
 
@@ -1553,9 +1450,6 @@ document.addEventListener('visibilitychange', function(){
 /* ═══ INIT UI ═══ */
 function initNotifUI(){
   updateNotifBtn();
-  ['click','touchstart','keydown'].forEach(function(ev){
-    document.addEventListener(ev, initAlarmAudio, { once: true, passive: true });
-  });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initNotifUI);
 else initNotifUI();

@@ -4,6 +4,7 @@
  */
 (function(){
 'use strict';
+if(window.dolphinLandingRankSnapshot)return;
 const config={apiKey:'AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ',authDomain:'dolphin-f6d67.firebaseapp.com',projectId:'dolphin-f6d67'};
 const profilePage=new URL('./dolphin-profile.html',document.currentScript?.src||location.href).href;
 let api=null, identity=null, rejection=false, uid='', initialized=false, connection=null;

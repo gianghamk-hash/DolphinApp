@@ -1,13 +1,57 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const http=require('node:http');
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'dolphin-guests.html'),'utf8');
 const part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
+const atlasPath='/assets/flags/atlas-v1.png';
+
+async function verifyOfflineFlagCache(browser){
+ let atlasRequests=0;
+ const server=http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://127.0.0.1');
+  if(url.pathname==='/flag-cache-test.html'){
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+   return res.end('<!doctype html><script src="/dolphin-country-data.js"></script><script src="/dolphin-guest-flags.js"></script>');
+  }
+  if(url.pathname===atlasPath)atlasRequests++;
+  const file=path.resolve(root,'.'+url.pathname);
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){
+   res.writeHead(404);return res.end();
+  }
+  const type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.png':'image/png'}[path.extname(file)];
+  if(type)res.setHeader('Content-Type',type);
+  fs.createReadStream(file).pipe(res);
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const context=await browser.newContext();
+ try{
+  const page=await context.newPage();
+  await page.goto('http://127.0.0.1:'+server.address().port+'/flag-cache-test.html');
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  assert.equal(atlasRequests,1,'The worker downloads all flags as one atlas');
+  await context.setOffline(true);
+  const dimensions=await page.evaluate(async pathname=>{
+   const response=await fetch(pathname+'?offline-test',{cache:'no-store'});
+   const url=URL.createObjectURL(await response.blob());
+   try{
+    const image=new Image();image.src=url;await image.decode();
+    return [image.naturalWidth,image.naturalHeight];
+   }finally{URL.revokeObjectURL(url);}
+  },atlasPath);
+  assert.deepEqual(dimensions,[576,448]);
+  assert.equal(atlasRequests,1,'Offline rendering serves the atlas from the service worker cache');
+ }finally{
+  await context.close();
+  await new Promise(resolve=>server.close(resolve));
+ }
+}
+
 async function verifyBookingPage(browser){
  const guestPage=await browser.newPage({viewport:{width:390,height:844}});
  const origin='http://127.0.0.1:8894';
  let csv=[
   ['1','DEMO-CONFIRMED','Demo','Khách mẫu A','2','Việt Nam','A1','Bungalow 401; 3 vé Lounge; 1 suất Chay Âu',''],
-  ['2','DEMO-REVIEW','Demo','Khách mẫu B','2','Việt Nam','A2','Bungalow 402 hoặc 2 vé Lounge',''],
+  ['2','DEMO-REVIEW','Demo','Khách mẫu B','2','Taiwann','A2','Bungalow 402 hoặc 2 vé Lounge',''],
   ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','A3','Hủy 2 vé Lounge','']
  ].map(row=>row.join(',')).join('\n');
  let sheetsOnline=true,requestsToAI=0;
@@ -27,11 +71,11 @@ async function verifyBookingPage(browser){
    return route.abort();
   }
   if(url.pathname==='/staff-id.js'){
-   return route.fulfill({contentType:'application/javascript',body:'window.DolphinStaffId={ready:async()=>{},get:()=>({employeeId:"DOL-0002",name:"Demo",verified:true}),summarizeGuestNotes(){window.aiCalls=(window.aiCalls||0)+1;throw Error("Unexpected model call")}}'});
+   return route.fulfill({contentType:'application/javascript',body:'window.DolphinStaffId={ready:async()=>{},get:()=>({employeeId:"DOL-0002",name:"Demo",verified:true}),summarizeGuestNotes(){window.aiCalls=(window.aiCalls||0)+1;throw Error("Unexpected model call")},resolveGuestNationalities(){window.aiCalls=(window.aiCalls||0)+1;throw Error("Unexpected nationality call")}}'});
   }
   const file=path.resolve(root,'.'+url.pathname);
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404});
-  const ext=path.extname(file),type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml'}[ext];
+  const ext=path.extname(file),type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'}[ext];
   return route.fulfill({path:file,...(type?{contentType:type+(ext==='.html'?'; charset=utf-8':'')}:{})});
  });
  await guestPage.goto(origin+'/dolphin-guests.html');
@@ -39,6 +83,7 @@ async function verifyBookingPage(browser){
  await guestPage.locator('#out .special-note-preview').first().waitFor();
  assert.match(await guestPage.locator('#out').textContent(),/Bungalow ×1 \(401\).*Lounge ×3.*Chay Âu ×1/s);
  assert.equal(await guestPage.locator('#guestNoteStatus').textContent(),'1 ghi chú cần kiểm tra');
+ assert.equal(await guestPage.locator('#out [data-guest-nationality=Taiwann] .guest-flag-unknown').count(),1);
  await guestPage.locator('#tabs [data-t=lg]').click();
  assert.equal(await guestPage.locator('#out [data-lounge-send]').count(),1);
  assert.match(await guestPage.locator('#out .service-review').textContent(),/DEMO-REVIEW/);
@@ -57,12 +102,25 @@ async function verifyBookingPage(browser){
  assert.equal(await guestPage.locator('#out [data-push]').isDisabled(),true);
  await guestPage.locator('#tabs [data-t=lg]').click();
  assert.equal(await guestPage.locator('#out [data-lounge-send]').isDisabled(),true);
+ await guestPage.getByRole('button',{name:'Cờ quốc tịch',exact:true}).click();
+ const flagDialog=guestPage.locator('#guestFlagLibrary');
+ assert.equal(await flagDialog.locator('#guestFlagLabel').inputValue(),'taiwann');
+ await flagDialog.locator('#guestFlagCountry').selectOption('tw');
+ await flagDialog.getByRole('button',{name:'Lưu cờ'}).click();
+ assert.match(await flagDialog.locator('#guestFlagLibraryStatus').textContent(),/Đã lưu cờ trên thiết bị/);
+ await flagDialog.getByRole('button',{name:'Đóng',exact:true}).click();
+ await guestPage.locator('#tabs [data-t=ov]').click();
+ assert.equal(await guestPage.locator('#out [data-guest-nationality=Taiwann] [data-flag-code=tw]').count(),1);
  assert.equal(await guestPage.evaluate(()=>window.aiCalls||0),0);
  assert.equal(requestsToAI,0);
  sheetsOnline=true;
  csv=csv.replace('Bungalow 401','Bungalow 403');
  await guestPage.clock.fastForward(65000);
  await guestPage.waitForFunction(()=>document.getElementById('upd').textContent.startsWith('Cập nhật '));
+ await guestPage.reload();
+ await guestPage.waitForFunction(()=>window.DolphinStaffAccess?.isAllowed());
+ await guestPage.locator('#out [data-guest-nationality=Taiwann] [data-flag-code=tw]').waitFor();
+ await guestPage.locator('#tabs [data-t=lg]').click();
  assert.equal(await guestPage.locator('#out [data-lounge-send]').isEnabled(),true);
  await guestPage.locator('#tabs [data-t=bg]').click();
  assert.equal(await guestPage.locator('#out select[data-pk]').inputValue(),'403');
@@ -77,7 +135,7 @@ async function verifyBookingPage(browser){
  const browser=await chromium.launch({headless:true});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
-  await page.setContent('<style>'+html.match(/<style>([\s\S]*?)<\/style>/)[1]+'</style><button id="assignTables"></button><section id="unassignedBookings"></section><main id="out"></main><section id="noteTest"></section>');
+  await page.setContent('<base href="https://flags.test/"><style>'+html.match(/<style>([\s\S]*?)<\/style>/)[1]+'</style><button id="assignTables"></button><section id="unassignedBookings"></section><main id="out"></main><section id="noteTest"></section>');
   await page.addScriptTag({path:path.join(root,'dolphin-guest-table-input.js')});
   await page.evaluate(()=>{
    window.$=id=>document.getElementById(id);window.esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -125,20 +183,18 @@ async function verifyBookingPage(browser){
   assert.deepEqual(classified,{keys:[],bung:1,lob:0,lounge:null});
   await page.addScriptTag({path:path.join(root,'dolphin-country-data.js')});
   await page.addScriptTag({path:path.join(root,'dolphin-guest-flags.js')});
-  await page.route('https://flags.test/assets/flags/**',route=>route.fulfill({contentType:'image/svg+xml',body:fs.readFileSync(path.join(root,'assets/flags',path.basename(route.request().url())))}));
-  await page.evaluate(()=>{
-   const base=document.createElement('base');base.href='https://flags.test/';document.head.appendChild(base);
-   document.getElementById('noteTest').innerHTML=DolphinGuestFlags.html('Đài Loan + Việt Nam');
-  });
-  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.guest-flag')).every(i=>i.complete&&i.naturalWidth>0));
+  await page.route('https://flags.test'+atlasPath,route=>route.fulfill({contentType:'image/png',path:path.join(root,'.'+atlasPath)}));
+  const atlas=page.waitForResponse(response=>response.url().endsWith(atlasPath)&&response.ok());
+  await page.evaluate(()=>document.getElementById('noteTest').innerHTML=DolphinGuestFlags.html('Đài Loan + Việt Nam'));
+  await atlas;
   assert.equal(await page.locator('.guest-flag').count(),2);
-  const flagBox=await page.locator('.guest-flag').first().boundingBox();assert.equal(flagBox.width,18);assert.equal(flagBox.height,14);
-  assert.equal(await page.locator('.guest-flag').first().getAttribute('alt'),'Cờ Đài Loan');
+  const flagBox=await page.locator('.guest-flag').first().boundingBox();
+  assert.equal(flagBox.width,18);assert.equal(flagBox.height,14);
+  assert.equal(await page.locator('.guest-flag').first().getAttribute('aria-label'),'Cờ Đài Loan');
   await page.addScriptTag({content:part('function nationalitySummary(A){','function viewOverview(L){')});
   await page.evaluate(()=>document.getElementById('noteTest').innerHTML=nationalitySummary({nationalities:{'Ả RẬP XÊ ÚT':2,'VIỆT NAM':6,'ĐÀI LOAN':1}}));
-  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.guest-flag')).every(i=>i.complete&&i.naturalWidth>0));
-  assert.equal(await page.locator('.nationality-summary img').count(),3);
-  assert.equal(await page.locator('.nationality-summary img[src$="sa.svg"]').count(),1);
+  assert.equal(await page.locator('.nationality-summary .guest-flag').count(),3);
+  assert.equal(await page.locator('.nationality-summary [data-flag-code=sa]').count(),1);
   assert.deepEqual((await page.locator('.nationality-summary dd').allTextContents()).sort(),['01','02','06']);
   await page.addScriptTag({path:path.join(root,'dolphin-guest-audit.js')});
   await page.evaluate(()=>DolphinGuestAudit.open([{code:'AUDIT-BKK',stt:'5',name:'Test',paxRaw:'bad',tbl:'',tb:[],dietNoteRaw:'<script>bad</script>'}],'15/11 · Sáng',b=>window.auditSelected=b.code));
@@ -160,6 +216,7 @@ async function verifyBookingPage(browser){
   await page.locator('#noteTest summary').click();
   assert(await page.locator('#noteTest .slot-note').isVisible());
   await verifyBookingPage(browser);
-  console.log('PASS: mobile booking notes, review and service counts, zero Gemini requests, and last loaded list remains visible offline.');
+  await verifyOfflineFlagCache(browser);
+  console.log('PASS: booking notes, zero Gemini requests, offline flags, learned alias persistence and retained offline list.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

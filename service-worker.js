@@ -10,6 +10,8 @@
 const BASE = new URL('./',self.location.href).pathname.replace(/\/$/,'');
 const CONFIG_URL = BASE + '/sw-config.json';
 const FALLBACK_CACHE = 'dolphin-fallback';
+const FLAG_CACHE = 'dolphin-flag-atlas-v1';
+const FLAG_ATLAS_URL = BASE + '/assets/flags/atlas-v1.png';
 
 let APP_VERSION = '0.0.0';
 let CACHE_NAME = FALLBACK_CACHE;
@@ -30,25 +32,8 @@ const CACHE_URLS = [
   BASE + '/dolphin-guests.html',
   BASE + '/dolphin-guest-audit.js?v=local-v1',
   BASE + '/dolphin-country-data.js?v=flags-v2',
-  BASE + '/dolphin-guest-flags.js?v=flags-v3',
-  BASE + '/assets/flags/sa.svg',
-  BASE + '/assets/flags/vn.svg',
-  BASE + '/assets/flags/tw.svg',
-  BASE + '/assets/flags/cn.svg',
-  BASE + '/assets/flags/kr.svg',
-  BASE + '/assets/flags/jp.svg',
-  BASE + '/assets/flags/in.svg',
-  BASE + '/assets/flags/id.svg',
-  BASE + '/assets/flags/us.svg',
-  BASE + '/assets/flags/gb.svg',
-  BASE + '/assets/flags/au.svg',
-  BASE + '/assets/flags/fr.svg',
-  BASE + '/assets/flags/de.svg',
-  BASE + '/assets/flags/ru.svg',
-  BASE + '/assets/flags/sg.svg',
-  BASE + '/assets/flags/my.svg',
-  BASE + '/assets/flags/th.svg',
-
+  BASE + '/staff-id.js?v=guest-offline-flags-v1',
+  BASE + '/dolphin-guest-flags.js?v=offline-flags-v1',
   BASE + '/dolphin-guest-note-summary.js?v=local-v1',
   BASE + '/dolphin-guest-table-input.js?v=range-v3',
   BASE + '/dolphin-guest-special-rules.js?v=fnb-notes-v1',
@@ -133,16 +118,32 @@ async function loadConfig(){
   }
 }
 
+async function flagAtlas(request = FLAG_ATLAS_URL) {
+  let cache;
+  try {
+    cache = await caches.open(FLAG_CACHE);
+    const saved = await cache.match(FLAG_ATLAS_URL);
+    if (saved) return saved;
+  } catch (error) { console.warn('[SW] Flag atlas cache unavailable:', error.message); }
+  const response = await fetch(request);
+  if (cache && response.ok) {
+    try { await cache.put(FLAG_ATLAS_URL, response.clone()); }
+    catch (error) { console.warn('[SW] Flag atlas cache unavailable:', error.message); }
+  }
+  return response;
+}
+
 self.addEventListener('install', event => {
   console.log('[SW] Installing...');
   event.waitUntil((async () => {
     await loadConfig();
     const cache = await caches.open(CACHE_NAME);
-    await Promise.allSettled(
-      CACHE_URLS.map(url => cache.add(url).catch(e =>
+    await Promise.allSettled([
+      ...CACHE_URLS.map(url => cache.add(url).catch(e =>
         console.warn('[SW] Failed to cache:', url, e.message)
-      ))
-    );
+      )),
+      flagAtlas()
+    ]);
     await self.skipWaiting();
   })());
 });
@@ -153,7 +154,7 @@ self.addEventListener('activate', event => {
     if (!configLoaded) await loadConfig();
     const keys = await caches.keys();
     await Promise.all(
-      keys.filter(k => k.startsWith('dolphin-') && k !== CACHE_NAME)
+      keys.filter(k => k.startsWith('dolphin-') && k !== CACHE_NAME && k !== FLAG_CACHE)
           .map(k => caches.delete(k))
     );
     await self.clients.claim();
@@ -167,6 +168,10 @@ self.addEventListener('fetch', event => {
 
   if (request.method !== 'GET') return;
   if (url.origin !== self.location.origin) return;
+  if (url.pathname === FLAG_ATLAS_URL) {
+    event.respondWith(flagAtlas(request));
+    return;
+  }
 
   // version/config: luôn lấy mới
   if (url.pathname.includes('version.json') ||

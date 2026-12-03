@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const modules={
  'staff-prestige':['staffAdjustOwnTestXP','staffGetMyProgress','staffGetPrestige','staffSetPersonalStyle','staffSetShowcase','staffSetOwnRankingVisibility'],
  'staff-profile':['staffUpdateMyProfile','staffRenameManager','staffGetAvatarDirectory'],
- 'staff-xp-actions':['staffRecordLiveAction','staffDeliverPendingXP']
+ 'staff-xp-actions':['staffRecordLiveAction']
 };
 const out=path.resolve('.firebase-staff-ascension/functions');
 fs.mkdirSync(out,{recursive:true});

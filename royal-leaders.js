@@ -141,30 +141,19 @@ css.textContent=`
  :is(#drl-level,#drl-revenue,#drl-work) .drl-name{font-size:11px}
 }
 `;document.head.appendChild(css);
-const rankSnapshots={revenue:null,work:null};
-function draw(type,data){
- if(type!=='revenue'&&type!=='work')return;
- rankSnapshots[type]=data||null;
- const entries=Array.isArray(data?.entries)?data.entries:[];
- const top=entries[0],el=document.getElementById('drl-'+type);
+function draw(type,top,ready){
+ const el=document.getElementById('drl-'+type);
  if(!el)return;
- // Staff ID wins; if the operational leaderboard only contains a name,
- // display cosmetics ONLY when that name uniquely resolves in the verified
- // staff directory. Never copy a different employee's premium cosmetics.
- const name=typeof top?.name==='string'?top.name:'';
- const employeeId=/^DOL-(?:[0-9]{4,6}|[A-F0-9]{10})$/.test(String(top?.employeeId||top?.staffId||''))?
-  String(top.employeeId||top.staffId):'';
- const profile=name?window.DolphinAvatars?.profile?.(name,employeeId):null;
- const actor=top?{...profile,name:profile?.name||name,avatar:profile?.avatar||'🐬'}:null;
- renderAppearance(type,actor);
+ renderAppearance(type,top);
  const score=$('drl-'+type+'-score');
- const amount=Number(top?.value);
+ const amount=Number(type==='revenue'?top?.rev:top?.points);
  score.textContent=top&&Number.isFinite(amount)?
   amount.toLocaleString('vi-VN',{maximumFractionDigits:type==='revenue'?0:2})+
   (type==='revenue'?' đ':' điểm'):'—';
- el.dataset.status=top?'ready':'empty';
+ el.dataset.status=top?'ready':ready?'empty':'loading';
+ if(!ready)$('drl-'+type+'-name').textContent='Đang tải…';
  el.setAttribute('aria-label','Top 1 '+(type==='revenue'?'Doanh thu':'Công việc')+
-  ': '+(top?(actor.name+', '+score.textContent):'chưa có dữ liệu'));
+  ': '+(top?(top.name+', '+score.textContent):'chưa có dữ liệu'));
 }
 
 const $=id=>document.getElementById(id);
@@ -205,10 +194,13 @@ function renderAppearance(type,leader){
  avatar.dataset.frame=safe('frame',valid?leader.selectedFrame:null,'none');
  avatar.dataset.avatarMotion=safe('avatarMotion',valid?leader.selectedAvatarMotion:null,'none');
  avatar.dataset.crewAura=safe('aura',valid?leader.selectedAura:null,'none');
+ avatar.dataset.crewTrail=safe('trail',valid?leader.selectedTrail:null,'none');
  $('drl-'+type+'-glyph').textContent=valid?String(leader.avatar||'🐬').slice(0,24):'🐬';
  const name=$('drl-'+type+'-name');
  name.textContent=valid?leader.name.trim().slice(0,120):'Chưa có dữ liệu';
  name.dataset.nameFx=safe('nameFx',valid?leader.selectedNameFx:null,'none');
+ name.classList.toggle('onflame',!!(valid&&leader.nameFlame&&name.dataset.nameFx==='none'));
+ name.classList.toggle('name-gradient',!!(valid&&leader.nameGradient&&name.dataset.nameFx==='none'));
  $('drl-'+type+'-name-wrap').dataset.crewTrail=safe('trail',valid?leader.selectedTrail:null,'none');
  const title=$('drl-'+type+'-title');
  title.textContent=valid?(titles[leader.selectedTitle]|| (type==='level'?String(leader.rank||'Dolphin Crew'):'')):'';
@@ -254,87 +246,22 @@ function ready(){
  banner.innerHTML=podium('revenue','TOP 1 DOANH THU')+podium('level','✦ TOP 1 LEVEL ✦')+podium('work','TOP 1 CÔNG VIỆC');
  const ann=document.getElementById('announcementBar');
  if(ann&&ann.parentNode)ann.parentNode.insertBefore(banner,ann);else landing.appendChild(banner);
- draw('revenue',null);draw('work',null);
- window.addEventListener('dolphin-avatars-updated',()=>{
-  // Rehydrate top sellers/workers when the verified Staff ID directory arrives
-  // or their equipped cosmetics change, without restarting ranking listeners.
-  draw('revenue',rankSnapshots.revenue);draw('work',rankSnapshots.work);
- });
- // The Landing already has DolphinPrestige; use its authoritative public
- // leaderboard directly. The invisible ranking frame only supplies the
- // Revenue/Work leader snapshots, never the Level leaderboard.
- function applyLevelBoard(board){
+ function applyBoard(board){
   levelBoardLoaded=!!board;
-  const top=Array.isArray(board?.leaderboard)?board.leaderboard[0]||null:null;
-  drawLevel(top);
+  drawLevel(board?.leaderboard?.[0]||null);
+  draw('revenue',board?.revenue?.[0]||null,!!board);
+  draw('work',board?.work?.[0]||null,!!board);
  }
- applyLevelBoard(window.DolphinPrestige?.getBoard?.()||null);
- window.addEventListener('dolphin-prestige-updated',event=>applyLevelBoard(event.detail));
+ applyBoard(window.DolphinPrestige?.getBoard?.()||null);
+ window.addEventListener('dolphin-prestige-updated',event=>applyBoard(event.detail));
  window.addEventListener('dolphin-prestige-status',event=>{
   if(event.detail?.scope==='board'&&event.detail.state==='error'&&!levelBoardLoaded){
-   $('drl-level-name').textContent='Chưa thể đồng bộ';
-   $('drl-level-title').textContent='Không tải được dữ liệu Level';
+   for(const type of ['level','revenue','work']){
+    $('drl-'+type+'-name').textContent='Chưa thể tải';
+    $('drl-'+type).dataset.status='error';
+   }
   }
  });
- const refreshMs=30*60*1000;
- const cacheKey='dolphin-landing-leaders-v2';
- let lastAttempt=0, displayedAt=0, frame=null, timeout=null;
- const directoryBox=document.getElementById('landing-directory-sync');
- function cached(){
-  try{return JSON.parse(localStorage.getItem(cacheKey)||'null');}catch(e){return null;}
- }
- function display(data){
-  if(displayedAt===data.updatedAt)return;
-  displayedAt=data.updatedAt;
-  draw('revenue',{entries:data.revenue?[data.revenue]:[]});
-  draw('work',{entries:data.work?[data.work]:[]});
- }
- function clearFrame(){
-  clearTimeout(timeout);frame?.remove();frame=null;
- }
- function refresh(){
-  if(!document.documentElement.classList.contains('dolphin-access-allowed')||
-     document.hidden||document.body.classList.contains('app-mode'))return;
-  const previous=cached(),now=Date.now();
-  if(previous)display(previous);
-  if(frame||now-lastAttempt<refreshMs||(previous&&now-previous.updatedAt<refreshMs))return;
-  lastAttempt=now;
-  frame=document.createElement('iframe');
-  frame.hidden=true;frame.title='Đồng bộ bảng xếp hạng';
-  frame.src='ranking/index.html?landingSnapshot=1';
-  landing.appendChild(frame);
-  timeout=setTimeout(clearFrame,45000);
- }
- window.addEventListener('message',event=>{
-  if(!frame||event.origin!==location.origin||event.source!==frame.contentWindow)return;
-  if(event.data?.type==='dolphin-landing-roster-needed'){
-   if(directoryBox)directoryBox.hidden=false;
-   clearFrame();
-   return;
-  }
-  if(event.data?.type!=='dolphin-landing-leaders')return;
-  const {revenue,work}=event.data;
-  const valid=entry=>entry===null||(entry&&typeof entry.name==='string'&&
-    Number.isFinite(entry.value)&&entry.value>0);
-  if(!valid(revenue)||!valid(work))return;
-  const next={revenue,work,updatedAt:Date.now()};
-  try{localStorage.setItem(cacheKey,JSON.stringify(next));}catch(e){}
-  display(next);
-  if(directoryBox)directoryBox.hidden=true;
-  clearFrame();
- });
- window.addEventListener('dolphin-staff-directory-updated',()=>{
-  if(directoryBox?.hidden===false){lastAttempt=0;refresh();}
- });
- window.addEventListener('storage',event=>{if(event.key===cacheKey)refresh();});
- window.addEventListener('pagehide',clearFrame);
- window.addEventListener('pageshow',refresh);
- document.addEventListener('visibilitychange',refresh);
- const observer=new MutationObserver(refresh);
- observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
- observer.observe(document.body,{attributes:true,attributeFilter:['class']});
- setInterval(refresh,60000);
- refresh();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
 })();

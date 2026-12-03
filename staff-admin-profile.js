@@ -121,8 +121,7 @@ async function applyVisibility(){
  try{
   if(!verifiedOwner())throw Error('Chỉ DOL-0001 có quyền.');
   await window.DolphinPrestige.call('staffSetOwnRankingVisibility',{visible});
-  feedback(visible?'Đã hiện DOL-0001 trên các bảng xếp hạng.':'Đã ẩn DOL-0001 khỏi các bảng xếp hạng.');
-  await window.DolphinPrestige.refresh();
+  feedback('Đã lưu. Thay đổi hiển thị sẽ áp dụng ở bản công bố lúc 12:00.');
  }catch(error){toggle.checked=!visible;feedback('Không lưu được: '+String(error.message||error));}
  finally{toggle.disabled=false;}
 }

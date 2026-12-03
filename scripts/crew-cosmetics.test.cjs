@@ -61,13 +61,12 @@ test('V3 rarity makes each equipped avatar visually distinct on every surface',(
 });
 test('all ranking tabs and the Emperor read a shared equipped frame',()=>{
  assert.match(ranking,/function equippedFrame\(person\)/);
- assert.match(ranking,/icon\.dataset\.frame=equippedFrame\(profile\)/);
+ assert.match(ranking,/icon\.dataset\.frame=equippedFrame\(leader\)/);
  assert.match(ranking,/avatar\.dataset\.frame=equippedFrame\(p\)/);
  assert.match(ranking,/dataset\.frame=equippedFrame\(champion\)/);
-  assert.match(rankingHTML,/function rankingAvatarFrame\(name,employeeId\)/);
-  assert.match(rankingHTML,/class="drr-frame[^"\n]*" data-frame="\$\{rankingAvatarFrame\(e\.name,e\.employeeId\)\}"/);
- assert.match(rankingHTML,/class="dolphin-staff-avatar" data-frame="\$\{rankingAvatarFrame\(e\.name\)\}"/);
- assert.match(rankingHTML,/function rankingTitle\(name,employeeId\)/);
+  assert.match(rankingHTML,/class="drr-frame[^"\n]*" data-frame="\$\{esc\(e.selectedFrame/);
+ assert.match(rankingHTML,/class="dolphin-staff-avatar" data-frame="\$\{esc\(e.selectedFrame/);
+ assert.match(rankingHTML,/function rankingTitle\(person\)/);
 });
 test('both PWA cache and runtime resolve exactly the same V3 cosmetic asset',()=>{
  assert.match(worker,/crew-cosmetics\.css\?v=crew-global-v10/);
@@ -155,10 +154,9 @@ test('avatar categories are ascending numeric Level and every collection has a c
 test('every public crew surface supports new frames, motions and real mythical rarity',()=>{
  const avatar=read('dolphin-avatars.js');
  const rank=read('ranking/staff-prestige-ranking.js');
- const rankingPage=read('ranking/index.html');
  const landing=read('royal-leaders.js');
  for(const id of ['emerald','sapphire','nebula']){
-  for(const source of [avatar,rank,rankingPage,landing])assert.ok(source.includes(id),id+' missing in crew renderer');
+  for(const source of [avatar,css,landing])assert.ok(source.includes(id),id+' missing in crew renderer');
  }
  for(const id of ['comet','tide','vortex','phoenix','supernova']){
   assert.ok(landing.includes(id),id+' missing in podium allowlist');

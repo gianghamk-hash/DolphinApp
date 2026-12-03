@@ -74,47 +74,49 @@ exports.staffManagerAdjustEmployee=onCall(opts,async req=>{
    kind:args.kind,amount:args.amount,week,weekStart,
    totalDeducted:saved.totalDeducted,requestId:args.requestId};
  }
- const ref=db.ref('staffRegistry/'+args.employeeId);
+ const existing=initial.managerScoreCorrections?.[args.requestId];
+ if(existing){
+  if(!receiptMatches(existing,args))throw new HttpsError('failed-precondition','Mã giao dịch đã được dùng cho điều chỉnh khác.');
+  return {saved:true,duplicate:true,pending:false,employeeId:args.employeeId,kind:args.kind,amount:args.amount,
+   before:existing.before,after:existing.after,requestId:args.requestId};
+ }
+ const before=Number(initial.xp)||0,after=correctedXP(before,args);
+ if(!allowedXP(after))throw new HttpsError('failed-precondition','Kiểm tra số XP hiện có và hạn mức.');
+ return require('./staff-xp-actions')._queueManagerCorrection({...event,employeeId:args.employeeId});
+});
+function correctedXP(before,args){return Number((before+(args.kind==='xp_add'?args.amount:-args.amount)).toFixed(2));}
+function allowedXP(value){return Number.isFinite(value)&&value>=0&&value<=engine.xpForLevel(60);}
+exports._settleXPAdjustment=async args=>{
+ const ref=getDatabase().ref('staffRegistry/'+args.employeeId);
  const result=await ref.transaction(current=>{
-  if(current===null)return null; // Force Firebase to fetch server state on cold cache.
-  if(!approved(current)||current.employeeId!==args.employeeId)return;
-  if(current.managerScoreCorrections?.[args.requestId])return;
-  const before=Number(current.xp)||0;
-  if(!Number.isFinite(before)||before<0)return;
-  const after=Number((before+(args.kind==='xp_add'?args.amount:-args.amount)).toFixed(2));
-  if(after<0||after>engine.xpForLevel(60)||!Number.isFinite(after))return;
-  const next={...current,xp:after,updatedAt:now,
-   managerScoreCorrections:{...current.managerScoreCorrections,
-    [args.requestId]:{...event,before,after}}};
-  // Retain historical levelPeak for audit only. Usable effects follow live XP.
-  next.levelPeak=Math.max(Number(current.levelPeak)||1,engine.levelForXP(after));
-  return engine.equipOnLevelUp(current,next);
+  if(current===null)return null;
+  if(!approved(current)||current.employeeId!==args.employeeId||current.managerScoreCorrections?.[args.requestId])return;
+  const before=Number(current.xp)||0,after=correctedXP(before,args),accepted=allowedXP(after);
+  const events={...current.managerScoreCorrections,
+   [args.requestId]:{requestId:args.requestId,kind:args.kind,amount:args.amount,reason:args.reason,
+    at:args.at,byUid:args.byUid,before,after:accepted?after:before,state:accepted?'credited':'rejected'}};
+  if(!accepted)return {...current,managerScoreCorrections:events};
+  return engine.equipOnLevelUp(current,{...current,xp:after,updatedAt:Date.now(),managerScoreCorrections:events,
+   levelPeak:Math.max(Number(current.levelPeak)||1,engine.levelForXP(after))});
  },undefined,false);
  const saved=result.committed?result.snapshot.val():(await ref.once('value')).val();
- const existing=saved?.managerScoreCorrections?.[args.requestId];
- if(!existing||!receiptMatches(existing,args))
-  throw new HttpsError('failed-precondition','Không lưu được XP. Kiểm tra số XP hiện có và hạn mức.');
- try{await require('./staff-prestige')._rebuildPrestige();}
- catch(e){console.warn('[Manager corrections] XP saved; public ranking refresh pending:',e.message);}
- return {saved:true,duplicate:!result.committed,employeeId:args.employeeId,
-  kind:args.kind,amount:args.amount,before:existing.before,after:existing.after,
-  currentLevel:engine.levelForXP(existing.after),
-  highestLevel:Math.max(engine.levelForXP(existing.after),Number(saved.levelPeak)||1),
-  requestId:args.requestId};
-});
+ if(!receiptMatches(saved?.managerScoreCorrections?.[args.requestId],args))throw Error('Không thể đồng bộ điều chỉnh XP.');
+ return {duplicate:!result.committed};
+};
 exports.staffManagerGetEmployeeAdjustments=onCall(opts,async req=>{
  await requireOwner(req);
  const employeeId=String(req.data?.employeeId||'').trim().toUpperCase();
  if(!ID.test(employeeId)||employeeId==='DOL-0001')throw new HttpsError('invalid-argument','Staff ID không hợp lệ.');
  const db=getDatabase(),profile=await employee(db,employeeId),{week}=mondayVN();
  const rev=(await db.ref('staffRevenueScoreAdjustments/'+week+'/'+employeeId).once('value')).val()||{};
+ const pending=await require('./staff-xp-actions')._pendingManagerCorrections(employeeId);
  const entries=v=>Object.values(v||{}).sort((a,b)=>b.at-a.at).slice(0,25)
-  .map(x=>({kind:x.kind,amount:x.amount,reason:x.reason,at:x.at,requestId:x.requestId,before:x.before,after:x.after}));
+  .map(x=>({kind:x.kind,amount:x.amount,reason:x.reason,at:x.at,requestId:x.requestId,before:x.before,after:x.after,state:x.state}));
  return {employeeId,name:profile.name,xp:Number(profile.xp)||0,
   currentLevel:engine.levelForXP(Math.max(0,Number(profile.xp)||0)),
   highestLevel:Math.max(engine.levelForXP(Math.max(0,Number(profile.xp)||0)),Number(profile.levelPeak)||1),week,
   totalDeducted:Number(rev.totalDeducted)||0,
-  xpHistory:entries(profile.managerScoreCorrections),revenueHistory:entries(rev.events)};
+  xpHistory:entries([...Object.values(profile.managerScoreCorrections||{}),...pending.filter(x=>!profile.managerScoreCorrections?.[x.requestId])]),revenueHistory:entries(rev.events)};
 });
 exports.staffGetPublicRevenueDeductions=onCall(opts,async req=>{
  if(!req.auth?.uid)throw new HttpsError('unauthenticated','Cần phiên Firebase Auth.');

@@ -23,7 +23,7 @@ function fixture(){
   set(p,next);return {committed:true,snapshot:snap(next)};
  }});
  class HttpsError extends Error{constructor(code,message){super(message);this.code=code}}
- const api={};let rebuilds=0;
+ const api={},pending=new Map();
  const ctx={exports:api,module:{exports:api},console,Date,Intl,Number,Object};
  ctx.require=name=>{
   if(name==='firebase-admin/database')return {getDatabase:()=>({ref})};
@@ -36,11 +36,21 @@ function fixture(){
     throw new HttpsError('permission-denied','Manager only');
    return uid;
   }};
-  if(name==='./staff-prestige')return {_rebuildPrestige:async()=>{rebuilds++}};
+  if(name==='./staff-xp-actions')return {
+   _queueManagerCorrection:async e=>{
+    const old=pending.get(e.requestId);
+    if(old&&(old.kind!==e.kind||old.amount!==e.amount||old.reason!==e.reason))throw new HttpsError('failed-precondition','Mismatch');
+    pending.set(e.requestId,e);return {saved:true,pending:true,duplicate:!!old};
+   },
+   _pendingManagerCorrections:async id=>[...pending.values()].filter(e=>e.employeeId===id).map(e=>({...e,state:'pending'}))
+  };
   throw Error('unexpected dependency '+name);
  };
  vm.runInNewContext(fs.readFileSync(__dirname+'/staff-manager-adjustments.js','utf8'),ctx);
- return {api,data,get,rebuilds:()=>rebuilds};
+ async function settle(){
+  for(const [id,e] of pending){await api._settleXPAdjustment(e);pending.delete(id);}
+ }
+ return {api,data,get,settle};
 }
 const request=(uid,data={})=>({auth:uid?{uid}:null,data});
 const input=(kind,amount,requestId='adjustment0000000001')=>({employeeId:'DOL-0002',kind,amount,reason:'Đối soát nghiệp vụ',requestId});
@@ -51,18 +61,19 @@ test('only verified DOL-0001 can adjust employee XP or weekly revenue score',asy
   await assert.rejects(()=>f.api.staffManagerGetEmployeeAdjustments(request(who,{employeeId:'DOL-0002'})));
  }
  assert.equal(f.data.staffRegistry['DOL-0002'].xp,4000);
- assert.equal(f.rebuilds(),0);
+
 });
 test('XP add/deduct is atomic, idempotent, and leaves historical levelPeak untouched',async()=>{
  const f=fixture(),first=input('xp_add',400,'adjustment0000000002');
  const add=await f.api.staffManagerAdjustEmployee(request('manager',first));
- assert.equal(add.before,4000);assert.equal(add.after,4400);
+ assert.equal(add.pending,true);assert.equal(f.data.staffRegistry['DOL-0002'].xp,4000);
  assert.equal((await f.api.staffManagerAdjustEmployee(request('manager',first))).duplicate,true);
+ await f.settle();
  assert.equal(f.data.staffRegistry['DOL-0002'].xp,4400);
  const debit=await f.api.staffManagerAdjustEmployee(request('manager',input('xp_deduct',1500,'adjustment0000000003')));
- assert.equal(debit.after,2900);
+ assert.equal(debit.pending,true);await f.settle();
  assert.equal(f.data.staffRegistry['DOL-0002'].levelPeak,5);
- assert.equal(f.rebuilds(),3);
+
  const audit=await f.api.staffManagerGetEmployeeAdjustments(request('manager',{employeeId:'DOL-0002'}));
  assert.equal(audit.xp,2900);
  assert.equal(audit.xpHistory.length,2);
@@ -73,7 +84,7 @@ test('negative XP and mismatched replay payloads fail without modifying balance'
  await assert.rejects(()=>f.api.staffManagerAdjustEmployee(request('manager',input('xp_deduct',5000))),e=>e.code==='failed-precondition');
  await f.api.staffManagerAdjustEmployee(request('manager',input('xp_add',100)));
  await assert.rejects(()=>f.api.staffManagerAdjustEmployee(request('manager',input('xp_add',200))),e=>e.code==='failed-precondition');
- assert.equal(f.data.staffRegistry['DOL-0002'].xp,4100);
+ await f.settle();assert.equal(f.data.staffRegistry['DOL-0002'].xp,4100);
 });
 test('weekly revenue deduction is published by Staff ID, without mutating actual sale',async()=>{
  const f=fixture(),original=structuredClone(f.data.lounge_tables);
@@ -110,13 +121,13 @@ test('Manager deduction to exactly zero produces Level 1 without creating a clon
  const f=fixture();
  f.data.staffRegistry['DOL-0002']={...f.data.staffRegistry['DOL-0002'],name:'Linh hihi',xp:750000,levelPeak:54,selectedFrame:'gold'};
  const first=await f.api.staffManagerAdjustEmployee(request('manager',input('xp_deduct',750000,'deduction-full-0001')));
- assert.equal(first.after,0);assert.equal(first.currentLevel,1);assert.equal(first.highestLevel,54);
+ assert.equal(first.pending,true);await f.settle();
  assert.equal(f.data.staffRegistry['DOL-0002'].levelPeak,54);
  assert.equal(f.data.staffRegistry['DOL-0002'].selectedFrame,'none');
  assert.equal(f.data.staffRegistry['DOL-0002'].autoStyleLevel,1);
  assert.equal(Object.keys(f.data.staffRegistry).length,4);
  const copy=await f.api.staffManagerAdjustEmployee(request('manager',input('xp_deduct',750000,'deduction-full-0001')));
- assert.equal(copy.duplicate,true);assert.equal(copy.currentLevel,1);
+ assert.equal(copy.duplicate,true);assert.equal(copy.after,0);
  assert.equal(f.data.staffRegistry['DOL-0002'].xp,0);
  const details=await f.api.staffManagerGetEmployeeAdjustments(request('manager',{employeeId:'DOL-0002'}));
  assert.equal(details.currentLevel,1);assert.equal(details.highestLevel,54);
@@ -133,14 +144,15 @@ test('Manager -XP locks Guardian and FX and subsequent +XP restores eligible aut
  });
  const deduction=e.xpForLevel(20)-4102; // Manager amounts are integers; fractional XP balance remains
  const debit=await f.api.staffManagerAdjustEmployee(request('manager',input('xp_deduct',deduction,'manager-downcase-01')));
- assert.equal(debit.after,4102.5);assert.equal(debit.currentLevel,2);
+ assert.equal(debit.pending,true);await f.settle();
  let updated=f.data.staffRegistry['DOL-0002'];
+ assert.equal(updated.xp,4102.5);
  assert.equal(updated.selectedTitle,'none');assert.equal(updated.selectedFrame,'none');
  assert.equal(updated.selectedAura,'none');assert.equal(updated.selectedNameFx,'none');
  assert.equal(updated.personalTheme,'dark');assert.equal(updated.nameFlame,false);
  assert.equal(updated.autoStyleLevel,2);
  const restore=await f.api.staffManagerAdjustEmployee(request('manager',input('xp_add',deduction,'manager-relevel-02')));
- assert.equal(restore.currentLevel,20);
+ assert.equal(restore.pending,true);await f.settle();
  updated=f.data.staffRegistry['DOL-0002'];
  assert.equal(updated.selectedTitle,'guardian');
  assert.equal(updated.selectedFrame,'emerald');

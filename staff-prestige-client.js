@@ -1,11 +1,13 @@
 /* Dolphin Staff Prestige: public champion card, private progress and profile perks. */
 (function(){
 'use strict';
-if(window.dolphinLandingRankSnapshot)return;
-let api=null,me=null,publicBoard=null,refreshing=false,signalUnsubscribe=null,boardRequest=null;
+let api=null,connection=null,me=null,publicBoard=null,boardRequest=null,mineRequest=null;
+let timer=null,retriedDay='',attemptedDay='',retryAt=0,activeEmployeeId='';
 const statuses={};
-const rankingBoardRefreshMs=30*60*1000;
-let publicBoardLoadedAt=0;
+const boardCacheKey='dolphin-daily-rankings-v1';
+const dayMs=86400000;
+const offsetToNoon=5*3600000; // 12:00 Vietnam is 05:00 UTC.
+const publicationDay=now=>new Date(now-offsetToNoon).toISOString().slice(0,10);
 function status(scope,state,message=''){
  statuses[scope]={scope,state,message};
  window.dispatchEvent(new CustomEvent('dolphin-prestige-status',{detail:statuses[scope]}));
@@ -18,7 +20,7 @@ function failed(scope,error){
  console.warn('[Prestige] chưa lấy được dữ liệu',error.message);
  status(scope,'error','Chưa tải được dữ liệu từ máy chủ. Vui lòng thử lại sau.');
 }
-async function connect(){
+async function openConnection(){
  if(api)return api;
  // Share Staff ID auth state, never independently mint a second anonymous UID.
  if(window.DolphinStaffId?.ready)await window.DolphinStaffId.ready();
@@ -32,6 +34,10 @@ async function connect(){
  if(!auth.currentUser)await au.signInAnonymously(auth);
  const functions=fn.getFunctions(app,'asia-southeast1');api=(name,payload)=>fn.httpsCallable(functions,name)(payload||{}).then(r=>r.data);return api;
 }
+function connect(){
+ if(!connection)connection=bounded(openConnection()).finally(()=>{connection=null;});
+ return connection;
+}
 function injectStyle(){
  if(document.getElementById('prestige-style'))return;
  const style=document.createElement('style');style.id='prestige-style';
@@ -42,85 +48,108 @@ function injectStyle(){
 @media(prefers-reduced-motion:reduce){.onflame{animation:none}}
 `;document.head.appendChild(style);
 }
-function loadBoard(connection){
- const needsRoster=!!(document.getElementById('landing')||document.getElementById('week-range'));
+function adoptBoard(board){
+ if(!board||publicBoard===board)return;
+ if(publicBoard?.publicationDay&&(!board.publicationDay||publicBoard.publicationDay>board.publicationDay))return;
+ publicBoard=board;
+ window.dispatchEvent(new CustomEvent('dolphin-prestige-updated',{detail:board}));
+ status('board','ready');
+}
+function cachedBoard(){
+ try{return JSON.parse(localStorage.getItem(boardCacheKey)||'null');}catch(_){return null;}
+}
+function loadBoard({force=false}={}){
  if(boardRequest)return boardRequest;
- if(needsRoster&&publicBoard&&Date.now()-publicBoardLoadedAt<rankingBoardRefreshMs)return Promise.resolve(publicBoard);
+ const day=publicationDay(Date.now()),cached=cachedBoard();
+ if(cached?.publicationDay&&cached.publicationDay!==publicBoard?.publicationDay)adoptBoard(cached);
+ if(publicBoard?.publicationDay===day||(!force&&attemptedDay===day))return Promise.resolve(publicBoard);
+ attemptedDay=day;
+ retryAt=Date.now()+120000;
  status('board','loading');
  boardRequest=(async()=>{
   try{
-   const call=await (connection||bounded(connect()));
-   publicBoard=await bounded(call('staffGetPrestige',{includeRankingRoster:needsRoster}));
-   publicBoardLoadedAt=Date.now();
-   window.dispatchEvent(new CustomEvent('dolphin-prestige-updated',{detail:publicBoard}));
-   status('board','ready');
+   const call=await connect();
+   const board=await bounded(call('staffGetPrestige'));
+   if(board?.publicationDay){
+    try{localStorage.setItem(boardCacheKey,JSON.stringify(board));}catch(_){}
+   }
+   adoptBoard(board);
   }catch(e){failed('board',e);}
   finally{boardRequest=null;}
   return publicBoard;
  })();
  return boardRequest;
 }
-async function refresh(){
- if(refreshing||document.hidden)return;refreshing=true;
- const connection=bounded(connect());
- const board=loadBoard(connection);
- status('mine','loading');
- try{
-   const call=await connection;
-   if(!window.DolphinStaffId?.get()?.employeeId){
-    me=null;window.dispatchEvent(new CustomEvent('dolphin-my-progress-updated',{detail:null}));
-    status('mine','unlinked','Đăng ký hoặc liên kết hồ sơ nhân viên để xem XP.');return;
-   }
-   me=await bounded(call('staffGetMyProgress'));
-   if(me.personalTheme&&localStorage.getItem('dolphin_personal_theme')!==me.personalTheme){
+function setMine(value){
+ me=value;
+ if(me?.personalTheme){
+  try{
+   if(localStorage.getItem('dolphin_personal_theme')!==me.personalTheme){
     localStorage.setItem('dolphin_personal_theme',me.personalTheme);
     window.ThemeSystem?.setTheme(me.personalTheme);
    }
-   window.dispatchEvent(new CustomEvent('dolphin-my-progress-updated',{detail:me}));
-   status('mine','ready');
- }catch(e){failed('mine',e);}
- finally{await board;refreshing=false;}
+  }catch(_){}
+ }
+ window.dispatchEvent(new CustomEvent('dolphin-my-progress-updated',{detail:me}));
+ status('mine',me?'ready':activeEmployeeId?'idle':'unlinked',
+  activeEmployeeId?'XP được chốt lúc 00:00. Bấm Tải XP để xem.':'Liên kết hồ sơ nhân viên để xem XP.');
 }
-window.DolphinPrestige={refresh,loadBoard:()=>loadBoard(),getBoard:()=>publicBoard,getMine:()=>me,getStatus:()=>statuses,call:async(name,data)=>(await connect())(name,data)};
-async function subscribeProfileSignal(){
- if(!/dolphin-profile\.html$|\/ranking\/(?:index\.html)?$/.test(location.pathname))return;
- try{
-  await connect();
-  const [fb,fs]=await Promise.all([
-   import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
-   import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')]);
-  const app=fb.getApp('staff-identity-app');
-  let last=null;
-  signalUnsubscribe=fs.onSnapshot(fs.doc(fs.getFirestore(app),'staff_xp_updates','public'),snap=>{
-   const next=Number(snap.data()?.updatedAt||0);
-   if(last===null){last=next;return;}
-   if(next&&next!==last){last=next;refresh();}
-  },e=>console.warn('[Prestige] Live signal unavailable; periodic refresh remains active.',e.code||e.message));
- }catch(e){console.warn('[Prestige] Live subscription unavailable:',e.message);}
+async function refresh(){
+ if(mineRequest)return mineRequest;
+ const employeeId=window.DolphinStaffId?.get()?.employeeId;
+ activeEmployeeId=employeeId||'';
+ if(!employeeId){setMine(null);return;}
+ status('mine','loading');
+ mineRequest=(async()=>{
+  try{
+   const call=await connect(),progress=await bounded(call('staffGetMyProgress'));
+   if(window.DolphinStaffId?.get()?.employeeId===employeeId&&progress?.employeeId===employeeId)setMine(progress);
+  }catch(e){if(activeEmployeeId===employeeId)failed('mine',e);}
+  finally{mineRequest=null;}
+ })();
+ return mineRequest;
 }
-
-async function refreshMyXP(){
- const btn=document.getElementById('staff-xp-reconcile'),label=document.getElementById('staff-xp-status');
- if(btn?.disabled)return;
- if(btn){btn.disabled=true;btn.textContent='Đang làm mới XP…';}
- if(label)label.textContent='Đang tải XP đã được máy chủ xác nhận…';
- try{
-  await refresh();
-  const state=statuses.mine;
-  if(label)label.textContent=state?.state==='ready'
-   ?'Đã cập nhật XP từ hồ sơ đã xác minh. XP chỉ phát sinh qua thao tác nghiệp vụ trên máy chủ.'
-   :'Chưa tải được XP. Vui lòng kiểm tra kết nối và Staff ID.';
- }finally{if(btn){btn.disabled=false;btn.textContent='Làm mới XP ↻';}}
+window.DolphinPrestige={refresh,loadBoard,setMine,getBoard:()=>publicBoard,getMine:()=>me,getStatus:()=>statuses,
+ call:async(name,data)=>(await connect())(name,data)};
+function refreshMineButton(){
+ const btn=document.getElementById('staff-xp-reconcile');
+ if(!btn||btn.disabled)return;
+ btn.disabled=true;btn.textContent='Đang tải XP…';
+ void refresh().finally(()=>{btn.disabled=false;btn.textContent='Tải XP ↻';});
+}
+function synchronizeBoard(){
+ clearTimeout(timer);
+ if(document.hidden)return;
+ const now=Date.now(),day=publicationDay(now);
+ const next=Date.parse(day+'T05:00:00Z')+dayMs;
+ const canRetry=!boardRequest&&attemptedDay===day&&retriedDay!==day&&publicBoard?.publicationDay!==day&&now>=retryAt;
+ if(canRetry)retriedDay=day;
+ void loadBoard({force:canRetry}).then(()=>{
+  if(document.hidden)return;
+  const retry=publicBoard?.publicationDay!==day&&retriedDay!==day;
+  clearTimeout(timer);
+  timer=setTimeout(synchronizeBoard,Math.max(1000,(retry?retryAt:next+1000)-Date.now()));
+ });
 }
 function start(){
- injectStyle();refresh();subscribeProfileSignal();
- document.getElementById('staff-xp-reconcile')?.addEventListener('click',()=>void refreshMyXP());
- // A realtime notification updates visible profiles; two-minute polling is the fallback.
- setInterval(refresh,120000);
- window.addEventListener('dolphin-staff-id-changed',refresh);
- window.addEventListener('focus',refresh);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
- window.addEventListener('pagehide',()=>{signalUnsubscribe?.();signalUnsubscribe=null;});
+ injectStyle();
+ document.getElementById('staff-xp-reconcile')?.addEventListener('click',refreshMineButton);
+ const resetMine=()=>{
+  const id=window.DolphinStaffId?.get()?.employeeId||'';
+  if(id===activeEmployeeId)return;
+  activeEmployeeId=id;
+  setMine(null);
+ };
+ window.addEventListener('dolphin-staff-id-changed',resetMine);
+ resetMine();
+ if(!document.getElementById('landing')&&!document.getElementById('week-range'))return;
+ document.addEventListener('visibilitychange',synchronizeBoard);
+ window.addEventListener('pageshow',synchronizeBoard);
+ window.addEventListener('pagehide',()=>clearTimeout(timer));
+ window.addEventListener('storage',event=>{
+  if(event.key===boardCacheKey)adoptBoard(cachedBoard());
+ });
+ synchronizeBoard();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

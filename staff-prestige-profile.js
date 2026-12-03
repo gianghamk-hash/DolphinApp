@@ -234,7 +234,8 @@ function renderMine(){
  if(!mine){
   $('staff-level-tag').textContent='LEVEL —';$('staff-next-level').textContent='XP được lưu theo Staff ID';
   $('staff-xp-fill').style.width='0%';$('staff-xp-track').setAttribute('aria-valuenow','0');
-  $('staff-next-reward').textContent='🎁 Đang tải các mốc thưởng…';
+  $('staff-xp-summary').textContent='Bấm Tải XP để xem tiến độ.';
+  $('staff-next-reward').textContent='🎁 Mốc thưởng theo cấp độ';
  }else{
   $('staff-level-tag').textContent='LEVEL '+mine.level;
   $('staff-xp-summary').textContent=mine.rank+' · '+fmt(mine.xp)+' XP hiện tại';
@@ -274,7 +275,7 @@ async function adminTestXP(action,amount){
    ?'Đã đặt lại XP về 0, Level 1. Bạn có thể bắt đầu thử lại.'
    :(action==='level'?'Đã chuyển đến Level '+mine.level:'Đã cộng XP thử nghiệm')+'. Hiện tại: '+fmt(mine.xp)+' XP · Lv.'+mine.level;
   renderMine();renderAdminSandbox();
-  await window.DolphinPrestige.refresh();
+  window.DolphinPrestige.setMine(mine);
  }catch(e){
   $('admin-test-xp-result').textContent='Không lưu được XP thử nghiệm: '+String(e.message||e.code||e);
  }finally{buttons.forEach(b=>b.disabled=false);}
@@ -282,9 +283,9 @@ async function adminTestXP(action,amount){
 function showStatus(){
  const states=window.DolphinPrestige?.getStatus?.()||{},errors=Object.values(states).filter(x=>x.state==='error');
  $('staff-xp-retry').hidden=!errors.length;$('staff-xp-retry').disabled=Object.values(states).some(x=>x.state==='loading');
- $('staff-xp-status').textContent=errors.length?'Chưa cập nhật được dữ liệu. Vui lòng thử lại.':'';
+ $('staff-xp-status').textContent=errors.length?'Chưa cập nhật được dữ liệu. Vui lòng thử lại.':'XP chốt lúc 00:00 · Bảng xếp hạng công bố lúc 12:00 (giờ Việt Nam).';
  const personal=states.mine;
- if(personal?.state==='error'||personal?.state==='unlinked')$('staff-xp-summary').textContent=personal.message;
+ if(['error','unlinked','idle'].includes(personal?.state))$('staff-xp-summary').textContent=personal.message;
  $('staff-save-style').disabled=!mine||personal?.state!=='ready';
  $('staff-flame-check').disabled=!mine||unlockedLevel()<3||personal?.state!=='ready';
 }
@@ -302,6 +303,7 @@ async function save(){
    selectedTrail:$('staff-trail-select').value,selectedCardFx:$('staff-cardFx-select').value
   });
   mine.testAdmin=wasTester;
+  window.DolphinPrestige.setMine(mine);
   try{localStorage.setItem('dolphin_personal_theme',mine.personalTheme);}catch(_){}
   window.ThemeSystem?.setTheme(mine.personalTheme);$('staff-style-info').textContent='Đã lưu giao diện theo Staff ID.';renderMine();
  }catch(e){$('staff-style-info').textContent='Không lưu được: '+e.message;}finally{btn.disabled=false;}
@@ -309,7 +311,11 @@ async function save(){
 function init(){
  mine=window.DolphinPrestige?.getMine()||null;
  initEffectLibrary();
- $('staff-save-style').onclick=save;$('staff-xp-retry').onclick=()=>window.DolphinPrestige?.refresh();
+ $('staff-save-style').onclick=save;$('staff-xp-retry').onclick=()=>{
+  const prestige=window.DolphinPrestige,status=prestige?.getStatus();
+  if(status?.board?.state==='error')void prestige.loadBoard({force:true});
+  if(status?.mine?.state==='error')void prestige.refresh();
+ };
  document.querySelectorAll('[data-admin-test-add]').forEach(button=>{
   button.addEventListener('click',()=>void adminTestXP('add',Number(button.dataset.adminTestAdd)));
  });

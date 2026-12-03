@@ -28,7 +28,7 @@ const CACHE_URLS = [
   BASE + '/',
   BASE + '/index.html',
   BASE + '/dolphin-guests.html',
-  BASE + '/dolphin-guest-audit.js?v=1',
+  BASE + '/dolphin-guest-audit.js?v=local-v1',
   BASE + '/dolphin-country-data.js?v=flags-v2',
   BASE + '/dolphin-guest-flags.js?v=flags-v2',
   BASE + '/assets/flags/sa.svg',
@@ -49,7 +49,7 @@ const CACHE_URLS = [
   BASE + '/assets/flags/my.svg',
   BASE + '/assets/flags/th.svg',
 
-  BASE + '/dolphin-guest-note-summary.js?v=ai-v6',
+  BASE + '/dolphin-guest-note-summary.js?v=local-v1',
   BASE + '/dolphin-guest-table-input.js?v=range-v3',
   BASE + '/dolphin-guest-special-rules.js?v=fnb-notes-v1',
   BASE + '/dolphin-table-signs.js?v=word-print-20261114',

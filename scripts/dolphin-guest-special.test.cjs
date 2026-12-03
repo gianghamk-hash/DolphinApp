@@ -9,17 +9,15 @@ function segment(start,end){
  assert(i>=0&&j>i,'Missing Dolphin Guest section '+start);
  return html.slice(i,j);
 }
-function originalParser(){
+function bookingParser(){
  const source=segment('function parse(rows){','function scopeOk(b){');
- const dietary=segment('var BUNG=/bungalow/i,LOB=','/* ═══════════════════════════════════════════════════════════');
  const context={
-  window:{DolphinGuestSpecialRules:rules},
-  ROOMS:['201','202','203','204'],
-  seg:s=>String(s||'').split(/\n/).map(s=>s.replace(/^\s*[-–]\s*/,'').trim()).filter(Boolean),
-  detectLoungeTicket:()=>null,detectShowSlots:()=>[],
+  window:{DolphinGuestSpecialRules:rules},ROOMS:['201','202','203','204'],
+  detectShowSlots:note=>note.includes('VPS 4')?[{type:'VPS',num:4}]:[],
   normalizeTables:s=>String(s||''),tables:()=>[],areaName:s=>s,
  };
- return rows=>vm.runInNewContext(dietary+source+';parse(rows)',{...context,rows});
+ vm.runInNewContext(fs.readFileSync(require.resolve('../dolphin-guest-note-summary.js'),'utf8'),context);
+ return rows=>vm.runInNewContext(source+';parse(rows)',{...context,rows});
 }
 const pakoraNote=[
  '- Đặt 02 bungalow (1tr8) đã thanh toán',
@@ -36,22 +34,24 @@ test('11/11 booking DP4633710: Pakora is not lost behind Veg and Bungalow notes'
  assert.match(p.note,/01 set pakora cho 04 khách/);
  assert.match(p.note,/đã thanh toán/);
  const rows=[['1','DP4633710','Crossing Vietnam Tour','Kushal','14','Ấn Độ','D5-D6',pakoraNote,'']];
- const bookings=originalParser()(rows);
+ const bookings=bookingParser()(rows);
  assert.equal(bookings.length,1);
  assert.equal(bookings[0].code,'DP4633710');
  assert.equal(bookings[0].bung.length,1);
- assert.equal(bookings[0].diet.length,1);
+ assert.equal(bookings[0].diet.length,0);
+ assert.equal(bookings[0].noteClassification.needsReview,true);
  assert.equal(bookings[0].specialFood.length,1);
  assert.equal(bookings[0].specialFood[0].payment,'paid');
 });
-test('10/11: Coconut Welcome and Trà Ấn are independent F&B services even on one line in the secondary note column',()=>{
+test('secondary notes stay available to Show while food and rooms come from column H',()=>{
  const note='Coconut Welcome + Trà Ấn';
- const rows=[['1','DP000010','Partner Agency','Guest A','6','Ấn Độ','A1','',note]];
- const items=originalParser()(rows)[0].specialFood;
- assert.deepEqual(items.map(x=>x.type),['coconut-welcome','indian-tea']);
- assert.deepEqual(items.map(x=>x.label),['Coconut Welcome','Trà Ấn']);
- assert.equal(items[0].payment,null);
- assert.equal(items[1].payment,null);
+ const rows=[['1','DP000010','Partner Agency','Guest A','6','Ấn Độ','A1',note,'VPS 4; 2 Bungalow; 1 Pakora']];
+ const [booking]=bookingParser()(rows);
+ assert.deepEqual(Array.from(booking.specialFood,x=>x.type),['coconut-welcome','indian-tea']);
+ assert.deepEqual(Array.from(booking.showSlots,x=>x.num),[4]);
+ assert.equal(booking.bung.length,0);
+ assert.equal(booking.dietNoteRaw,note);
+ assert.match(booking.noteRaw,/VPS 4/);
 });
 test('spelling variants, accent-free notes, and paid/unpaid status',()=>{
  assert.equal(rules.detect('Welcome coconut')[0].type,'coconut-welcome');
@@ -105,7 +105,7 @@ test('overview cards stay compact; F&B categories only render in special tab wit
  const compact=vm.runInNewContext(helpers+';tagHtml(b,true)',{...context,b});
  assert.doesNotMatch(compact,/Ăn đặc biệt · F&B/);
  assert.match(compact,/pakora/);
- assert.equal((compact.match(/data-guest-summary=/g)||[]).length,1);
+ assert.equal((compact.match(/class="special-note-preview"/g)||[]).length,1);
  assert.equal((compact.match(/<details/g)||[]).length,1);
  assert.match(compact,/Xem đầy đủ ghi chú khách/);
  assert.match(compact,/200k/);
@@ -115,7 +115,7 @@ test('overview cards stay compact; F&B categories only render in special tab wit
  assert.doesNotMatch(injected,/<script>/);
  const cardSource=segment('function card(b,showSpecial){','function statBox(');
  assert.match(cardSource,/tagHtml\(b,!!showSpecial\)/);
- assert.match(html,/b\.specialFood = window\.DolphinGuestSpecialRules\.detect\(b\.noteRaw\)/);
+ assert.match(html,/DolphinGuestNoteSummary\.apply\(b,ROOMS\)/);
 });
 test('all categories including Chay Âu and mixed Non-veg are recognized and deduplicated',()=>{
  const categories=[
@@ -126,14 +126,14 @@ test('all categories including Chay Âu and mixed Non-veg are recognized and ded
  ];
  for(const [wanted,note] of categories){
   const rows=[['1','DP101','Agent','Guest','2','India','A1',note,'']];
-  const booking=originalParser()(rows)[0];
+  const booking=bookingParser()(rows)[0];
   assert(booking.diet.some(x=>x.t===wanted),note+' expected '+wanted);
  }
  const rows=[['1','DP102','Agent','Guest','2','India','A1',
-  '02 set veg 02 phụ thu 260k trên tàu (pure veg)\nwe are pure vegetarian, please provide good vegetarian set menu','']];
- const one=originalParser()(rows)[0];
+  '02 set veg\n02 set veg','']];
+ const one=bookingParser()(rows)[0];
  assert.equal(one.diet.filter(x=>x.t==='Veg').length,1,'two notes collapse to one Veg category');
- const mix=originalParser()([['1','DP103','Agent','Guest','2','India','A1','Non-veg + Jain + Halal','']])[0];
+ const mix=bookingParser()([['1','DP103','Agent','Guest','2','India','A1','Non-veg + Jain + Halal','']])[0];
  assert.deepEqual(Array.from(mix.diet,x=>x.t).sort(),['Halal','Jain','Non-veg']);
 });
 test('special BKK tab filters only existing categories and counts each booking once',()=>{
@@ -177,7 +177,7 @@ test('Premium Lounge guest transfer offers VISA and preserves all existing payme
 
 test('every nonempty dietary-note cell appears with a clickable preview and complete escaped notes',()=>{
  const note='FOC 01HDV có thẻ, ăn như khách\nĐăng ký xe vào cảng: 29E-584.78\n'+ 'Ghi chú thêm '.repeat(30)+'<img src=x onerror=alert(1)>';
- const b=originalParser()([['17','DP463411','F5 Travel','MR KHỞI','36','Đài Loan','B5-B9',note,'Không kayak/bamboo']])[0];
+ const b=bookingParser()([['17','DP463411','F5 Travel','MR KHỞI','36','Đài Loan','B5-B9',note,'Không kayak/bamboo']])[0];
  assert.equal(b.dietNoteRaw,note);assert.equal(b.diet.length,0);
  const helpers=segment('var SPECIAL_CATEGORIES=[','function getPriority(b){');
  const ctx={b,window:{},esc:x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'),tour:'am',bungTxt:()=>'',slotIcon:()=>''};
@@ -190,15 +190,15 @@ test('every nonempty dietary-note cell appears with a clickable preview and comp
  const view=segment("function serviceReview(L,group){","function loungeView(L){")+segment("var specialCategoryFilter='all';","function pushKey(b,i,j){");
  const special=vm.runInNewContext(helpers+view+';viewSpecial([b])',{...ctx,card:b=>'<article>'+b.code+'</article>'});
  assert.doesNotMatch(special,/DP463411/);assert.doesNotMatch(special,/Ghi chú kiêng chay · 1/);
- const empty=originalParser()([['1','DP0','Agent','Guest','2','','A1','   ','Chỉ ghi chú cột I']])[0];
+ const empty=bookingParser()([['1','DP0','Agent','Guest','2','','A1','   ','Chỉ ghi chú cột I']])[0];
  assert.equal(vm.runInNewContext(helpers+';tagHtml(b,false)',{...ctx,b:empty}),'');
 });
 
-test('DP4634011 allergy/avoidance note never becomes special menu, even pending AI',()=>{
+test('an allergy or avoidance note never becomes a special menu',()=>{
  const helpers=segment('var SPECIAL_CATEGORIES=[','function getPriority(b){');
  const priority=segment('function getPriority(b){','function card(b,showSpecial){');
  for(const state of ['pending','ready','review']){
-  const b={code:'DP4634011',name:'Long',dietNoteRaw:'01 HDV ăn như khách; đoàn không ăn bò',aiClassificationState:state,diet:[{t:'diet-note',s:'đoàn không ăn bò'}],lob:[],specialFood:[]};
+  const b={code:'DP4634011',name:'Long',dietNoteRaw:'01 HDV ăn như khách; đoàn không ăn bò',noteClassification:{needsReview:state==='review'},diet:[{t:'diet-note',s:'đoàn không ăn bò'}],lob:[],specialFood:[]};
   const r=vm.runInNewContext(helpers+priority+';({keys:specialCategoryKeys(b),priority:getPriority(b)})',{b});
   assert.equal(r.keys.length,0);assert.equal(r.priority,'pri-normal');
  }

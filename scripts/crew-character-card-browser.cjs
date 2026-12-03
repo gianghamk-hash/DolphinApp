@@ -47,7 +47,8 @@ const profile=fs.readFileSync(path.join(root,'dolphin-profile.html'),'utf8')
     tilesColumns:getComputedStyle(document.querySelector('.crew-chibi-grid')).gridTemplateColumns.split(' ').length,
     equipmentVisible:getComputedStyle(document.querySelector('.crew-card-equipment')).display!=='none'};
   });
-  assert.equal(await page.locator('.crew-chibi-grid .crew-chibi-tile').count(),8,'Eight chibi function tiles replace legacy utility buttons');
+  assert.equal(await page.locator('.crew-chibi-grid .crew-chibi-tile').count(),7,'Seven chibi function tiles remain after removing daily missions');
+  assert.equal(await page.locator('[data-crew-tile="daily"], #crew-daily-dialog').count(),0);
   assert.equal(await page.locator('.crew-chibi-tools button').count(),2,'Style and device actions remain accessible');
   assert.equal(await page.locator('.crew-profile-utility').count(),0,'Old utility shortcuts are removed');
   assert.equal(await page.locator('[data-crew-tile="ranking"]').count(),1,'Only one ranking tile remains');
@@ -55,20 +56,20 @@ const profile=fs.readFileSync(path.join(root,'dolphin-profile.html'),'utf8')
   assert.equal(await page.locator('.crew-card-footer-action').count(),0,'No duplicated style/reward footer buttons');
   const assets=await page.evaluate(async()=>{
    const files=['assets/dolphin-chibi-ship.svg','assets/crew-profile-icons-v2.webp','assets/crew-cosmetic-icons-v2.webp',
-    'assets/crew-card-profile.webp','assets/crew-card-daily.webp','assets/crew-card-xp.webp','assets/crew-card-achievements.webp','assets/crew-card-work.webp','assets/crew-card-revenue.webp','assets/crew-card-ranking.webp','assets/crew-card-rewards.webp'];
+    'assets/crew-card-profile.webp','assets/crew-card-xp.webp','assets/crew-card-achievements.webp','assets/crew-card-work.webp','assets/crew-card-revenue.webp','assets/crew-card-ranking.webp','assets/crew-card-rewards.webp'];
    return Promise.all(files.map(src=>new Promise(resolve=>{
     const img=new Image();img.onload=()=>resolve({src,loaded:true,w:img.naturalWidth,h:img.naturalHeight});
     img.onerror=()=>resolve({src,loaded:false});img.src=src;
    })));
   });
   assert(assets.every(x=>x.loaded&&x.w>0&&x.h>0),'Chibi artwork and bright legacy atlases must all decode');
-  assert.equal(await page.locator('.crew-chibi-art').count(),8);
+  assert.equal(await page.locator('.crew-chibi-art').count(),7);
   assert.equal(await page.locator('.crew-profile-frame-image').count(),0,'No employee data baked into a background');
   for(const src of ['assets/crew-chibi-banner-v3.webp','assets/crew-chibi-icons-v3.webp']){
    assert(await page.evaluate(src=>new Promise(resolve=>{const im=new Image();im.onload=()=>resolve(im.naturalWidth>0);im.onerror=()=>resolve(false);im.src=src;}),src));
   }
   const captions=await page.locator('.crew-chibi-tile strong').evaluateAll(nodes=>nodes.map(n=>({w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height,clip:getComputedStyle(n).clipPath})));
-  assert(captions.every(n=>n.w>40&&n.h>10&&n.clip==='none'),'All eight live captions are visible');
+  assert(captions.every(n=>n.w>40&&n.h>10&&n.clip==='none'),'All seven live captions are visible');
   const mobile=await sample();
   for(const [label,s] of [['390px',mobile]]){
    assert.equal(s.portraitZ,'3',label+' avatar effects render in foreground');
@@ -114,6 +115,6 @@ const profile=fs.readFileSync(path.join(root,'dolphin-profile.html'),'utf8')
   const stopped=await page.evaluate(()=>getComputedStyle(document.querySelector('.crew-card-dial-track')).animationName);
   assert.equal(stopped,'none','Reduced Motion disables decorative orbit');
   assert.deepEqual(errors,[],'No browser script exceptions');
-  console.log('PASS: Chibi dashboard, eight illustrated tiles, Character Card, 320/390px mobile, desktop and Reduced Motion.');
+  console.log('PASS: Chibi dashboard, seven illustrated tiles, Character Card, 320/390px mobile, desktop and Reduced Motion.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,4 +1,4 @@
-/* Dolphin Companion · Landing. Presentation only: XP, identity and check-in are server owned. */
+/* Dolphin Companion · Landing. Presentation only: XP and identity are server owned. */
 (function(root){
  'use strict';
  const TZ='Asia/Ho_Chi_Minh';
@@ -68,7 +68,7 @@
  function protect(){
   const now=Date.now();
   if(state.obstacles&&now-state.obstaclesAt<200)return state.obstacles;
-  const els=doc.querySelectorAll('#landing .logo-img,#landing .welcome-lbl,#landing .area-card,#landing .dcl-living-panel,#halongClock,#announcementBar,#notifPermBtn,#dolphinMusicBtn');
+  const els=doc.querySelectorAll('#landing .logo-img,#landing .welcome-lbl,#landing .area-card,#landing .dcl-living-panel,#halongClock,#announcementBar,#notifPermBtn');
   state.obstacles=[...els].map(el=>{
    const rect=el.getBoundingClientRect();
    if(!rect.width||!rect.height)return null;
@@ -405,6 +405,11 @@
   state.bubble=doc.createElement('div');state.bubble.className='dcl-bubble';state.bubble.hidden=true;
   state.bubble.setAttribute('role','status');state.bubble.setAttribute('aria-live','polite');
   state.bubbleText=doc.createElement('span');state.bubbleText.className='dcl-bubble-text';
+  state.source=doc.createElement('a');
+  state.source.className='dcl-bubble-source';
+  state.source.hidden=true;
+  state.source.target='_blank';
+  state.source.rel='noopener noreferrer';
   state.bubble.append(state.bubbleText,state.source);
   const installed=root.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||/Dolphin(?:Staff|Manager)\//i.test(navigator.userAgent);
   const tapDevice=installed||navigator.userAgentData?.mobile===true||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);

@@ -24,19 +24,19 @@ const index=fs.readFileSync(path.join(root,'index.html'),'utf8')
   await page.goto(origin+'/index.html');
   await page.evaluate(()=>{
    window.owner='DOL-0001';
-   window.progress={employeeId:owner,level:100,xp:24012450,dailyMissions:{date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),tasks:[{id:'checkin',done:true}]}};
+   window.progress={employeeId:owner,level:100,xp:24012450};
    window.DolphinStaffId={get:()=>owner?{employeeId:owner,verified:true,name:'Nhân viên thử nghiệm'}:null};
-   window.DolphinPrestige={getMine:()=>progress,call:()=>{throw Error('Landing must not write XP or mission state')}};
+   window.DolphinPrestige={getMine:()=>progress,call:()=>{throw Error('Landing must not write XP')}};
    document.documentElement.classList.remove('dolphin-access-pending');
    document.documentElement.classList.add('dolphin-access-allowed');
   });
   await page.addScriptTag({url:origin+'/crew-dolphin-companion.js'});
-  await page.addScriptTag({url:origin+'/crew-dolphin-play.js'});
   await page.addScriptTag({url:origin+'/crew-dolphin-wardrobe.js'});
   await page.addScriptTag({url:origin+'/crew-dolphin-landing.js'});
   const pet=page.locator('.dcl-flight'),stage=page.locator('#dolphinLandingCompanion');
   assert(await stage.isVisible(),'verified staff gets a visible companion');
   assert.equal(await stage.getAttribute('data-form'),'9','Level 100 uses Eternal Dolphin');
+  await page.waitForFunction(()=>document.querySelector('.dcl-bubble-text')?.textContent.includes('Nhân viên thử nghiệm ơi!'),null,{timeout:5000});
   const asset=await page.evaluate(()=>new Promise(resolve=>{
    const image=new Image();image.onload=()=>resolve([image.naturalWidth,image.naturalHeight]);
    image.onerror=()=>resolve(null);image.src='assets/dolphin-companions-v1.png';
@@ -120,7 +120,7 @@ const index=fs.readFileSync(path.join(root,'index.html'),'utf8')
     const deadline=performance.now()+2800;
     function sample(now){
      const pet=el.getBoundingClientRect();
-     const controls=document.querySelectorAll('#landing .logo-img,#landing .welcome-lbl,#landing .area-card,#halongClock,#announcementBar,#notifPermBtn,#dolphinMusicBtn');
+     const controls=document.querySelectorAll('#landing .logo-img,#landing .welcome-lbl,#landing .area-card,#halongClock,#announcementBar,#notifPermBtn');
      const overlap=[...controls].find(node=>{
       const r=node.getBoundingClientRect();
       const [left,top,right,bottom]=node.dataset.dolphinInk?.split(' ').map(Number)||[0,0,1,1];
@@ -141,8 +141,6 @@ const index=fs.readFileSync(path.join(root,'index.html'),'utf8')
    if(width===390||width===1280)await page.screenshot({path:path.join(output,'landing-level100-'+width+'.png'),fullPage:true});
   }
   await page.setViewportSize({width:390,height:844});
-  await page.waitForTimeout(720);
-  assert((await page.locator('.dcl-bubble-text').innerText()).length>10,'time-aware greeting appears');
   for(let i=0;i<5;i++)await pet.evaluate(el=>el.click());
   assert.match(await page.locator('.dcl-bubble-text').innerText(),/Bí mật Eternal Dolphin/,'high-level secret reaction');
   assert.equal(await pet.getAttribute('data-reaction'),'secret');
@@ -225,21 +223,7 @@ const index=fs.readFileSync(path.join(root,'index.html'),'utf8')
   await page.waitForTimeout(240);
   const after=await pet.boundingBox();
   assert(Math.hypot(before.x-after.x,before.y-after.y)<1,'reduced-motion freezes flight');
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  await pet.waitFor({state:'visible'});
-  const contact=await pet.boundingBox();
-  const finger=await context.newCDPSession(page);
-  await finger.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:contact.x+contact.width/2,y:contact.y+contact.height/2}]});
-  await page.waitForSelector('.dcl-flight[data-behavior="curious"]',{timeout:3500});
-  await page.waitForSelector('.dcl-flight[data-behavior="shy"]',{timeout:3500});
-  await finger.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await page.waitForFunction(()=>!document.querySelector('.dcl-flight').dataset.behavior);
-  assert.notEqual(await pet.getAttribute('data-reaction'),'pet','holding the pet does not also trigger tap chat');
-  await finger.detach();
-  // An unattended invitation expires and stays out of the way for the cooldown.
-  await page.waitForSelector('[data-play="ready"] .dcl-water-ball',{timeout:23000});
-  await page.waitForSelector('.dcl-water-ball',{state:'hidden',timeout:16000});
-  assert.equal(await stage.getAttribute('data-play'),null);
+  assert.equal(await stage.locator('.dcl-water-ball, .dcl-signature').count(),0,'Landing has no ball game controls');
   await page.evaluate(()=>{owner=null;dispatchEvent(new Event('dolphin-staff-id-changed'));});
   assert(await stage.isHidden());
   assert.deepEqual(errors,[],'no runtime errors');

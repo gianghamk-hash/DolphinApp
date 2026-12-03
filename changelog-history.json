@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.159",
+      "releaseDate": "2026-12-03T11:34:43.294Z",
+      "summary": "Merge pull request #300 from gianghamk-hash/codex/reduce-cloud-costs",
+      "details": [
+        "Merge pull request #300 from gianghamk-hash/codex/reduce-cloud-costs"
+      ]
+    },
+    {
       "version": "1.1.158",
       "releaseDate": "2026-11-30T03:16:04.958Z",
       "summary": "Delete nul",
@@ -390,14 +398,6 @@
       "summary": "fix(profile): overlay staff identity, level and XP on illustrated card",
       "details": [
         "fix(profile): overlay staff identity, level and XP on illustrated card"
-      ]
-    },
-    {
-      "version": "1.1.109",
-      "releaseDate": "2026-11-11T10:31:04.084Z",
-      "summary": "feat(profile): approved WebP cruise banner and staff identity artwork (#254)",
-      "details": [
-        "feat(profile): approved WebP cruise banner and staff identity artwork (#254)"
       ]
     }
   ]

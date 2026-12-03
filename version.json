@@ -1,7 +1,7 @@
 {
-  "version": "1.1.159",
-  "buildDate": "2026-12-03T11:34:43.294Z",
-  "commit": "2be88b9",
-  "notes": "Merge pull request #300 from gianghamk-hash/codex/reduce-cloud-costs",
+  "version": "1.1.160",
+  "buildDate": "2026-12-03T12:20:41.396Z",
+  "commit": "c19926a",
+  "notes": "Restore landing rankings and limit order bells to new requests (#301)",
   "forceUpdate": false
 }

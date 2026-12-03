@@ -25,6 +25,18 @@ function createResolver(){
  }
  return {replace,upsert,resolve};
 }
+// Rankings resolve verified identities separately from optionally downloaded cosmetics.
+const rankingResolvers=new WeakMap();
+function rankingIdentity(roster,name,id){
+ if(!Array.isArray(roster))return null;
+ let lookup=rankingResolvers.get(roster);
+ if(!lookup){
+  lookup=createResolver();
+  lookup.replace(roster.map(person=>({...person,avatar:''})));
+  rankingResolvers.set(roster,lookup);
+ }
+ return lookup.resolve(name,id);
+}
 function avatarHTML(name,id='',avatar='👤'){
  return '<span class="dolphin-staff-avatar" data-staff-avatar data-staff-name="'+escapeHTML(name)+'" data-staff-id="'+escapeHTML(id)+'">'+escapeHTML(avatar)+'</span>';
 }
@@ -36,10 +48,11 @@ const ASCENSION_TIERS=Object.freeze({
  eternal:Object.freeze({tier:4,rings:6,particles:48,rays:24})
 });
 
-if(typeof module!=='undefined')module.exports={nameKey,createResolver,escapeHTML,avatarHTML,ASCENSION_TIERS};
+if(typeof module!=='undefined')module.exports={nameKey,createResolver,escapeHTML,avatarHTML,ASCENSION_TIERS,rankingIdentity};
 if(!root.document)return;
 const cosmeticsHref=new URL('crew-cosmetics.css?v=crew-global-v10',document.currentScript?.src||location.href).href;
-const resolver=createResolver(),listeners=new Set();let own=null,scheduled=false,inflight=null,shared=null;
+const directoryKey='dolphin-manual-avatar-directory-v1';
+const resolver=createResolver(),listeners=new Set();let own=null,scheduled=false,inflight=null,shared=null,directoryReady=false;
 try{if(root.parent!==root)shared=root.parent.DolphinAvatars||null;}catch(e){}
 function staffName(){try{return root.getSyncedStaffName?.()||localStorage.getItem('dolphinStaffName')||'';}catch(e){return '';}}
 function get(name,id){return resolver.resolve(name,id)?.avatar||null;}
@@ -205,30 +218,40 @@ function paint(){
 function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(paint);}}
 function changed(){schedule();for(const listener of listeners)listener();root.dispatchEvent(new CustomEvent('dolphin-avatars-updated'));}
 function setOwn(profile){own=profile?.employeeId?profile:null;if(own)resolver.upsert(own);changed();}
-async function refresh(){
- if(shared)return shared.refresh();
+function applyDirectory(profiles){
+ directoryReady=true;
+ resolver.replace(profiles);
+ if(own)resolver.upsert(own);
+ changed();
+ root.dispatchEvent(new Event('dolphin-staff-directory-updated'));
+}
+function restoreDirectory(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(directoryKey)||'null');
+  if(Array.isArray(saved?.profiles)&&Date.now()-saved.savedAt<86400000)applyDirectory(saved.profiles);
+ }catch(_){}
+}
+async function refreshDirectory(){
+ if(shared)return shared.refreshDirectory();
  if(inflight)return inflight;
  const service=root.DolphinStaffId;
- if(!service?.avatarDirectory)return;
+ if(!service?.avatarDirectory)throw Error('Chưa kết nối Staff ID.');
  inflight=(async()=>{
   try{
-   // Pending staff are intentionally absent from the public directory. Refresh
-   // their own private identity to keep cross-device avatar changes in sync.
-   if(own?.employeeId&&own.verified!==true)await service.refresh();
+   await service.ready?.();
    const result=await service.avatarDirectory();
-   const canonical=own&&(result.profiles||[]).find(p=>p.employeeId===own.employeeId);
-   if(canonical&&(canonical.profileVersion||0)>=(own.profileVersion||0)){
-    const newer=(canonical.profileVersion||0)>(own.profileVersion||0);
-    own={...own,...canonical};
-    if(newer)service.refresh();
+   if(!Array.isArray(result?.profiles))throw Error('Danh mục nhân viên chưa sẵn sàng.');
+   const updated=result.profiles.find(person=>person.employeeId===own?.employeeId);
+   if(own&&(own.verified!==true||(updated?.profileVersion||0)>(own.profileVersion||0))){
+    await service.refresh?.();
    }
-   resolver.replace(result.profiles);if(own)resolver.upsert(own);changed();
-  }
-  catch(e){console.warn('[Avatars] Giữ avatar đã tải khi mất kết nối:',e.code||e.message);}
-  finally{inflight=null;}
- })();return inflight;
+   try{localStorage.setItem(directoryKey,JSON.stringify({profiles:result.profiles,savedAt:Date.now()}));}catch(_){}
+   applyDirectory(result.profiles);
+  }finally{inflight=null;}
+ })();
+ return inflight;
 }
-const api={get,getMine:()=>own,profile:(name,id)=>resolver.resolve(name,id),setOwn,refresh,
+const api={get,getMine:()=>own,profile:(name,id)=>resolver.resolve(name,id),setOwn,refreshDirectory,rankingIdentity,hasDirectory:()=>directoryReady,
  subscribe:listener=>{listeners.add(listener);return ()=>listeners.delete(listener);},
  html:(name,id)=>avatarHTML(name,id,get(name,id)||fallback(name))};
 root.DolphinAvatars=shared||api;
@@ -250,7 +273,20 @@ function init(){
   const link=document.createElement('link');link.rel='stylesheet';link.href=new URL('crew-ascension.css?v=ascension-v2',cosmeticsHref).href;document.head.appendChild(link);
  }
  new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-staff-name','data-staff-id']});
- root.addEventListener('dolphin-staff-id-changed',e=>{(shared||api).setOwn(e.detail);if(!shared)refresh();});
+ root.addEventListener('dolphin-staff-id-changed',e=>(shared||api).setOwn(e.detail));
+ document.querySelectorAll('[data-staff-directory-refresh]').forEach(button=>{
+  button.addEventListener('click',async()=>{
+   const status=document.getElementById(button.getAttribute('aria-describedby'));
+   button.disabled=true;
+   if(status)status.textContent='Đang tải danh mục…';
+   try{
+    await refreshDirectory();
+    if(status)status.textContent='Đã cập nhật danh mục.';
+   }catch(_){
+    if(status)status.textContent='Chưa cập nhật được danh mục.';
+   }finally{button.disabled=false;}
+  });
+ });
  root.addEventListener('dolphinStaffNameChanged',schedule);
  if(shared){
   let unsubscribe=shared.subscribe(schedule);
@@ -259,10 +295,13 @@ function init(){
   schedule();return;
  }
  try{own=JSON.parse(localStorage.getItem('dolphinStaffProfile')||'null');if(own)resolver.upsert(own);}catch(e){}
- root.addEventListener('storage',e=>{if(e.key==='dolphinStaffProfile'){try{setOwn(JSON.parse(e.newValue||'null'));}catch(err){}}});
- root.addEventListener('focus',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
- setInterval(()=>{if(!document.hidden)refresh();},30000);
- root.DolphinStaffId?.ready().then(()=>{setOwn(root.DolphinStaffId.get());refresh();});schedule();
+ restoreDirectory();
+ root.addEventListener('storage',e=>{
+  if(e.key===directoryKey)restoreDirectory();
+  if(e.key==='dolphinStaffProfile')try{setOwn(JSON.parse(e.newValue||'null'));}catch(_){}
+ });
+ root.DolphinStaffId?.ready?.().then(()=>setOwn(root.DolphinStaffId.get()));
+ schedule();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })(typeof window==='undefined'?globalThis:window);

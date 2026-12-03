@@ -160,6 +160,7 @@ exports.staffIssueOwnLinkCode=onCall(opts,async req=>{
 });
 exports.staffGetAvatarDirectory=onCall(opts,async req=>{
  uidOf(req);
+ if(req.data?.manual!==true)throw new HttpsError('failed-precondition','Hãy tải lại ứng dụng và bấm Làm mới danh mục nhân viên.');
  const profiles=(await getDatabase().ref('staffRegistry').once('value')).val()||{};
  const engine=require('./staff-xp-engine.cjs');
  return {profiles:Object.values(profiles).filter(p=>p?.active&&(p.registrationSource!=='self'||p.approved===true)&&p.employeeId&&p.name).map(p=>{

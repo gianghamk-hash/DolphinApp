@@ -2,9 +2,9 @@
 (function(){
 'use strict';
 if(window.dolphinLandingRankSnapshot)return;
-let api=null,me=null,publicBoard=null,refreshing=false,signalUnsubscribe=null;
+let api=null,me=null,publicBoard=null,refreshing=false,signalUnsubscribe=null,boardRequest=null;
 const statuses={};
-const landingBoardRefreshMs=30*60*1000;
+const rankingBoardRefreshMs=30*60*1000;
 let publicBoardLoadedAt=0;
 function status(scope,state,message=''){
  statuses[scope]={scope,state,message};
@@ -42,21 +42,31 @@ function injectStyle(){
 @media(prefers-reduced-motion:reduce){.onflame{animation:none}}
 `;document.head.appendChild(style);
 }
+function loadBoard(connection){
+ const needsRoster=!!(document.getElementById('landing')||document.getElementById('week-range'));
+ if(boardRequest)return boardRequest;
+ if(needsRoster&&publicBoard&&Date.now()-publicBoardLoadedAt<rankingBoardRefreshMs)return Promise.resolve(publicBoard);
+ status('board','loading');
+ boardRequest=(async()=>{
+  try{
+   const call=await (connection||bounded(connect()));
+   publicBoard=await bounded(call('staffGetPrestige',{includeRankingRoster:needsRoster}));
+   publicBoardLoadedAt=Date.now();
+   window.dispatchEvent(new CustomEvent('dolphin-prestige-updated',{detail:publicBoard}));
+   status('board','ready');
+  }catch(e){failed('board',e);}
+  finally{boardRequest=null;}
+  return publicBoard;
+ })();
+ return boardRequest;
+}
 async function refresh(){
  if(refreshing||document.hidden)return;refreshing=true;
- const refreshBoard=!document.getElementById('landing')||!publicBoard||Date.now()-publicBoardLoadedAt>=landingBoardRefreshMs;
- if(refreshBoard)status('board','loading');
+ const connection=bounded(connect());
+ const board=loadBoard(connection);
  status('mine','loading');
  try{
-  const call=await bounded(connect());
-  await Promise.all([
-   (async()=>{if(!refreshBoard)return;try{
-    publicBoard=await bounded(call('staffGetPrestige'));
-    publicBoardLoadedAt=Date.now();
-    window.dispatchEvent(new CustomEvent('dolphin-prestige-updated',{detail:publicBoard}));
-    status('board','ready');
-   }catch(e){failed('board',e);}})(),
-   (async()=>{try{
+   const call=await connection;
    if(!window.DolphinStaffId?.get()?.employeeId){
     me=null;window.dispatchEvent(new CustomEvent('dolphin-my-progress-updated',{detail:null}));
     status('mine','unlinked','Đăng ký hoặc liên kết hồ sơ nhân viên để xem XP.');return;
@@ -68,12 +78,10 @@ async function refresh(){
    }
    window.dispatchEvent(new CustomEvent('dolphin-my-progress-updated',{detail:me}));
    status('mine','ready');
-   }catch(e){failed('mine',e);}})()
-  ]);
- }catch(e){if(refreshBoard)failed('board',e);failed('mine',e);}
- finally{refreshing=false;}
+ }catch(e){failed('mine',e);}
+ finally{await board;refreshing=false;}
 }
-window.DolphinPrestige={refresh,getBoard:()=>publicBoard,getMine:()=>me,getStatus:()=>statuses,call:async(name,data)=>(await connect())(name,data)};
+window.DolphinPrestige={refresh,loadBoard:()=>loadBoard(),getBoard:()=>publicBoard,getMine:()=>me,getStatus:()=>statuses,call:async(name,data)=>(await connect())(name,data)};
 async function subscribeProfileSignal(){
  if(!/dolphin-profile\.html$|\/ranking\/(?:index\.html)?$/.test(location.pathname))return;
  try{

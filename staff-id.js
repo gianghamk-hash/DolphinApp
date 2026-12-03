@@ -135,7 +135,7 @@ async function retryXP(){
 
 window.DolphinStaffId={get:()=>identity,wasRejected:()=>rejection,refresh,ready:connect,register:data=>call('staffRegisterSelfProfile',data),
  renameManager:(name,avatar)=>call('staffRenameManager',{name,...(avatar?{avatar}:{})}),update:data=>call('staffUpdateMyProfile',data),repairName:name=>call('staffRepairMyName',{name}),link:(code,options={})=>call('staffClaimLinkCode',{code,replaceCurrent:options.replaceCurrent===true,expectedEmployeeId:identity?.employeeId||''}),
- listApproved:()=>call('staffListApprovedProfiles'),avatarDirectory:()=>call('staffGetAvatarDirectory'),
+ listApproved:()=>call('staffListApprovedProfiles'),avatarDirectory:()=>call('staffGetAvatarDirectory',{manual:true}),
  issueLink:()=>call('staffIssueOwnLinkCode'),
  listPending:()=>call('staffListPendingApprovals'),
  requestNameRecovery:name=>call('staffRequestNameRecovery',{name}),
@@ -146,7 +146,6 @@ window.DolphinStaffId={get:()=>identity,wasRejected:()=>rejection,refresh,ready:
  assignGuestTable:payload=>call('guestSheetBridge',{action:'assign',data:payload}),
  resolveGuestNationalities:names=>call('guestSummarizeNotes',{task:'nationalities',names}),
  translateGuestRequests:notes=>call('guestSummarizeNotes',{task:'translate-requests',notes}),
- summarizeGuestNotes:(notes,options={})=>call('guestSummarizeNotes',{notes,refresh:options.refresh===true}),
  syncGuestSheets:()=>call('guestSheetBridge',{action:'sync'}),
  performLiveAction:async payload=>{await connect();if(!api)throw Error('Chưa kết nối Firebase');const response=await api('staffRecordLiveAction')(payload);return response.data;},
  syncSavedActivity:syncXP,retrySavedXP:retryXP,

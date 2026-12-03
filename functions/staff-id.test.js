@@ -252,12 +252,13 @@ test('switching a registered device requires explicit consent and the expected o
 test('avatar directory returns public display fields only, omits inactive staff and retains old-name aliases',async()=>{
  const {api,state}=harness('manager',{cold:true});
  await rejects(()=>api.staffGetAvatarDirectory(req(null)),'unauthenticated');
+ await rejects(()=>api.staffGetAvatarDirectory(req('reader')),'failed-precondition');
  const a=await api.staffRegisterSelfProfile(req('a',{name:'Old name',avatar:'🐬'}));state.delete('staffProfileRate/a');
  await api.staffUpdateMyProfile(req('a',{name:'Old name',avatar:'🐯'}));
  state.set('staffRegistry/DOL-0001',{employeeId:'DOL-0001',name:'Inactive',active:false});
- const pendingDirectory=await api.staffGetAvatarDirectory(req('reader'));assert.equal(pendingDirectory.profiles.length,0,'Pending profiles must stay private');
+ const pendingDirectory=await api.staffGetAvatarDirectory(req('reader',{manual:true}));assert.equal(pendingDirectory.profiles.length,0,'Pending profiles must stay private');
  state.set('staffRegistry/'+a.employeeId,{...state.get('staffRegistry/'+a.employeeId),approved:true});
- const directory=await api.staffGetAvatarDirectory(req('reader'));assert.equal(directory.profiles.length,1);
+ const directory=await api.staffGetAvatarDirectory(req('reader',{manual:true}));assert.equal(directory.profiles.length,1);
  assert.equal(directory.profiles[0].employeeId,a.employeeId);assert.equal(directory.profiles[0].avatar,'🐯');
  assert.equal(directory.profiles[0].name,'Old name');
  assert.equal(directory.profiles[0].nameAliases.length,0);

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const root=path.resolve(__dirname,'..'),functions=path.join(root,'functions'),tests=fs.readFileSync(path.join(functions,'staff-id.test.js'),'utf8');
 const backend=new Function('require','__dirname',tests.slice(0,tests.indexOf('const req='))+';return harness("manager",{cold:true});')(createRequire(path.join(functions,'staff-id.test.js')),functions);
 const output=process.env.AVATAR_QA_OUTPUT||path.join(require('node:os').tmpdir(),'dolphin-avatar-qa');fs.mkdirSync(output,{recursive:true});
-const origin='http://127.0.0.1:8877',errors=[];
+const origin='http://127.0.0.1:8877',errors=[],directoryCalls=new Map();
 (async()=>{const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||undefined,executablePath:process.env.TFT_CHROMIUM_PATH||undefined,headless:true});try{
 async function device(uid){const context=await browser.newContext({viewport:{width:1100,height:850},serviceWorkers:'block',reducedMotion:'reduce'});await context.addInitScript(uid=>{window.__testUid=uid;},uid);
 await context.route('**/*',async route=>{const u=new URL(route.request().url());
@@ -20,7 +20,10 @@ else if(name==='staffSetPersonalStyle'){
  if(!['dark','light','gray'].includes(data.theme)||data.nameFlame)throw Error('Chưa mở khóa');
  x={employeeId:backend.state.get('staffIdentity/'+uid)?.employeeId,level:1,rank:'Bronze',xp:0,personalTheme:data.theme,nameFlame:false};
 }
-else x=await backend.api[name]({auth:{uid},data});
+else {
+ if(name==='staffGetAvatarDirectory')directoryCalls.set(uid,(directoryCalls.get(uid)||0)+1);
+ x=await backend.api[name]({auth:{uid},data});
+}
 return route.fulfill({contentType:'application/json',body:JSON.stringify(x)});}catch(e){return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({message:e.message,code:e.code})});}}
 if(u.pathname==='/shell.html')return route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><script src="/staff-sync.js" defer></script><script src="/staff-id.js" defer></script><script src="/dolphin-avatars.js" defer></script></head><body><iframe id="profile" src="/dolphin-profile.html" style="width:100%;height:100vh"></iframe></body></html>'});
 const target=path.resolve(root,'.'+u.pathname);if(!target.startsWith(root+path.sep)||!fs.existsSync(target))return route.fulfill({status:404,body:'missing'});
@@ -127,8 +130,12 @@ backend.state.set('staffIdentity/second',{...backend.state.get('staffIdentity/se
 await b.page.check('#confirm-switch');await b.page.click('#claim-link');await b.page.waitForFunction(expected=>document.getElementById('employee-id').textContent===expected,id);assert.equal(await b.page.locator('#choose-avatar').textContent(),'🐯');assert.equal(backend.state.get('staffRegistry/'+oldId).active,true);
 console.log('PASS: code input stays visible on registered devices; switching requires consent, retains the old profile and loads target avatar.');
 const nestedHandle=await b.page.evaluateHandle(()=>{const f=document.createElement('iframe');f.srcdoc='<html><head><script src="'+location.origin+'/dolphin-avatars.js"><\/script></head><body><span data-staff-avatar data-staff-name="Avatar Demo">👤</span></body></html>';document.body.appendChild(f);return f;});const nested=await nestedHandle.asElement().contentFrame();await nested.waitForFunction(()=>document.querySelector('[data-staff-avatar]')?.textContent==='🐯');
-await b.page.getByRole('button',{name:'Đóng thiết bị',exact:true}).click();await b.page.waitForTimeout(1700);await b.page.locator('[data-crew-tile="profile"]').click();await b.page.click('#choose-avatar');await b.page.selectOption('#avatar-category','Khởi đầu Lv.1');await b.page.getByRole('button',{name:'Chọn 🌊',exact:true}).click();await b.page.click('#save-profile');await b.page.locator('#profile-message').filter({hasText:'Đã lưu hồ sơ'}).waitFor();await a.page.evaluate(()=>window.DolphinAvatars.refresh());
-await a.page.waitForFunction(()=>window.DolphinStaffId.get()?.avatar==='🌊');for(const {frame} of frames)await frame.waitForFunction(()=>[...document.querySelectorAll('[data-staff-avatar]')].some(el=>el.textContent==='🌊'));await nested.waitForFunction(()=>document.querySelector('[data-staff-avatar]')?.textContent==='🌊');console.log('PASS: another device avatar update refreshes the own-profile cache and nested iframe.');
+await b.page.getByRole('button',{name:'Đóng thiết bị',exact:true}).click();await b.page.waitForTimeout(1700);await b.page.locator('[data-crew-tile="profile"]').click();await b.page.click('#choose-avatar');await b.page.selectOption('#avatar-category','Khởi đầu Lv.1');await b.page.getByRole('button',{name:'Chọn 🌊',exact:true}).click();await b.page.click('#save-profile');await b.page.locator('#profile-message').filter({hasText:'Đã lưu hồ sơ'}).waitFor();assert.equal(directoryCalls.get('first')||0,0);
+await profile.getByRole('button',{name:'Đóng thiết bị',exact:true}).click();
+await profile.getByRole('button',{name:'Làm mới danh mục nhân viên'}).click();
+await profile.locator('#profile-directory-status').filter({hasText:'Đã cập nhật danh mục'}).waitFor();
+assert.equal(directoryCalls.get('first'),1);
+await a.page.waitForFunction(()=>window.DolphinStaffId.get()?.avatar==='🌊');for(const {frame} of frames)await frame.waitForFunction(()=>[...document.querySelectorAll('[data-staff-avatar]')].some(el=>el.textContent==='🌊'));await nested.waitForFunction(()=>document.querySelector('[data-staff-avatar]')?.textContent==='🌊');console.log('PASS: manual directory refresh updates the other device and nested iframe.');
 await b.page.screenshot({path:path.join(output,'avatar-sync-desktop.png'),fullPage:true});await b.page.setViewportSize({width:390,height:844});await b.page.screenshot({path:path.join(output,'avatar-sync-mobile.png'),fullPage:true});assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 assert.equal(await b.page.locator('#hall-of-fame').count(),0,'Level ranking moved out of Profile');
 assert.equal(await b.page.locator('[data-crew-tile="ranking"]').count(),1,'Profile links to the Ranking app');

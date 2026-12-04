@@ -1,26 +1,42 @@
 {
-  "version": "1.1.165",
-  "previousVersion": "1.1.164",
-  "commit": "1914ac2",
-  "previousCommit": "306e595",
-  "buildDate": "2026-12-03T23:20:27.800Z",
-  "summary": "Settle staff XP at midnight and publish rankings at noon (#306)",
+  "version": "1.1.166",
+  "previousVersion": "1.1.165",
+  "commit": "1142a47",
+  "previousCommit": "1914ac2",
+  "buildDate": "2026-12-04T00:02:59.471Z",
+  "summary": "Keep weekly crew rankings and classify guest notes offline (#307)",
   "changes": {
-    "totalCommits": 387,
-    "filesChanged": 42,
+    "totalCommits": 388,
+    "filesChanged": 36,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Settle staff XP at midnight and publish rankings at noon (#306)"
+    "Keep weekly crew rankings and classify guest notes offline (#307)"
   ],
   "fileChanges": [
+    {
+      "file": ".github/workflows/staff-ascension.yml",
+      "type": "update"
+    },
     {
       "file": ".github/workflows/staff-xp-secure-production.yml",
       "type": "update"
     },
     {
+      "file": "docs/GUEST_NOTE_AI.md",
+      "type": "update"
+    },
+    {
+      "file": "docs/GUEST_SERVICE_RECOVERY.md",
+      "type": "update"
+    },
+    {
       "file": "dolphin-bungalow.html",
+      "type": "update"
+    },
+    {
+      "file": "dolphin-guest-note-summary.js",
       "type": "update"
     },
     {
@@ -60,11 +76,15 @@
       "type": "update"
     },
     {
-      "file": "functions/staff-manager-adjustments.js",
+      "file": "functions/staff-identity-lookup.js",
       "type": "update"
     },
     {
-      "file": "functions/staff-manager-adjustments.test.cjs",
+      "file": "functions/staff-name-policy.cjs",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-name-repair.test.cjs",
       "type": "update"
     },
     {
@@ -72,15 +92,11 @@
       "type": "update"
     },
     {
-      "file": "functions/staff-prestige.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "functions/staff-profile.js",
-      "type": "update"
-    },
-    {
       "file": "functions/staff-ranking-calculations.cjs",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-ranking-history.cjs",
       "type": "update"
     },
     {
@@ -92,14 +108,6 @@
       "type": "update"
     },
     {
-      "file": "functions/staff-xp-reconcile.js",
-      "type": "update"
-    },
-    {
-      "file": "functions/staff-xp-reconcile.test.cjs",
-      "type": "update"
-    },
-    {
       "file": "index.html",
       "type": "update"
     },
@@ -108,55 +116,27 @@
       "type": "update"
     },
     {
-      "file": "rank-rewards.test.js",
-      "type": "update"
-    },
-    {
       "file": "ranking/index.html",
       "type": "update"
     },
     {
-      "file": "ranking/ranking-theme.test.js",
+      "file": "scripts/dolphin-guest-entry-browser.cjs",
       "type": "update"
     },
     {
-      "file": "ranking/staff-prestige-ranking.js",
-      "type": "update"
-    },
-    {
-      "file": "ranking/work-points.test.js",
-      "type": "update"
-    },
-    {
-      "file": "royal-leaders.js",
-      "type": "update"
-    },
-    {
-      "file": "scripts/avatar-sync-browser.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/crew-cosmetics.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/crew-v5.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/landing-level-podium-browser.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/landing-level-podium.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/order-alerts-browser.cjs",
+      "file": "scripts/dolphin-guest-note-summary.test.cjs",
       "type": "update"
     },
     {
       "file": "scripts/prepare-staff-ascension-deploy.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/staff-access.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/staff-approval-ui.test.cjs",
       "type": "update"
     },
     {
@@ -165,10 +145,6 @@
     },
     {
       "file": "scripts/staff-prestige-client.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "staff-admin-profile.js",
       "type": "update"
     },
     {

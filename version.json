@@ -1,7 +1,7 @@
 {
-  "version": "1.1.165",
-  "buildDate": "2026-12-03T23:20:27.800Z",
-  "commit": "1914ac2",
-  "notes": "Settle staff XP at midnight and publish rankings at noon (#306)",
+  "version": "1.1.166",
+  "buildDate": "2026-12-04T00:02:59.471Z",
+  "commit": "1142a47",
+  "notes": "Keep weekly crew rankings and classify guest notes offline (#307)",
   "forceUpdate": false
 }

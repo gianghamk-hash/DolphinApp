@@ -1,5 +1,5 @@
 {
-  "version": "1.1.165",
-  "releaseDate": "2026-12-03",
-  "notes": "Settle staff XP at midnight and publish rankings at noon (#306)"
+  "version": "1.1.166",
+  "releaseDate": "2026-12-04",
+  "notes": "Keep weekly crew rankings and classify guest notes offline (#307)"
 }

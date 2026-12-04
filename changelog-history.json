@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.165",
+      "releaseDate": "2026-12-03T23:20:27.800Z",
+      "summary": "Settle staff XP at midnight and publish rankings at noon (#306)",
+      "details": [
+        "Settle staff XP at midnight and publish rankings at noon (#306)"
+      ]
+    },
+    {
       "version": "1.1.164",
       "releaseDate": "2026-12-03T14:24:34.651Z",
       "summary": "Resolve guest nationalities with an offline flag library (#305)",
@@ -390,14 +398,6 @@
       "summary": "test(multiplayer): Sprint 3 simulated latency, reconnect and FPS measurement (#261)",
       "details": [
         "test(multiplayer): Sprint 3 simulated latency, reconnect and FPS measurement (#261)"
-      ]
-    },
-    {
-      "version": "1.1.115",
-      "releaseDate": "2026-11-12T05:31:49.613Z",
-      "summary": "perf(games): Sprint 2 Snake interpolation and selective TFT rendering (#260)",
-      "details": [
-        "perf(games): Sprint 2 Snake interpolation and selective TFT rendering (#260)"
       ]
     }
   ]

@@ -1,7 +1,7 @@
 {
-  "version": "1.1.166",
-  "buildDate": "2026-12-04T00:02:59.471Z",
-  "commit": "1142a47",
-  "notes": "Keep weekly crew rankings and classify guest notes offline (#307)",
+  "version": "1.1.167",
+  "buildDate": "2026-12-04T00:55:16.446Z",
+  "commit": "8661e6b",
+  "notes": "Dịch ghi chú order offline bằng Google ML Kit trên Android (#308)",
   "forceUpdate": false
 }

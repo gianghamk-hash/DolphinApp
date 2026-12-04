@@ -45,6 +45,7 @@ const CACHE_URLS = [
   BASE + '/dolphin-lounge.html',
   BASE + '/dolphin-restaurant.html',
   BASE + '/dolphin-show.html',
+  BASE + '/dolphin-request-translation.js?v=mlkit-v1',
   BASE + '/dolphin-profile.html',
   BASE + '/staff-profile.css?v=crew-wow-v8',
   BASE + '/crew-character-card.css?v=character-v1',

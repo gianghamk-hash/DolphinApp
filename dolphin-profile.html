@@ -20,6 +20,7 @@
 <script src="./crew-dolphin-companion.js?v=smooth-v2" defer></script>
 <link rel="stylesheet" href="./crew-dolphin-living.css?v=living-v1">
 <script src="./crew-dolphin-living.js?v=living-v1" defer></script>
+<script src="./dolphin-request-translation.js?v=mlkit-v1" defer></script>
 </head>
 <body>
 <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -128,6 +129,13 @@
  </dialog>
 
 <div class="status-strip"><p id="profile-message" role="status" aria-live="polite">Đang kết nối hồ sơ nhân viên…</p><p id="staff-xp-status" role="status"></p><button type="button" class="text-button" id="staff-xp-reconcile">Tải XP ↻</button><button type="button" class="text-button" id="staff-xp-retry" hidden>Thử tải lại</button><button type="button" class="text-button" data-staff-directory-refresh aria-describedby="profile-directory-status">Làm mới danh mục nhân viên</button><p id="profile-directory-status" role="status"></p></div>
+<section class="status-strip" data-offline-translation-settings hidden aria-labelledby="offline-translation-title">
+  <strong id="offline-translation-title">Dịch ghi chú order offline</strong>
+  <p data-offline-translation-status aria-live="polite">Đang kiểm tra các gói trên thiết bị…</p>
+  <button type="button" class="text-button" data-offline-translation-download>Tải 7 gói ngôn ngữ qua Wi-Fi</button>
+  <p class="hint">Khoảng 210 MB khi tải đủ các gói cần thiết.</p>
+  <details class="hint"><summary>Về bản dịch máy</summary>Google cung cấp bản dịch tự động và không bảo đảm độ chính xác, độ tin cậy hoặc tính phù hợp của bản dịch. Khi nội dung ảnh hưởng đến phục vụ, hãy đối chiếu nguyên văn.</details>
+</section>
 <section id="crew-admin-sandbox" class="card crew-admin-sandbox" hidden aria-labelledby="crew-admin-title">
  <div class="section-line"><span class="eyebrow">🧪 Admin · DOL-0001</span><span class="level-tag">CHẾ ĐỘ TEST</span></div>
  <h2 id="crew-admin-title">Phòng thử XP · Level 1–100</h2>

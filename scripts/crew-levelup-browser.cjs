@@ -31,13 +31,13 @@ const html=fs.readFileSync(path.join(root,'dolphin-profile.html'),'utf8')
    xp:2450*20*20,selectedFrame:'silver',
    rewardCatalog:[{level:21,label:'Rank Platinum',icon:'✦'}],
    perkCatalog:[]};
+  // A closed dialog can still be in the DOM until its close event runs.
+  const cinematic=page.locator('#crew-levelup-cinematic[open]');
   assert.equal(await page.evaluate(x=>window.DolphinLevelUp.notify(x),profile),true);
-  await page.locator('#crew-levelup-cinematic[open]').waitFor();
-  const get=()=>page.evaluate(()=>{
-   const d=document.getElementById('crew-levelup-cinematic');
-   return {title:document.getElementById('crew-lc-title')?.textContent,
-    tier:d?.dataset.tier,scroll:document.documentElement.scrollWidth,
-    viewport:innerWidth,modal:d?.getBoundingClientRect().toJSON(),
+  const get=()=>cinematic.evaluate(d=>{
+   return {title:d.querySelector('#crew-lc-title').textContent,
+    tier:d.dataset.tier,scroll:document.documentElement.scrollWidth,
+    viewport:innerWidth,modal:d.getBoundingClientRect().toJSON(),
     animation:getComputedStyle(d.querySelector('.crew-lc-portal'),'::before').animationName};
   });
   let a=await get();
@@ -49,24 +49,23 @@ const html=fs.readFileSync(path.join(root,'dolphin-profile.html'),'utf8')
   assert(a.modal.width<=a.viewport+2);
   await page.emulateMedia({reducedMotion:'reduce'});
   a=await get();assert.equal(a.animation,'none','Reduced Motion should disable animation');
-  await page.locator('.crew-lc-secondary').click();
+  await cinematic.locator('.crew-lc-secondary').click();
   await page.locator('#crew-levelup-cinematic').waitFor({state:'detached'});
   assert.equal(await page.evaluate(()=>localStorage.getItem('dolphin_level_seen:DOL-0002')),'21');
   assert.equal(await page.locator('#crew-levelup-replay').isHidden(),false);
   await page.locator('#crew-levelup-replay').click();
-  await page.locator('#crew-levelup-cinematic[open]').waitFor();
-  await page.locator('.crew-lc-primary').click();
+  await cinematic.locator('.crew-lc-primary').click();
   await page.locator('#rewards-dialog[open]').waitFor();
   await page.locator('#rewards-dialog').evaluate(d=>d.close());
   await page.emulateMedia({reducedMotion:'no-preference'});
   assert.equal(await page.evaluate(x=>window.DolphinLevelUp.notify({...x,level:100,xp:24012450}),profile),true);
   a=await get();assert.equal(a.tier,'mythic');assert(a.scroll<=a.viewport+2);
-  assert.equal(await page.locator('.crew-lc-to').textContent(),'100');
-  assert.equal(await page.locator('.crew-lc-star').count(),96);
+  assert.equal(await cinematic.locator('.crew-lc-to').textContent(),'100');
+  assert.equal(await cinematic.locator('.crew-lc-star').count(),96);
   assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(3, 4, 6)');
   assert.match(await page.locator('.crew-chibi-art').first().evaluate(e=>getComputedStyle(e).backgroundImage),/crew-transparent\.png/);
   await page.emulateMedia({reducedMotion:'reduce'});
-  assert.equal(await page.locator('.crew-lc-star').first().evaluate(e=>getComputedStyle(e).animationName),'none');
+  assert.equal(await cinematic.locator('.crew-lc-star').first().evaluate(e=>getComputedStyle(e).animationName),'none');
   assert.deepEqual(errors,[],'No page errors in cinematic lifecycle');
   console.log('PASS: Rank cinematic, rewards, replay, 320px/390px layouts and Reduced Motion.');
  }finally{await browser.close();}

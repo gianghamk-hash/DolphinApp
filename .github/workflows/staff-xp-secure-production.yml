@@ -7,6 +7,10 @@ on:
       - 'functions/staff-prestige.js'
       - 'functions/staff-daily-sync.js'
       - 'functions/staff-ranking-calculations.cjs'
+      - 'functions/staff-ranking-history.cjs'
+      - 'functions/staff-name-policy.cjs'
+      - 'functions/staff-identity-lookup.js'
+      - 'scripts/prepare-staff-ascension-deploy.cjs'
       - 'functions/staff-manager-adjustments.js'
       - 'functions/staff-profile.js'
       - 'functions/staff-xp-actions.js'
@@ -57,28 +61,25 @@ jobs:
           node --test scripts/staff-operational-auth.test.cjs scripts/staff-prestige-client.test.cjs ranking/work-points.test.js functions/staff-daily-sync.test.cjs
           node --check functions/index.js
           node --test functions/staff-id.test.js functions/staff-xp-actions.test.cjs functions/staff-xp-engine.test.cjs functions/staff-xp-live-engine.test.cjs functions/staff-xp-reconcile.test.cjs functions/staff-prestige.test.cjs
-      - name: Deactivate insecure legacy triggers
+      - name: Prepare isolated ranking and XP runtime
         env:
           STAFF_ADMIN_UIDS: ${{ secrets.STAFF_ADMIN_UIDS }}
         run: |
-          node - <<'NODE'
-          const fs=require('fs');
-          const admins=process.env.STAFF_ADMIN_UIDS||'';
-          if(!/^[a-zA-Z0-9,_-]+$/.test(admins))throw Error('Invalid admin allowlist');
-          fs.writeFileSync('functions/.env.dolphin-f6d67','STAFF_ADMIN_UIDS='+admins+'\nSTAFF_AUTO_XP_ENABLED=false\nSTAFF_SECURE_AUTO_XP_ENABLED=true\n',{mode:0o600});
-          NODE
-      - name: Deploy verified callables and protected XP workers
+          node scripts/prepare-staff-ascension-deploy.cjs --secure-xp
+          npm install --prefix .firebase-staff-secure-xp/functions --no-audit --no-fund
+      - name: Deploy verified callables and protected ranking workers
         run: |
           npm install -g firebase-tools
-          firebase deploy --project dolphin-f6d67 --non-interactive --only functions:staffSettleDailyXP,functions:staffPublishDailyRankings
-          firebase deploy --project dolphin-f6d67 --non-interactive --only functions:staffGetPrestige,functions:staffGetMyProgress,functions:staffGrantVerifiedXP,functions:staffRebuildPrestige,functions:staffSetPersonalStyle,functions:staffSetOwnRankingVisibility,functions:staffAdjustOwnTestXP,functions:staffRecordLiveAction,functions:staffIsPrestigeAdmin,functions:staffPreviewArchiveXP,functions:staffApproveArchiveXP,functions:staffManagerAdjustEmployee,functions:staffManagerGetEmployeeAdjustments,functions:staffRepairMyName,functions:staffRenameManager,functions:staffApproveRegistration,functions:staffRejectRegistration,functions:staffDeleteEmployee
-      - name: Remove the old per-event XP worker
+          firebase deploy --config .firebase-staff-secure-xp/firebase.json --project dolphin-f6d67 --non-interactive --only "$(cat .firebase-staff-secure-xp/targets.txt)"
+      - name: Remove superseded XP workers
         run: |
           firebase functions:list --project dolphin-f6d67 --json > "$RUNNER_TEMP/dolphin-functions.json"
-          if node -e 'const rows=require(process.argv[1]).result; process.exit(rows.some(row=>row.id==="staffDeliverPendingXP" && row.region==="asia-southeast1")?0:1)' "$RUNNER_TEMP/dolphin-functions.json"; then
-            firebase functions:delete staffDeliverPendingXP --region asia-southeast1 --project dolphin-f6d67 --non-interactive --force
-          fi
+          for worker in staffDeliverPendingXP staffSettleDailyXP; do
+            if node -e 'const rows=require(process.argv[1]).result; process.exit(rows.some(row=>row.id===process.argv[2] && row.region==="asia-southeast1")?0:1)' "$RUNNER_TEMP/dolphin-functions.json" "$worker"; then
+              firebase functions:delete "$worker" --region asia-southeast1 --project dolphin-f6d67 --non-interactive --force
+            fi
+          done
       - name: Remove temporary environment
         if: always()
-        run: rm -f functions/.env.dolphin-f6d67
+        run: rm -f .firebase-staff-secure-xp/functions/.env.dolphin-f6d67
 

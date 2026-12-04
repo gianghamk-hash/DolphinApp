@@ -12,6 +12,7 @@ const prestige=require('./staff-prestige');
 const live=require('./staff-xp-live-engine.cjs');
 const xp=require('./staff-xp-engine.cjs');
 const namePolicy=require('./staff-name-policy.cjs');
+const {recordRanking}=require('./staff-ranking-history.cjs');
 const opts={region:'asia-southeast1',maxInstances:8,timeoutSeconds:60};
 const KINDS=new Set(['lounge_tables','bun_tables','show_tables','res_tables','lounge_orders','bun_orders','res_orders']);
 const SHOW=new Set(['combo1','combo2','combo3','singer1','singer2','singer3']);
@@ -35,8 +36,7 @@ async function staff(req){
  // A self-registered but UNAPPROVED profile can never pass this check.
  const verified=identity.verified===true||p.approved===true;
  if(!verified)throw new HttpsError('permission-denied','Cần Staff ID do quản lý xác minh. Hồ sơ tự đăng ký chưa được cấp XP.');
- const registry=(await db.ref('staffRegistry').once('value')).val()||{};
- if(namePolicy.needsRename(registry,p.employeeId))throw new HttpsError('permission-denied','Hãy cập nhật họ tên Staff ID trước khi tiếp tục nghiệp vụ.');
+ if(await namePolicy.liveNameCheck(db,p))throw new HttpsError('permission-denied','Hãy cập nhật họ tên Staff ID trước khi tiếp tục nghiệp vụ.');
  if(!/^DOL-(?:[0-9]{4,6}|[A-F0-9]{10})$/.test(p.employeeId))throw new HttpsError('permission-denied','Staff ID không hợp lệ');
  const managers=new Set(String(process.env.STAFF_ADMIN_UIDS||'').split(',').map(x=>x.trim()));
  // DOL-0001 is an existing verified manager account; a Manager APK or
@@ -44,12 +44,12 @@ async function staff(req){
  const masterVerified=p.employeeId==='DOL-0001'&&p.registrationSource!=='self'&&identity.verified===true;
  return {id:p.employeeId,name:p.name,nameAliases:Array.isArray(p.nameAliases)?p.nameAliases.filter(x=>typeof x==='string'):[],uid:u,admin:managers.has(u)||masterVerified};
 }
-async function credit(employeeId,eventId,source,amount){
+async function credit(employeeId,eventId,source,amount,recipient){
  if(amount<=0)return {duplicate:true};
- const result=await prestige._awardTrustedLiveXP({employeeId,eventId,source,amount},{settle:true});
+ const result=await prestige._awardTrustedLiveXP({employeeId,eventId,source,amount},{settle:true,recipient});
  return {duplicate:!!result.duplicate,amount:result.duplicate?0:amount};
 }
-async function onceSale(kind,id,who,amount,day=vnDay()){
+async function onceSale(kind,id,who,amount,day,recipient){
  if(amount<=0)return {amount:0,duplicate:false};
  // Single claim per live table per VN day, even across different staff IDs.
  const token=hash(kind,id),ref=getDatabase().ref('staffXpSaleClaims/'+kind+'/'+day+'/'+token);
@@ -58,7 +58,7 @@ async function onceSale(kind,id,who,amount,day=vnDay()){
   return v||{employeeId:who.id,table:id,createdAt:Date.now()};
  },undefined,false);
  if(!claimed.committed)return {amount:0,duplicate:true};
- return credit(who.id,saleEventId(kind,id,day,who.id),'revenue',amount);
+ return credit(who.id,saleEventId(kind,id,day,who.id),'revenue',amount,recipient);
 }
 // This collection is server-only. The business write and its XP obligation
 // commit in ONE Firestore transaction; retries never infer trust from an order.
@@ -73,17 +73,20 @@ async function deliver(ref,cutoff){
  const e=snap.data();
  if(e.state!=='pending'||Number(e.createdAt||0)>=cutoff)return {amount:0,duplicate:true};
  const profile=(await getDatabase().ref('staffRegistry/'+e.employeeId).once('value')).val();
- if(!profile?.active){
-  await getFirestore().runTransaction(async tx=>{await tx.get(ref);tx.update(ref,{state:'inactive',deliveredAt:Date.now()});});
+ if(!profile?.active||(profile.registrationSource==='self'&&profile.approved!==true)){
+  await getFirestore().runTransaction(async tx=>{
+   const pending=(await tx.get(ref)).data();
+   if(pending?.state==='pending')tx.update(ref,{state:'inactive',deliveredAt:Date.now()});
+  });
   return {amount:0,duplicate:true};
  }
  const grant=e.action==='manager_correction'
   ?await require('./staff-manager-adjustments')._settleXPAdjustment(e)
   :e.action==='award'
-  ?await prestige._awardTrustedLiveXP(e,{approvedBy:e.approvedBy,settle:true})
+  ?await prestige._awardTrustedLiveXP(e,{approvedBy:e.approvedBy,settle:true,recipient:profile})
   :e.action==='sale'
-  ?await onceSale(e.kind,e.id,{id:e.employeeId},e.amount,e.day)
-  :await credit(e.employeeId,e.eventId,'work',e.amount);
+  ?await onceSale(e.kind,e.id,{id:e.employeeId},e.amount,e.day,profile)
+  :await credit(e.employeeId,e.eventId,'work',e.amount,profile);
  await getFirestore().runTransaction(async tx=>{const current=(await tx.get(ref)).data();if(current?.amount===e.amount&&current?.createdAt===e.createdAt)tx.update(ref,{state:'done',deliveredAt:Date.now()});});
  return grant;
 }
@@ -216,7 +219,13 @@ async function booking(kind,id,data,who,{editOnly=false}={}){
    if(!str(data.leader)||!str(data.dining))fail('Thiếu trưởng đoàn hoặc bàn nhà hàng');
    update={label:str(data.label||id,70),leader:str(data.leader),dining:str(data.dining,50),guests,payment:pay,focNote:str(data.focNote||'',200),seller:preserveOwner?owner:who.name,...(preserveOwner?{}:{sellerStaffId:who.id}),updatedAt:Date.now()};
   }
+  const existingOpened=Number(v?.rankingOpenedAt)||previousAt;
+  update.rankingOpenedAt=newTourOpening||!existingOpened?update.updatedAt:existingOpened;
   tx.set(ref,update,{merge:true});
+  if(kind!=='show_tables'||v?.service?.combo){
+   const source=kind==='show_tables'?'showHistory':kind==='lounge_tables'?'loungeHistory':'bunHistory';
+   recordRanking(tx,db,source,'sale',id,{...v,...update},update.updatedAt);
+  }
   if(kind!=='show_tables'&&!editOnly&&!preserveOwner){
    return obligation(tx,queue,queued,{kind,id,day,action:'sale',employeeId:who.id,amount:xp.revenueXP(live.tableValue(kind,{...v,...update}))});
   }
@@ -263,7 +272,9 @@ async function combo(id,data,who){
   const matches=ownerId?ownerId===who.id:
    [who.name,...who.nameAliases].some(n=>namePolicy.key(n)===namePolicy.key(str(table.seller)));
   if(!matches&&!who.admin)throw new HttpsError('permission-denied','Bàn thuộc nhân viên khác');
-  tx.update(ref,{service});
+  const sold={...service,rankingSoldAt:table.service?.rankingSoldAt||table.service?.savedAt||service.savedAt};
+  tx.update(ref,{service:sold});
+  if(currentProof||ownerId)recordRanking(tx,db,'showHistory','sale',id,{...table,service:sold},service.savedAt);
   // Saving a client-created booking's combo remains valid, but only a
   // verified booking can earn revenue XP.
   if(!currentProof)return {saved:true,xpAwarded:0,requiresVerifiedBooking:true,managerOverride:who.admin};
@@ -273,12 +284,11 @@ async function combo(id,data,who){
 }
 async function work(kind,id,action,who){
  if(!['preparing','completed'].includes(action))fail('Trạng thái công việc không hợp lệ');
- const ref=getFirestore().collection(kind).doc(id),now=Date.now();
+ const db=getFirestore(),ref=db.collection(kind).doc(id),now=Date.now();
  const evt='live:'+hash('work',kind,id,action,who.id);
- const queue=getFirestore().collection(OUTBOX).doc(obligationKey(kind,id,action,who));
- const prep=getFirestore().collection(OUTBOX).doc(obligationKey(kind,id,'preparing',who));
- const oldPrepared=action==='completed'&&(await getDatabase().ref('staffXpLedger/'+who.id+'/live:'+hash('work',kind,id,'preparing',who.id)).once('value')).exists();
- return getFirestore().runTransaction(async tx=>{
+ const queue=db.collection(OUTBOX).doc(obligationKey(kind,id,action,who));
+ const prep=db.collection(OUTBOX).doc(obligationKey(kind,id,'preparing',who));
+ return db.runTransaction(async tx=>{
   const snap=await tx.get(ref),queued=await tx.get(queue),preparation=await tx.get(prep);
   if(!snap.exists)throw new HttpsError('not-found','Không tìm thấy đơn');
   const old=snap.data()||{};
@@ -288,15 +298,20 @@ async function work(kind,id,action,who){
    throw new HttpsError('failed-precondition','Đơn đã hoàn thành');
   }
   if(!['pending','preparing'].includes(old.status))throw new HttpsError('failed-precondition','Trạng thái đơn không hợp lệ');
-  if(action==='completed')tx.update(ref,{status:'completed',completedBy:who.name,completedByStaffId:who.id,completedAt:now,completedTime:dateTime()});
-  else{
+  const prepared=preparation.exists||(action==='completed'&&(await getDatabase().ref('staffXpLedger/'+who.id+'/live:'+hash('work',kind,id,'preparing',who.id)).once('value')).exists());
+  if(action==='completed'){
+   const update={status:'completed',completedBy:who.name,completedByStaffId:who.id,completedAt:now,completedTime:dateTime()};
+   tx.update(ref,update);
+   const source=kind==='lounge_orders'?'loungeHistory':kind==='bun_orders'?'bunHistory':'resHistory';
+   recordRanking(tx,db,source,'work',id,{...old,...update},now);
+  }else{
    const names=live.names(old.preparedBy);
    // A client-written attribution is not proof of a verified server action.
    if(names.some(n=>n===who.name))return {saved:true,xpAwarded:0,xpPending:queued.data()?.state==='pending'};
    names.push(who.name);
    tx.update(ref,{status:'preparing',preparedBy:names.join(' & '),...(old.status==='pending'?{preparedByStaffId:who.id}:{}),preparedAt:now});
   }
-  const lounge=kind==='lounge_orders',prepared=oldPrepared||preparation.exists;
+  const lounge=kind==='lounge_orders';
   const points=action==='preparing'?(lounge?0.2:0.5):prepared?(lounge?0.3:0.5):(lounge?0.5:1);
   return obligation(tx,queue,queued,{kind,id,action,employeeId:who.id,eventId:evt,amount:xp.workXP(points)});
  });

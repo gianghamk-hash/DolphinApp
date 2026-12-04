@@ -52,9 +52,10 @@ async function verifyBookingPage(browser){
  let csv=[
   ['1','DEMO-CONFIRMED','Demo','Khách mẫu A','2','Việt Nam','A1','Bungalow 401; 3 vé Lounge; 1 suất Chay Âu',''],
   ['2','DEMO-REVIEW','Demo','Khách mẫu B','2','Taiwann','A2','Bungalow 402 hoặc 2 vé Lounge',''],
-  ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','A3','Hủy 2 vé Lounge','']
+  ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','','Hủy 2 vé Lounge','']
  ].map(row=>row.join(',')).join('\n');
  let sheetsOnline=true,requestsToAI=0;
+ const sheetWrites=[];
  await guestPage.clock.install({time:new Date('2026-12-03T04:00:00Z')});
  await guestPage.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -70,8 +71,20 @@ async function verifyBookingPage(browser){
    if(/aiplatform|guestSummarizeNotes/.test(url.href))requestsToAI++;
    return route.abort();
   }
+  if(url.pathname==='/mock-sheet'){
+   const request=route.request().postDataJSON();
+   sheetWrites.push(request);
+   if(request.action==='assign')csv=csv.replace('DEMO-CANCEL,Demo,Khách mẫu C,2,Việt Nam,,','DEMO-CANCEL,Demo,Khách mẫu C,2,Việt Nam,'+request.table+',');
+   return route.fulfill({json:{ok:true,count:1,table:request.table}});
+  }
   if(url.pathname==='/staff-id.js'){
-   return route.fulfill({contentType:'application/javascript',body:'window.DolphinStaffId={ready:async()=>{},get:()=>({employeeId:"DOL-0002",name:"Demo",verified:true}),summarizeGuestNotes(){window.aiCalls=(window.aiCalls||0)+1;throw Error("Unexpected model call")},resolveGuestNationalities(){window.aiCalls=(window.aiCalls||0)+1;throw Error("Unexpected nationality call")}}'});
+   return route.fulfill({contentType:'application/javascript',body:`
+    const sheet=async data=>(await fetch('/mock-sheet',{method:'POST',body:JSON.stringify(data)})).json();
+    window.DolphinStaffId={ready:async()=>{},get:()=>({employeeId:'DOL-0002',name:'Demo',verified:true}),
+     assignGuestTable:data=>sheet({action:'assign',...data}),syncGuestSheets:()=>sheet({action:'sync'}),
+     summarizeGuestNotes(){window.aiCalls=(window.aiCalls||0)+1;throw Error('Unexpected model call');},
+     resolveGuestNationalities(){window.aiCalls=(window.aiCalls||0)+1;throw Error('Unexpected nationality call');}};
+   `});
   }
   const file=path.resolve(root,'.'+url.pathname);
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404});
@@ -93,6 +106,15 @@ async function verifyBookingPage(browser){
  await guestPage.locator('#tabs [data-t=bg]').click();
  assert.equal(await guestPage.locator('#out [data-push]').count(),1);
  assert.equal(await guestPage.locator('#out select[data-pk]').inputValue(),'401');
+
+ await guestPage.locator('#unassignedBookings input').fill('A3');
+ await guestPage.locator('#unassignedBookings button[type=submit]').click();
+ await guestPage.waitForFunction(()=>document.getElementById('unassignedBookings').textContent.includes('Không có BKK'));
+ assert.deepEqual(sheetWrites[0],{action:'assign',sheetName:'DOLPHIN 03.12',code:'DEMO-CANCEL',stt:'3',expectedTable:'',table:'A3'});
+ await guestPage.locator('#reload').click();
+ await guestPage.waitForFunction(()=>document.getElementById('reload').disabled===false);
+ assert.deepEqual(sheetWrites[1],{action:'sync'});
+ assert.doesNotMatch(await guestPage.locator('#unassignedBookings').textContent(),/DEMO-CANCEL/);
 
  sheetsOnline=false;
  await guestPage.clock.fastForward(65000);
@@ -132,7 +154,7 @@ async function verifyBookingPage(browser){
 }
 
 (async()=>{
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.DOLPHIN_CHROMIUM_PATH||undefined});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.setContent('<base href="https://flags.test/"><style>'+html.match(/<style>([\s\S]*?)<\/style>/)[1]+'</style><button id="assignTables"></button><section id="unassignedBookings"></section><main id="out"></main><section id="noteTest"></section>');

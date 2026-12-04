@@ -131,3 +131,17 @@ test('alternate labels, catering add-ons, and column H scope survive reload and 
  assert.equal(api.preview(read('Bungalow 401')),'Bungalow ×1 (401)');
  assert.equal(read('1private bungalow.').bung[0].n,1);
 });
+
+test('explicit multipliers are read offline and allergy markers remain review-only',()=>{
+ const {read,api}=setup();
+ const booking=read('Chốt 2 x Bungalow; Premium Lounge ×3; Jain x2; không dùng hành tỏi; allergy to peanuts');
+ assert.equal(booking.bung[0].n,2);
+ assert.equal(booking.loungeTicket.quantity,3);
+ assert.equal(booking.diet[0].t,'Jain');
+ assert.deepEqual(Array.from(booking.noteClassification.restrictions),['Hành, tỏi','Đậu phộng, hạt']);
+ assert.equal(api.pending(booking,'food'),true);
+ assert.match(api.preview(booking),/Jain ×2/);
+ assert.equal(read('Veg 1').diet.length,0,'a menu label is not a confirmed quantity');
+ assert.equal(read('2 x lobster; no shellfish').lob.length,0);
+ assert.equal(read('Lounge × 0').loungeTicket,null);
+});

@@ -605,7 +605,7 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 <script src="./dolphin-country-data.js?v=flags-v2"></script>
 <script src="./dolphin-guest-audit.js?v=local-v1"></script>
 <script src="./dolphin-guest-flags.js?v=offline-flags-v1"></script>
-<script src="./dolphin-guest-note-summary.js?v=local-v1"></script>
+<script src="./dolphin-guest-note-summary.js?v=offline-diet-v2"></script>
 <script src="./dolphin-guest-table-input.js?v=range-v3"></script>
 <script src="./dolphin-table-signs.js?v=a4-grouped-20261114"></script>
 </head>
@@ -1048,6 +1048,7 @@ function specialSummaryHtml(b){
  if(!note.trim())return '';
  var summary=window.DolphinGuestNoteSummary;
  var preview=summary?summary.preview(b):'Xem ghi chú gốc';
+ var restrictions=b.noteClassification?.restrictions||[];
  return '<details class="special-source"><summary aria-label="Xem đầy đủ ghi chú khách">'+
   '<span class="special-note-preview">'+esc(preview)+'</span></summary>'+
   '<div class="special-source-text">'+(b.noteClassification?.needsReview?'<b>Yêu cầu chưa rõ — cần kiểm tra.</b><br>':'')+esc(note)+'</div></details>';
@@ -1605,6 +1606,12 @@ function renderFilter(){
 
 function showGuestAudit(){window.DolphinGuestAudit.open(B,curDate+' · '+(tour==='am'?'Tour sáng':'Tour tối'),function(b){auditFocus=b;tab='ov';floor='all';area='';query='';$('q').value='';render();$('out').scrollIntoView({behavior:'smooth'});});}
 function render(){
+  var destination=status==='ok'&&!usingLastSheet&&curDate===vnToday()?
+    (tab==='lg'?'lounge':tab==='bg'?(tour==='am'?'bungalow':'show'):null):null;
+  if(window.dolphinGuestDestination!==destination){
+    window.dolphinGuestDestination=destination;
+    window.dispatchEvent(new Event('dolphin-guest-destination'));
+  }
   var notesToReview=B.filter(function(b){return b.dietNoteRaw&&(!b.noteClassification||b.noteClassification.needsReview)}).length;
   $('guestNoteStatus').textContent=notesToReview?notesToReview+' ghi chú cần kiểm tra':'';
   $('auditGuests').disabled=status!=='ok';
@@ -1648,7 +1655,7 @@ function renderUnassigned(){
   box.innerHTML='<details open><summary style="padding:14px;cursor:pointer;color:#FBD77A;font-weight:bold">BKK chưa xếp bàn ('+missing.length+')</summary><div class="grid">'+missing.map(function(b,i){return '<form class="bk" data-unassigned="'+i+'"><b>'+esc(b.code)+' · '+esc(b.name)+'</b><span>'+esc(b.agent)+' · '+b.pax+' khách</span><label>Số bàn <input name="table" required placeholder="A11-A16 hoặc A11,A12" style="padding:10px;max-width:100%"></label><button type="submit" class="btn">Lưu vào Google Sheet</button><span role="status"></span></form>';}).join('')+(missing.length?'':'<p>Không có BKK chưa xếp bàn trong ngày/tour này.</p>')+'</div></details>';
   box.querySelectorAll('form').forEach(function(form){form.onsubmit=async function(e){
     e.preventDefault();
-    if(usingLastSheet)return;
+    if(usingLastSheet||syncingSheets)return;
     var b=missing[Number(form.dataset.unassigned)],button=form.querySelector('button'),msg=form.querySelector('[role=status]');
     button.disabled=true;msg.textContent='Đang lưu vào Google Sheet…';
     try{
@@ -1660,7 +1667,10 @@ function renderUnassigned(){
         var warning='BÀN ĐÃ BỊ TRÙNG\n'+conflicts.map(function(item){return window.DolphinGuestTableInput.compact(item.tables.join(','))+' · BKK '+item.code+(item.name?' · '+item.name:'');}).join('\n')+'\nVui lòng nhập bàn khác.';
         msg.textContent=warning;window.alert(warning);button.disabled=false;form.elements.table.focus();return;
       }
-      await window.DolphinStaffId.assignGuestTable({sheetName:foundName,code:b.code,stt:b.stt,expectedTable:b.tbl||'',table:normalizedTable});
+      syncingSheets=true;
+      try{
+        await window.DolphinStaffId.assignGuestTable({sheetName:foundName,code:b.code,stt:b.stt,expectedTable:b.tbl||'',table:normalizedTable});
+      }finally{syncingSheets=false;}
       toast('Đã lưu '+window.DolphinGuestTableInput.compact(normalizedTable)+' vào Google Sheet');await load();
     }catch(err){
       msg.textContent=err.message||'Chưa lưu được số bàn';button.disabled=false;
@@ -1818,8 +1828,8 @@ $('printSigns').onclick=function(){
   else if(result.duplicates)toast('Có '+result.duplicates+' bàn trùng giữa các BKK; vui lòng kiểm tra trước khi in');
 };
 function reset(){B=[];pick={};foundName='';lastSheetUpdate='';usingLastSheet=false;$('upd').textContent='';status='loading';render()}
-function setDate(d){if(!d)return;curDate=d;$('date').value=d;reset();load()}
-function setTour(t){tour=t;reset();load()}
+function setDate(d){if(syncingSheets){$('date').value=curDate;return;}if(!d)return;curDate=d;$('date').value=d;reset();load()}
+function setTour(t){if(syncingSheets)return;tour=t;reset();load()}
 $('date').value=curDate;
 $('date').onchange=function(){setDate(this.value)};
 $('dPrev').onclick=function(){setDate(shiftDay(curDate,-1))};
@@ -1910,29 +1920,29 @@ const SS = window.ShowSync = {
   push: (roomKey, data) => setDoc(doc(db, 'show_tables', roomKey), data, { merge: true })
 };
 
-signInAnonymously(getAuth(app)).then(() => {
-  onSnapshot(collection(db, 'bun_tables'), s => {
-    const r = {};
-    s.forEach(d => { r[d.id] = d.data(); });
-    BS.rooms = r; BS.ready = true; BS.error = null;
-    fire();
-  }, e => { BS.error = e.message; fire(); });
-
-  onSnapshot(collection(db,'lounge_tables'), s=>{
-    const r={};s.forEach(d=>{r[d.id]=d.data();});
-    LS.rooms=r;LS.ready=true;LS.error=null;fire();
-  },e=>{LS.error=e.message;fire();});
-
-  onSnapshot(collection(db, 'show_tables'), s => {
-    const r = {};
-    s.forEach(d => { r[d.id] = d.data(); });
-    SS.rooms = r; SS.ready = true; SS.error = null;
-    fire();
-  }, e => { SS.error = e.message; fire(); });
-}).catch(e => {
-  BS.error = e.message;
-  SS.error = e.message;
-  LS.error = e.message;
+const destinations={bungalow:['bun_tables',BS],lounge:['lounge_tables',LS],show:['show_tables',SS]};
+let signedIn=false,current=null,unsubscribe=null,revision=0;
+function watchDestination(){
+  const selected=signedIn&&!document.hidden?window.dolphinGuestDestination:null;
+  if(selected===current)return;
+  unsubscribe?.();
+  if(current)destinations[current][1].ready=false;
+  current=selected;
+  unsubscribe=null;
+  if(!selected)return;
+  const [path,state]=destinations[selected],request=++revision;
+  state.error=null;
+  unsubscribe=onSnapshot(collection(db,path),snapshot=>{
+    if(current!==selected||request!==revision)return;
+    const rooms={};
+    snapshot.forEach(doc=>{rooms[doc.id]=doc.data();});
+    state.rooms=rooms;state.ready=true;state.error=null;fire();
+  },error=>{if(current===selected&&request===revision){state.ready=false;state.error=error.message;fire();}});
+}
+window.addEventListener('dolphin-guest-destination',watchDestination);
+document.addEventListener('visibilitychange',watchDestination);
+signInAnonymously(getAuth(app)).then(()=>{signedIn=true;watchDestination();}).catch(error=>{
+  for(const [,state] of Object.values(destinations))state.error=error.message;
   fire();
 });
 </script>

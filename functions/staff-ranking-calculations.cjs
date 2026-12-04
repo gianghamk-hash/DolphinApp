@@ -1,6 +1,7 @@
 'use strict';
 const {currentCosmetics}=require('./staff-xp-engine.cjs');
 const {clean,names,tableValue}=require('./staff-xp-live-engine.cjs');
+const {midnight,millis,vnDate}=require('./staff-ranking-history.cjs');
 const TOP_COUNT=10;
 const nameKey=name=>clean(name).toLocaleLowerCase('vi-VN');
 function staffResolver(profiles){
@@ -15,20 +16,16 @@ function staffResolver(profiles){
  }
  return (name,id)=>id?byId.get(id):byName.get(nameKey(name));
 }
-function midnight(date){
- return /^\d{4}-\d{2}-\d{2}$/.test(date||'')?Date.parse(date+'T00:00:00+07:00'):0;
-}
 function completedAt(order,date){
- const raw=order.completedAt;
- if(typeof raw==='number'&&Number.isFinite(raw)&&raw>0)return raw;
- if(raw&&typeof raw.toMillis==='function')return raw.toMillis();
- if(raw&&Number.isFinite(raw.seconds))return raw.seconds*1000+Math.floor((raw.nanoseconds||0)/1e6);
+ const known=millis(order.completedAt);
+ if(known)return known;
  const day=midnight(date);
  if(!day)return 0;
  const time=String(order.completedTime||'').match(/^(\d{1,2}):(\d{2})/);
  return day+(time&&+time[1]<24&&+time[2]<60?(+time[1]*60+ +time[2])*60000:0);
 }
 function calculateRankings(state,resolve){
+ const observedAt=state.observedAt||state.cutoff;
  const inWeek=time=>time>=state.weekStart&&time<state.weekEnd&&time<state.cutoff;
  const byRevenue=new Map(),byWork=new Map();
  const stats={lounge:0,bungalow:0,show:0,completed:0};
@@ -74,16 +71,46 @@ function calculateRankings(state,resolve){
   ['lounge','lounge_tables','lounge'],['bungalow','bun_tables','bun'],
   ['show','show_tables','show'],['restaurant',null,'res']
  ]){
-  if(kind)for(const table of Object.values(state[key+'Tables']||{}))sale(area,kind,table);
-  for(const order of state[key+'Orders']||[])work(area,order);
-  for(const session of state[key+'History']||[]){
-   if(!inWeek(midnight(session.date)))continue;
+  const sales=new Map(),orders=new Map();
+  function registerSale(table,date,unique){
+   if(!table)return;
+   const opened=millis(table.rankingOpenedAt)||millis(table.updatedAt);
+   const saleAt=area==='show'?(millis(table.service?.rankingSoldAt)||millis(table.service?.savedAt)||opened):opened;
+   // Archive date is the fallback calendar date for legacy sales.
+   const fallback=date||vnDate((state.observedAt||state.cutoff)-1);
+   const when=saleAt||midnight(fallback);
+   if(!inWeek(when))return;
+   const id=table.recordId||(area==='show'?table.label:'');
+   sales.set(id?id+'|'+(opened||fallback):unique,table);
+  }
+  function registerOrder(order,date,unique){
+   if(!order||order.status!=='completed'||!inWeek(completedAt(order,date)))return;
+   // Legacy Lounge archives can lack an ID but retain the original order timestamp.
+   // The fallback includes both timestamps so an old table's orders stay distinct.
+   const stamp=millis(order.timestamp);
+   const stable=order.recordId||order.id||(stamp?'legacy:'+stamp+':'+completedAt(order,date):'');
+   orders.set(stable||unique,{order,date});
+  }
+  const sessions=[...(state[key+'History']||[])].sort((a,b)=>(a.timestamp||0)-(b.timestamp||0));
+  for(const [index,session] of sessions.entries()){
+   if(!midnight(session.date)||millis(session.timestamp)>=observedAt)continue;
    if(kind){
     const tables=area==='show'?session.bookings:session.tables;
-    for(const table of Object.values(tables||{}))sale(area,kind,table);
+    for(const [id,table] of Object.entries(tables||{})){
+     const row=table&&!Array.isArray(tables)&&!table.recordId?{...table,recordId:id}:table;
+     registerSale(row,session.date,'archive:'+index+':'+id);
+    }
    }
-   for(const order of session.orders||[])work(area,order,session.date);
+   for(const [i,order] of (session.orders||[]).entries())registerOrder(order,session.date,'archive:'+index+':'+i);
   }
+  // Live data is the newest version during the archive-write / live-delete race.
+  if(kind)for(const [id,table] of Object.entries(state[key+'Tables']||{})){
+   const editedAt=area==='show'?Math.max(millis(table.updatedAt),millis(table.service?.savedAt)):millis(table.updatedAt);
+   if(editedAt<observedAt)registerSale(table,'','live:'+id);
+  }
+  for(const [i,order] of (state[key+'Orders']||[]).entries())registerOrder(order,null,'live:'+i);
+  for(const table of sales.values())sale(area,kind,table);
+  for(const {order,date} of orders.values())work(area,order,date);
  }
  const revenue=[...byRevenue.values()].map(row=>{
   const deduction=state.revenueDeductions?.[row.employeeId]?.totalDeducted;

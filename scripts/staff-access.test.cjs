@@ -9,7 +9,7 @@ const css=read('staff-access.css');
 const home=read('index.html');
 const profile=read('staff-profile.js');
 const backend=read('functions/staff-profile.js');
-const identity=read('functions/index.js');
+const identity=read('functions/staff-identity-lookup.js');
 const nav=read('dolphin-navigation.js');
 const staffClient=read('staff-id.js');
 const staffProfilePage=read('dolphin-profile.html');
@@ -59,7 +59,7 @@ test('pending approval cannot access registration, recovery or device linking',(
  assert.match(gate,/state\.pending&&name!=='pending'/);
  assert.match(gate,/state\.busy\|\|state\.pending\|\|state\.needsRename/);
  assert.doesNotMatch(gate,/data-action="switch"/);
- assert.match(identity,/Đang chờ quản lý duyệt/);
+ assert.match(read('functions/index.js'),/Đang chờ quản lý duyệt/);
 });
 test('legacy invalid or duplicate names require remediation while keeping Staff ID',()=>{
  assert.match(gate,/data-panel="rename"/);

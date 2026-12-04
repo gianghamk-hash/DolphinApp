@@ -102,3 +102,21 @@ test('aborted employee transaction reports retry instead of false success',async
  await assert.rejects(()=>f.repair({auth:{uid:'uid6'},data:{name:'Đỗ Thành Đạt'}}),e=>e.code==='unavailable');
  assert.equal(f.registry['DOL-0006'].name,'Đạt G');
 });
+
+test('the hot-path staff name index coalesces registry reads and detects a changed staff name',async()=>{
+ const {liveNameCheck}=require('./staff-name-policy.cjs');
+ const first={employeeId:'DOL-0001',name:'Nguyễn Văn Nam',active:true,createdAt:1};
+ const second={employeeId:'DOL-0002',name:'Trần Văn Minh',active:true,createdAt:2};
+ const registry={'DOL-0001':first,'DOL-0002':second};
+ let reads=0;
+ const db={ref:path=>{assert.equal(path,'staffRegistry');return {once:async()=>{reads++;return {val:()=>registry};}};}};
+ assert.deepEqual(await Promise.all([liveNameCheck(db,first),liveNameCheck(db,second)]),[false,false]);
+ assert.equal(await liveNameCheck(db,second),false);
+ assert.equal(reads,1);
+ second.name='Nguyen Van Nam';
+ assert.equal(await liveNameCheck(db,second),true);
+ assert.equal(reads,2);
+ second.name='Đặng Văn Minh';
+ assert.equal(await liveNameCheck(db,second),false);
+ assert.equal(reads,3);
+});

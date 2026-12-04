@@ -12,7 +12,7 @@ const pages={
 };
 test('entry gate grants access only to a server-verified, named Staff ID',()=>{
  const gate=read('staff-access.js');
- const backend=read('functions/index.js');
+ const backend=read('functions/staff-identity-lookup.js');
  assert.match(gate,/identity\?\.verified===true&&identity\?\.employeeId/);
  assert.match(gate,/identity\?\.requiresNameChange/);
  assert.match(backend,/profile\.approved===true/);

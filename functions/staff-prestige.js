@@ -13,10 +13,9 @@ async function currentStaff(req){
  const identity=(await getDatabase().ref('staffIdentity/'+uid(req)).once('value')).val();
  const id=identity?.employeeId;
  if(!id||!staffPattern.test(id))throw new HttpsError('permission-denied','Cần liên kết Staff ID');
- const p=(await getDatabase().ref('staffRegistry/'+id).once('value')).val();
+ const db=getDatabase(),p=(await db.ref('staffRegistry/'+id).once('value')).val();
  if(!p?.active)throw new HttpsError('permission-denied','Nhân viên không còn hoạt động');
- const registry=(await getDatabase().ref('staffRegistry').once('value')).val()||{};
- if(namePolicy.needsRename(registry,id))throw new HttpsError('permission-denied','Cần cập nhật tên hợp lệ trước khi sử dụng hồ sơ.');
+ if(await namePolicy.liveNameCheck(db,p))throw new HttpsError('permission-denied','Cần cập nhật tên hợp lệ trước khi sử dụng hồ sơ.');
  return {id,profile:p,testAdmin:id===TEST_ADMIN_ID&&identity?.verified===true&&p.registrationSource!=='self'};
 }
 function cosmeticChoice(type,selected,level){
@@ -85,7 +84,15 @@ async function publishBoard({registry,rankings,day,cutoff}){
  const result=await ref.transaction(existing=>existing?.publicationDay>=day?undefined:current,undefined,false);
  return {published:result.committed};
 }
-exports.staffGetPrestige=onCall(opts,async req=>{uid(req);return readBoard();});
+exports.staffGetPrestige=onCall(opts,async req=>{
+ uid(req);
+ const expected=req.data?.waitForDay;
+ if(typeof expected==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(expected)){
+  const published=(await getDatabase().ref('staffPrestige/public/publicationDay').once('value')).val();
+  if(!published||published<expected)return {pending:true};
+ }
+ return readBoard();
+});
 exports.staffGetMyProgress=onCall(opts,async req=>{
  const {profile,testAdmin}=await currentStaff(req);
  return {...expose(profile),testAdmin};
@@ -205,7 +212,7 @@ async function awardVerifiedXP(req,data,options={}){
   throw new HttpsError('invalid-argument','Sự kiện XP không hợp lệ');
  if(source!=='correction'&&amount<0)throw new HttpsError('invalid-argument','XP âm cần sự kiện điều chỉnh');
  const db=getDatabase();
- const recipient=(await db.ref('staffRegistry/'+employeeId).once('value')).val();
+ const recipient=options.recipient||(await db.ref('staffRegistry/'+employeeId).once('value')).val();
  if(!isApprovedProfile(recipient))throw new HttpsError('permission-denied','Chỉ hồ sơ đã duyệt mới được nhận XP.');
  const approvedBy=options.approvedBy||(options.trusted?'automatic-firestore-trigger':uid(req));
  if(!options.settle){
@@ -228,7 +235,7 @@ async function awardVerifiedXP(req,data,options={}){
   // RTDB transaction updater can receive an initial null even when this
   // profile exists in the server. Aborting on that transient cold-cache null
   // incorrectly reports an active profile as inactive and drops the XP award.
-  const prefetched=(await profileRef.once('value')).val();
+  const prefetched=recipient;
   if(!prefetched?.active)throw Error('Hồ sơ không còn hoạt động');
   let firstUpdate=true;
   const tx=await profileRef.transaction(v=>{

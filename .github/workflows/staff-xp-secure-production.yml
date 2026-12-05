@@ -70,7 +70,10 @@ jobs:
       - name: Deploy verified callables and protected ranking workers
         run: |
           npm install -g firebase-tools
-          firebase deploy --config .firebase-staff-secure-xp/firebase.json --project dolphin-f6d67 --non-interactive --only "$(cat .firebase-staff-secure-xp/targets.txt)"
+          # Firebase needs explicit approval to enable retries on the archive triggers.
+          # The isolated runtime and --only list come from the same set of exports.
+          firebase deploy --config .firebase-staff-secure-xp/firebase.json --project dolphin-f6d67 \
+            --non-interactive --force --only "$(cat .firebase-staff-secure-xp/targets.txt)"
       - name: Remove superseded XP workers
         run: |
           firebase functions:list --project dolphin-f6d67 --json > "$RUNNER_TEMP/dolphin-functions.json"

@@ -1,66 +1,22 @@
 {
-  "version": "1.1.167",
-  "previousVersion": "1.1.166",
-  "commit": "8661e6b",
-  "previousCommit": "1142a47",
-  "buildDate": "2026-12-04T00:55:16.446Z",
-  "summary": "Dịch ghi chú order offline bằng Google ML Kit trên Android (#308)",
+  "version": "1.1.168",
+  "previousVersion": "1.1.167",
+  "commit": "400aebc",
+  "previousCommit": "8661e6b",
+  "buildDate": "2026-12-05T12:04:09.215Z",
+  "summary": "Restore deployment of weekly staff ranking snapshots (#309)",
   "changes": {
-    "totalCommits": 389,
-    "filesChanged": 12,
+    "totalCommits": 390,
+    "filesChanged": 1,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Dịch ghi chú order offline bằng Google ML Kit trên Android (#308)"
+    "Restore deployment of weekly staff ranking snapshots (#309)"
   ],
   "fileChanges": [
     {
-      "file": ".github/workflows/build.yml",
-      "type": "update"
-    },
-    {
-      "file": "android/AndroidOrderTranslation.java",
-      "type": "update"
-    },
-    {
-      "file": "assets/google-translate-attribution.png",
-      "type": "update"
-    },
-    {
-      "file": "docs/guest-request-translation.md",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-bungalow.html",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-lounge.html",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-profile.html",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-request-translation.js",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-restaurant.html",
-      "type": "update"
-    },
-    {
-      "file": "functions/guest-request-translation.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/crew-levelup-browser.cjs",
-      "type": "update"
-    },
-    {
-      "file": "service-worker.js",
+      "file": ".github/workflows/staff-xp-secure-production.yml",
       "type": "update"
     }
   ]

@@ -1,7 +1,7 @@
 {
-  "version": "1.1.167",
-  "buildDate": "2026-12-04T00:55:16.446Z",
-  "commit": "8661e6b",
-  "notes": "Dịch ghi chú order offline bằng Google ML Kit trên Android (#308)",
+  "version": "1.1.168",
+  "buildDate": "2026-12-05T12:04:09.215Z",
+  "commit": "400aebc",
+  "notes": "Restore deployment of weekly staff ranking snapshots (#309)",
   "forceUpdate": false
 }

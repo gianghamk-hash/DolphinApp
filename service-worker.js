@@ -93,7 +93,6 @@ const CACHE_URLS = [
   BASE + '/theme-system.js?v=crew-wow-v8',
   BASE + '/avatar-system.js?v=manual-directory-v1',
   BASE + '/dolphin-ui.js?v=shared-order-alerts',
-  BASE + '/dolphin-clock-extras.js',
   BASE + '/logo-dolphin.png',
   BASE + '/sw-config.json'
 ];

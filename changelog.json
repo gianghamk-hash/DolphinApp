@@ -1,18 +1,18 @@
 {
-  "version": "1.1.171",
-  "previousVersion": "1.1.170",
-  "commit": "0e1a2a1",
-  "previousCommit": "90d8fd9",
-  "buildDate": "2026-12-06T01:41:35.958Z",
-  "summary": "Show offline booking-note summaries in Dolphin Guest (#312)",
+  "version": "1.1.172",
+  "previousVersion": "1.1.171",
+  "commit": "9c194aa",
+  "previousCommit": "0e1a2a1",
+  "buildDate": "2026-12-06T01:49:35.111Z",
+  "summary": "Limit Dolphin Guest booking-note summaries to column H (#313)",
   "changes": {
-    "totalCommits": 393,
+    "totalCommits": 394,
     "filesChanged": 7,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Show offline booking-note summaries in Dolphin Guest (#312)"
+    "Limit Dolphin Guest booking-note summaries to column H (#313)"
   ],
   "fileChanges": [
     {

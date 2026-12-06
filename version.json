@@ -1,7 +1,7 @@
 {
-  "version": "1.1.171",
-  "buildDate": "2026-12-06T01:41:35.958Z",
-  "commit": "0e1a2a1",
-  "notes": "Show offline booking-note summaries in Dolphin Guest (#312)",
+  "version": "1.1.172",
+  "buildDate": "2026-12-06T01:49:35.111Z",
+  "commit": "9c194aa",
+  "notes": "Limit Dolphin Guest booking-note summaries to column H (#313)",
   "forceUpdate": false
 }

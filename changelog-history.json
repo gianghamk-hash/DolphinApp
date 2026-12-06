@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.168",
+      "releaseDate": "2026-12-05T12:04:09.215Z",
+      "summary": "Restore deployment of weekly staff ranking snapshots (#309)",
+      "details": [
+        "Restore deployment of weekly staff ranking snapshots (#309)"
+      ]
+    },
+    {
       "version": "1.1.167",
       "releaseDate": "2026-12-04T00:55:16.446Z",
       "summary": "Dịch ghi chú order offline bằng Google ML Kit trên Android (#308)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #265 from gianghamk-hash/feat/guest-table-sheet-sync",
       "details": [
         "Merge pull request #265 from gianghamk-hash/feat/guest-table-sheet-sync"
-      ]
-    },
-    {
-      "version": "1.1.118",
-      "releaseDate": "2026-11-14T10:27:52.233Z",
-      "summary": "Fix table sign preview replacing APK host window (#263)",
-      "details": [
-        "Fix table sign preview replacing APK host window (#263)"
       ]
     }
   ]

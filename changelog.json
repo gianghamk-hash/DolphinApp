@@ -1,22 +1,30 @@
 {
-  "version": "1.1.168",
-  "previousVersion": "1.1.167",
-  "commit": "400aebc",
-  "previousCommit": "8661e6b",
-  "buildDate": "2026-12-05T12:04:09.215Z",
-  "summary": "Restore deployment of weekly staff ranking snapshots (#309)",
+  "version": "1.1.169",
+  "previousVersion": "1.1.168",
+  "commit": "d035ef1",
+  "previousCommit": "400aebc",
+  "buildDate": "2026-12-06T00:59:14.749Z",
+  "summary": "Load Dolphin Guest bookings by verified spreadsheet tab ID (#310)",
   "changes": {
-    "totalCommits": 390,
-    "filesChanged": 1,
+    "totalCommits": 391,
+    "filesChanged": 3,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Restore deployment of weekly staff ranking snapshots (#309)"
+    "Load Dolphin Guest bookings by verified spreadsheet tab ID (#310)"
   ],
   "fileChanges": [
     {
-      "file": ".github/workflows/staff-xp-secure-production.yml",
+      "file": "dolphin-guests.html",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-entry-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-flags.test.cjs",
       "type": "update"
     }
   ]

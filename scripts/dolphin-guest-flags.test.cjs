@@ -127,7 +127,7 @@ test('area summaries keep exact counts with images from the atlas and escape uns
 
 test('a daily scan with a stale in-memory queue preserves another tab’s staff confirmation',()=>{
  const first=setup();
- const now=Date.UTC(2026,11,3,1);
+ const now=Date.now();
  first.api.observe([{nat:'Taiwann'}],now);
  const second=setup(first.saved);
  assert.equal(second.api.remember('taiwann','tw'),true);

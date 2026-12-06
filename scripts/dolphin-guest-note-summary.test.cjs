@@ -72,6 +72,35 @@ test('Lounge ticket descriptions with tea, cake, price and payment still enable 
  assert.equal(api.pending(tentative,'lounge'),true);
 });
 
+test('a Premium Lounge combo with onboard collection and a window request keeps the complete note',()=>{
+ const {api,read}=setup();
+ const note='Thu 500k trên tàu, 2 slots premium lounge (combo tặng bánh + nước), request ngồi cạnh cửa sổ';
+ for(const evidence of [note,note.replace('premium lounge','premium louge')]){
+  const booking=read('- '+evidence);
+  assert.equal(booking.loungeTicket.quantity,2);
+  assert.equal(booking.loungeTicket.category,'Premium Lounge');
+  assert.equal(booking.loungeTicket.note,evidence);
+  assert.equal(booking.loungeTicket.paymentMethod,'');
+  assert.equal(api.pending(booking,'lounge'),false);
+  assert.equal(api.preview(booking),'Premium Lounge ×2 (Thu 500k trên tàu)');
+ }
+ const seated=read('2 slots Premium Lounge đã thanh toán, yêu cầu ngồi gần cửa sổ');
+ assert.equal(seated.loungeTicket.paymentMethod,'TA_PAID');
+});
+
+test('collection or seat details cannot confirm a canceled, tentative, or ambiguous Lounge request',()=>{
+ const {api,read}=setup();
+ for(const note of [
+  'Thu 500k trên tàu, hủy 2 slots Premium Lounge, request ngồi cạnh cửa sổ',
+  'Thu 500k trên tàu, 2 slots Premium Lounge nếu còn chỗ',
+  'Thu 500k trên tàu, 2 slots Premium Lounge (combo tặng bánh + nước nhưng chưa xác nhận)',
+  'Thu 500k trên tàu, 2 slots Premium Lounge đã thanh toán',
+  'Thu 500k trên tàu, 2 slots Premium Lounge, còn lại 1 suất',
+  'Thu 500k trên tàu, Premium Lounge'
+ ]) assert.equal(read(note).loungeTicket,null,note);
+ assert.equal(api.pending(read('Thu 500k trên tàu, 2 slots Premium Louge nếu còn chỗ'),'lounge'),true);
+});
+
 test('only column H can create, change or flag a food, room or ticket request',()=>{
  const {api,read}=setup();
  const secondary='Bungalow 401; 2 vé Lounge; 4 suất Halal';

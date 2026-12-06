@@ -4,16 +4,19 @@
  const rules=root.DolphinGuestSpecialRules;
  const roomLabel='(?:bungalow|bgl)';
  const teaCake='(?:tra\\s*(?:[+&]\\s*|va\\s+)?banh|tea\\s*(?:and|[+&])\\s*cake)';
- const loungeLabel='(?:(?:premium\\s*)?lounge(?: '+teaCake+'|\\s*\\('+teaCake+'\\))?|'+teaCake+')';
- const loungeHint=new RegExp('\\b(?:lounge|'+teaCake+')\\b');
+ const loungeName='(?:lounge|louge)';
+ const cakeAndDrink='combo tang banh\\s*(?:[+&]\\s*|va\\s+)nuoc';
+ const loungeLabel='(?:(?:premium\\s*)?'+loungeName+'(?: '+teaCake+'|\\s*\\((?:'+teaCake+'|'+cakeAndDrink+')\\))?|'+teaCake+')';
+ const loungeHint=new RegExp('\\b(?:'+loungeName+'|'+teaCake+')\\b');
+ const loungeUnit='(?:ve|suat|slots?|luot)';
  const lobsterLabel='(?:tom hum|lobster)';
  const lobsterStyle='(?:nuong moi|nuong pho mai|nuong bo toi|hap bia|hap|luoc|nuong)';
  const order='(?:(?:da )?(?:dat(?: them)?|mua(?: them)?|tang|chot|book(?:ed)?|order(?:ed)?|confirmed) |foc )?';
  const roomNumber=new RegExp('^'+order+'(?:phong )?'+roomLabel+'\\s*(?:[#:]\\s*|(?:so|p\\.?)\\s*)?(\\d{3})$');
  const roomCount=new RegExp('^'+order+'(\\d{1,2})\\s*(?:phong )?(?:private )?'+roomLabel+'$');
  const roomCountAfterLabel=new RegExp('^'+order+roomLabel+'\\s*:\\s*(\\d{1,2})\\s*phong$');
- const lounge=new RegExp('^'+order+'(?:(\\d{1,3})\\s*(?:(?:ve|suat|slot|luot) )?|ve |suat |luot )('+loungeLabel+')$');
- const loungeCountAfterLabel=new RegExp('^'+order+'(?:ve )?('+loungeLabel+')\\s*:\\s*(\\d{1,3})\\s*(?:ve|suat|slot|luot)$');
+ const lounge=new RegExp('^'+order+'(?:(\\d{1,3})\\s*(?:'+loungeUnit+' )?|ve |suat |luot )('+loungeLabel+')$');
+ const loungeCountAfterLabel=new RegExp('^'+order+'(?:ve )?('+loungeLabel+')\\s*:\\s*(\\d{1,3})\\s*'+loungeUnit+'$');
  const lobster=new RegExp('^'+order+'(\\d{1,3})\\s*(?:(?:suat|phan|con) )?'+lobsterLabel+'(?: ('+lobsterStyle+'))?$');
  const lobsterOnly=new RegExp('^'+lobsterLabel+'$');
  const roomOnly=new RegExp('^'+roomLabel+'$');
@@ -47,9 +50,12 @@
   return match?match[2]+' '+match[1]:core.replace(/\b(\d{1,3})\s*[x×]\s*(?=[a-z])/,'$1 ');
  }
  const distinctStyles=new Set(['nuong moi','nuong pho mai','nuong bo toi','hap bia','luoc']);
- const surcharge=/^(?:co )?(?:phu thu(?: them)?|thu them)(?: (?:tren tau|on board))?(?:[ :]+\d+(?:[.,]\d+)?\s*(?:trieu|tr|nghin|ngan|k|vnd|d|dong|₫)(?:\d{1,3})?)?(?: (?:tren tau|on board))?$/;
+ const currencyAmount='\\d+(?:[.,]\\d+)?\\s*(?:trieu|tr|nghin|ngan|k|vnd|d|dong|₫)(?:\\d{1,3})?';
+ const surcharge=new RegExp('^(?:co )?(?:phu thu(?: them)?|thu them)(?: (?:tren tau|on board))?(?:[ :]+'+currencyAmount+')?(?: (?:tren tau|on board))?$');
+ const onboardCollection=new RegExp('^(?:can )?thu '+currencyAmount+' tren tau$');
+ const windowSeat=/^(?:(?:request|yeu cau|xin) )?ngoi (?:canh|gan|sat) cua so$/;
  const payment=/(?:\s+(?:[-–—]\s+)?|^)(da thanh toan|chua thanh toan|thanh toan roi|prepaid|unpaid|paid)$/;
- const price=/\s*\(\d+(?:[.,]\d+)?\s*(?:trieu|tr|nghin|ngan|k|vnd|d|dong|₫)(?:\d{1,3})?\)$/;
+ const price=new RegExp('\\s*\\('+currencyAmount+'\\)$');
  const cancelPrefix=/^(?:da huy|huy|cancel(?:led)?|khong (?:dat|mua|lay|can|dung|su dung|co|bao gom|an)|no)\s+/;
  const cancelSuffix=/\s+(?:da huy|huy|cancelled)$/;
  const conditional=/\b(?:hoac|hay|or|neu|if|tuy|tru khi|chua (?:chot|xac nhan|dat)|dang hoi|cho xac nhan|can xac nhan|pending|maybe|thay vi|doi sang)\b|\?/;
@@ -125,14 +131,32 @@
   return addOns.length===1?{...item(addOns[0].type,addOns[0].quantity||0),addOn:addOns[0]}:null;
  }
 
+ function readLoungeWithDetails(evidence,parts,items){
+  const ticket=items.find(item=>item?.state==='confirmed'&&item.quantity&&groupFor(item.category)==='lounge');
+  if(!ticket)return null;
+  let collectionNote='';
+  for(const [index,part] of parts.entries()){
+   if(items[index]===ticket)continue;
+   const text=rules.normalize(part).replace(/[.!]+$/,'');
+   if(windowSeat.test(text))continue;
+   if(collectionNote||!onboardCollection.test(text))return null;
+   collectionNote=part;
+  }
+  const paymentMethod=servicePayment(ticket.evidence);
+  if(collectionNote&&paymentMethod)return null;
+  return {...ticket,evidence,collectionNote,paymentMethod};
+ }
+
  function readClause(evidence,rooms){
   const text=rules.normalize(evidence);
   if(conditional.test(text)||isDietRestriction(text)||/[<>]/.test(evidence))return [];
   // Separate independent services only when every part can be read on its own.
-  const parts=evidence.split(/(?:\s+\+\s+|\s+(?:và|and)\s+|,\s+)(?![^()]*\))|:\s+(?=\d{1,3}\s*(?:(?:suất|suat|phần|phan|con)\s+)?(?:tôm hùm|tom hum|lobster)\b)/i);
+  const parts=evidence.split(/(?:\s+\+\s+|\s+(?:và|and)\s+|,\s+)(?![^()]*\))|:\s+(?=\d{1,3}\s*(?:(?:suất|suat|phần|phan|con)\s+)?(?:tôm hùm|tom hum|lobster)\b)/i).map(part=>part.trim());
   if(parts.length>1){
-   const items=parts.map(part=>read(part.trim(),rooms));
+   const items=parts.map(part=>read(part,rooms));
    if(items.every(item=>item?.state==='confirmed'))return items;
+   const ticket=readLoungeWithDetails(evidence,parts,items);
+   if(ticket)return [ticket];
   }
   const item=read(evidence,rooms);
   return item?[item]:[];
@@ -217,7 +241,7 @@
     booking.bung.push({s:evidence,n:quantity,num:room,quantityKnown:true});
     for(let i=0;i<quantity;i++)booking.showSlots.push({type:'BGL',num:room?Number(room):null,note:evidence});
    }else if(category==='lounge'||category==='premium-lounge'){
-    booking.loungeTicket={note:evidence,quantity:quantity||null,category:category==='premium-lounge'?'Premium Lounge':'Lounge trà bánh',paymentMethod:servicePayment(evidence)};
+    booking.loungeTicket={note:evidence,quantity:quantity||null,category:category==='premium-lounge'?'Premium Lounge':'Lounge trà bánh',paymentMethod:item.paymentMethod??servicePayment(evidence)};
    }else if(category==='lobster')booking.lob.push(evidence);
    else if(item.addOn)booking.specialFood.push(item.addOn);
    else if(category!=='surcharge')booking.diet.push({t:category,s:evidence,setMenu:true});
@@ -247,8 +271,8 @@
      parts.push(labels[group]+(group==='lounge'?' chưa xác nhận vé':' chưa xác nhận phòng'));
     }else if(entries.some(item=>item.state==='confirmed')){
      for(const item of entries){
-      const payment=servicePayment(item.evidence);
-      const status=payment==='FOC'?(group==='lounge'?'vé tặng':'phòng tặng'):payments[payment];
+      const payment=item.paymentMethod??servicePayment(item.evidence);
+      const status=item.collectionNote||(payment==='FOC'?(group==='lounge'?'vé tặng':'phòng tặng'):payments[payment]);
       const details=[status,group==='lounge'&&!item.quantity?'chưa ghi số suất':''].filter(Boolean);
       parts.push(describe(item)+(details.length?' ('+details.join(', ')+')':''));
      }

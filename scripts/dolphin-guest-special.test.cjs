@@ -43,13 +43,13 @@ test('11/11 booking DP4633710: Pakora is not lost behind Veg and Bungalow notes'
  assert.equal(bookings[0].specialFood.length,1);
  assert.equal(bookings[0].specialFood[0].payment,'paid');
 });
-test('secondary notes stay available to Show while food and rooms come from column H',()=>{
+test('secondary notes retain Show slots and explicit room bookings while food comes from column H',()=>{
  const note='Coconut Welcome + Trà Ấn';
  const rows=[['1','DP000010','Partner Agency','Guest A','6','Ấn Độ','A1',note,'VPS 4; 2 Bungalow; 1 Pakora']];
  const [booking]=bookingParser()(rows);
  assert.deepEqual(Array.from(booking.specialFood,x=>x.type),['coconut-welcome','indian-tea']);
- assert.deepEqual(Array.from(booking.showSlots,x=>x.num),[4]);
- assert.equal(booking.bung.length,0);
+ assert.deepEqual(Array.from(booking.showSlots,x=>[x.type,x.num]),[['VPS',4],['BGL',null],['BGL',null]]);
+ assert.equal(booking.bung[0].n,2);
  assert.equal(booking.dietNoteRaw,note);
  assert.match(booking.noteRaw,/VPS 4/);
 });

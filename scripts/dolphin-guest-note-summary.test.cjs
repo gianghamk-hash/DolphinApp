@@ -35,7 +35,7 @@ test('room numbers and prices never become room quantities, and Show types are r
  assert.equal(booking.bung[0].num,'401');
  assert.equal(booking.bung[0].n,1);
  assert.deepEqual(Array.from(booking.showSlots,slot=>[slot.type,slot.num]),[['VPS',3],['BAR VIEW',4],['BGL',401]]);
- assert.equal(api.preview(booking),'Có phụ thu · Bungalow ×1 (401)');
+ assert.equal(api.preview(booking),'Bungalow ×1 (401) · Có phụ thu');
  assert.equal(read('Đặt 02 bungalow (1tr8) đã thanh toán').bung[0].n,2);
  assert.equal(read('Đặt bungalow 999').bung.length,0);
  assert.equal(read('Đặt 11 bungalow').bung.length,0);
@@ -120,7 +120,7 @@ test('independent named rooms and different explicit lobster dishes can be total
  assert.equal(booking.lob.length,2);
  const itemised=read('Phụ thu 2 triệu trên tàu: 2 phần tôm hùm nướng mọi + 3 suất tôm hùm hấp bia');
  assert.equal(api.preview(itemised),'Có phụ thu · Tôm hùm ×5');
- assert.match(api.preview(booking),/^Có phụ thu · Tôm hùm ×5/);
+ assert.match(api.preview(booking),/Có phụ thu · Tôm hùm ×5$/);
  assert.equal(read('1 tôm hùm nướng; 2 tôm hùm nướng mọi').lob.length,0);
  assert.equal(read('2 suất tôm hùm; hủy tôm hùm').lob.length,0);
  assert.equal(read('2 suất tôm hùm; dị ứng hải sản').lob.length,0);
@@ -135,11 +135,44 @@ test('unread or unstructured notes stay reviewable with no invented values',()=>
  assert.equal(booking.dietNoteRaw,note);
  assert.equal(booking.diet.length,0);
  assert.equal(api.pending(booking,'food'),true);
- assert.equal(api.preview(booking),'Cần kiểm tra ghi chú');
+ assert.equal(api.preview(booking),'“'+note+'”');
  assert.equal(read('Nội dung khác').noteClassification.needsReview,true);
  assert.equal(read('Bungalow 401 '+'*'.repeat(2001)).bung.length,0);
  assert.equal(read('2 set Veg; Veg đang hỏi').diet.length,0);
  assert.equal(read('  ').noteClassification.needsReview,false);
+});
+
+test('booking summaries identify ticket payments, room codes, and unknown counts',()=>{
+ const {read,api}=setup();
+ const booking=read('',{serviceNoteRaw:'Vé Premium Lounge: 03 suất - đã thanh toán; Đã đặt phòng Bungalow 401'});
+ assert.equal(booking.bung[0].num,'401');
+ assert.equal(booking.loungeTicket.quantity,3);
+ assert.equal(booking.loungeTicket.paymentMethod,'TA_PAID');
+ assert.equal(api.preview(booking),'Bungalow ×1 (401) · Premium Lounge ×3 (đã thanh toán)');
+ assert.equal(api.preview(booking,{foodOnly:true}),'');
+ assert.equal(api.preview(read('Bungalow: 02 phòng; Tặng vé Lounge')),'Bungalow ×2 · Lounge (vé tặng, chưa ghi số suất)');
+ assert.equal(api.preview(read('2 vé Lounge chưa thanh toán; Tặng Bungalow 402')),'Bungalow ×1 (402) (phòng tặng) · Lounge ×2 (chưa thanh toán)');
+ assert.equal(read('Vé Lounge: 200k').loungeTicket,null);
+ assert.equal(read('Bungalow: 1800k').bung.length,0);
+});
+
+test('offline excerpts preserve staff requests without marking options as purchases',()=>{
+ const {read,api}=setup();
+ const proposed='Bungalow 401 hoặc 2 vé Lounge';
+ const booking=read('Đặt 01 set Pakora; Dị ứng đậu phộng',{serviceNoteRaw:proposed});
+ assert.equal(booking.bung.length,0);
+ assert.equal(booking.loungeTicket,null);
+ assert.equal(api.preview(booking),'Bungalow chưa xác nhận phòng · Lounge chưa xác nhận vé · Pakora ×1 · “Dị ứng đậu phộng” · “'+proposed+'”');
+ assert.equal(api.preview(booking,{foodOnly:true}),'Pakora ×1 · “Dị ứng đậu phộng”');
+ assert.equal(api.preview(read('Hủy 2 vé Lounge; không mua Bungalow')),'Không đặt Bungalow · Lounge đã hủy');
+ const change=read('2 vé Lounge',{serviceNoteRaw:'Hủy 2 vé Lounge'});
+ assert.equal(change.loungeTicket,null);
+ assert.match(api.preview(change),/^Lounge chưa xác nhận vé.*“2 vé Lounge”.*“Hủy 2 vé Lounge”/);
+ const long='Ghi chú khác '.repeat(50);
+ const preview=api.preview(read(long));
+ assert.equal(long.startsWith(preview.slice(1,-2)),true);
+ assert.match(preview,/…”$/);
+ assert.ok(preview.length<=112);
 });
 
 test('alternate labels, catering add-ons, and column H scope survive reload and tour switches',()=>{

@@ -130,9 +130,11 @@ async function verifyBookingPage(browser){
  await guestPage.locator('#out .special-note-preview').first().waitFor();
  assert.deepEqual(sheetReads,['htmlview ','export 105'],'A denied API can still resolve and load the first sheet by ID');
  assert.equal(await guestPage.locator('#sheetName').textContent(),'DOLPHIN 3.12');
- const overview=await guestPage.locator('#out').textContent();
- for(const text of [/Bungalow ×1 \(401\)/,/Lounge ×3/,/Chay Âu ×1/])assert.match(overview,text);
- assert.equal(await guestPage.locator('#guestNoteStatus').textContent(),'1 ghi chú cần kiểm tra');
+ const previewFor=code=>guestPage.locator('#out .bk').filter({hasText:code}).locator('.special-note-preview').textContent();
+ assert.equal(await previewFor('DEMO-CONFIRMED'),'Bungalow ×1 (401) · Lounge ×3 (đã thanh toán) · Chay Âu ×1');
+ assert.equal(await previewFor('DEMO-REVIEW'),'Bungalow chưa xác nhận phòng · Lounge chưa xác nhận vé · “Bungalow 402 hoặc 2 vé Lounge”');
+ assert.equal(await previewFor('DEMO-CANCEL'),'Lounge đã hủy');
+ assert.equal(await guestPage.locator('#guestNoteStatus').textContent(),'1 BKK chưa xác nhận Lounge/Bungalow');
  assert.equal(await guestPage.locator('#out [data-guest-nationality=Taiwann] .guest-flag-unknown').count(),1);
  await guestPage.locator('#tabs [data-t=lg]').click();
  assert.equal(await guestPage.locator('#out [data-lounge-send]').count(),1);
@@ -257,17 +259,17 @@ async function verifyBookingPage(browser){
   await page.addScriptTag({content:part('var SPECIAL_CATEGORIES=[','function getPriority(b){')});
   const raw='FOC 01 HDV ăn như khách\nGhi chú chưa phân loại '+ 'nguyên văn '.repeat(30)+'<img src=x onerror=alert(1)>';
   await page.evaluate(raw=>{
-   const b={dietNoteRaw:raw,noteRaw:raw+'\nKhông kayak/bamboo',diet:[],lob:[],specialFood:[],bung:[],showSlots:[]};
+   const b=DolphinGuestNoteSummary.apply({dietNoteRaw:raw,serviceNoteRaw:'Không kayak/bamboo'},[]);
    document.getElementById('noteTest').innerHTML=tagHtml(b,false);
   },raw);
   assert.equal(await page.locator('#noteTest details').getAttribute('open'),null);
   assert.equal(await page.locator('#noteTest .special-source-text').isVisible(),false);
   await page.locator('#noteTest summary').click();
   assert(await page.locator('#noteTest .special-source-text').isVisible());
-  assert.equal(await page.locator('#noteTest .special-source-text').textContent(),raw);
+  assert.equal(await page.locator('#noteTest .special-source-text').textContent(),'Nguyên văn ghi chú'+raw+'\nKhông kayak/bamboo');
   assert.equal(await page.locator('#noteTest img').count(),0);
   assert.equal(await page.locator('#noteTest .special-compact').count(),0,'No generic F&B heading');
-  assert.equal(await page.locator('#noteTest summary span').textContent(),'Xem ghi chú gốc');
+  assert.match(await page.locator('#noteTest summary span').textContent(),/^“FOC 01 HDV ăn như khách” · “Ghi chú chưa phân loại .*…”$/);
   await page.locator('#noteTest summary').press('Enter');
   assert.equal(await page.locator('#noteTest .special-source-text').isVisible(),false);
   assert.equal(dialogs.length,2,'Note text must never execute HTML');
@@ -301,16 +303,16 @@ async function verifyBookingPage(browser){
   assert.equal(await page.locator('dialog').isVisible(),false);
   await page.addScriptTag({content:part('function serviceReview(L,group){','function loungeView(L){')});
   await page.evaluate(()=>{
-   window.card=b=>'<article>'+esc(b.code)+'</article>';
+   window.card=b=>'<article>'+esc(b.code)+tagHtml(b,false)+'</article>';
    const booking=DolphinGuestNoteSummary.apply({code:'DP-OFFLINE-REVIEW',dietNoteRaw:'- bungalow 401, phụ thu 2tr trên tàu <img src=x onerror=alert(1)>'},['401']);
    document.getElementById('noteTest').innerHTML=serviceReview([booking],'bungalow');
   });
   assert.match(await page.locator('#noteTest').textContent(),/DP-OFFLINE-REVIEW/);
-  assert.match(await page.locator('#noteTest h3').textContent(),/Cần kiểm tra/);
+  assert.match(await page.locator('#noteTest h3').textContent(),/Bungalow chưa xác nhận phòng/);
   assert.equal(await page.locator('#noteTest [data-push]').count(),0);
   assert.equal(await page.locator('#noteTest img').count(),0);
   await page.locator('#noteTest summary').click();
-  assert(await page.locator('#noteTest .slot-note').isVisible());
+  assert(await page.locator('#noteTest .special-source-text').isVisible());
   await verifyBookingPage(browser);
   await verifyOfflineFlagCache(browser);
   console.log('PASS: booking notes, zero Gemini requests, offline flags, learned alias persistence and retained offline list.');

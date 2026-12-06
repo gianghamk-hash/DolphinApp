@@ -1,5 +1,5 @@
 {
-  "version": "1.1.174",
+  "version": "1.1.175",
   "releaseDate": "2026-12-06",
-  "notes": "Recognize Premium Lounge bookings with onboard collection notes (#315)"
+  "notes": "Keep PWA outlet controls inside the iPhone safe area (#316)"
 }

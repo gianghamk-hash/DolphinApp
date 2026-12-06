@@ -1,7 +1,7 @@
 {
-  "version": "1.1.174",
-  "buildDate": "2026-12-06T02:52:14.233Z",
-  "commit": "4563483",
-  "notes": "Recognize Premium Lounge bookings with onboard collection notes (#315)",
+  "version": "1.1.175",
+  "buildDate": "2026-12-06T04:52:05.244Z",
+  "commit": "6297b27",
+  "notes": "Keep PWA outlet controls inside the iPhone safe area (#316)",
   "forceUpdate": false
 }

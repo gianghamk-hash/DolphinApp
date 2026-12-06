@@ -1,34 +1,34 @@
 {
-  "version": "1.1.174",
-  "previousVersion": "1.1.173",
-  "commit": "4563483",
-  "previousCommit": "b11d658",
-  "buildDate": "2026-12-06T02:52:14.233Z",
-  "summary": "Recognize Premium Lounge bookings with onboard collection notes (#315)",
+  "version": "1.1.175",
+  "previousVersion": "1.1.174",
+  "commit": "6297b27",
+  "previousCommit": "4563483",
+  "buildDate": "2026-12-06T04:52:05.244Z",
+  "summary": "Keep PWA outlet controls inside the iPhone safe area (#316)",
   "changes": {
-    "totalCommits": 396,
+    "totalCommits": 397,
     "filesChanged": 5,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Recognize Premium Lounge bookings with onboard collection notes (#315)"
+    "Keep PWA outlet controls inside the iPhone safe area (#316)"
   ],
   "fileChanges": [
     {
-      "file": "dolphin-guest-note-summary.js",
+      "file": "dolphin-ui.js",
       "type": "update"
     },
     {
-      "file": "dolphin-guests.html",
+      "file": "index.html",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-guest-entry-browser.cjs",
+      "file": "scripts/dolphin-landing-browser.cjs",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-guest-note-summary.test.cjs",
+      "file": "scripts/landing-level-podium.test.cjs",
       "type": "update"
     },
     {

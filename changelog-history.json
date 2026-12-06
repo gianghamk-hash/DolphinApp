@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.174",
+      "releaseDate": "2026-12-06T02:52:14.233Z",
+      "summary": "Recognize Premium Lounge bookings with onboard collection notes (#315)",
+      "details": [
+        "Recognize Premium Lounge bookings with onboard collection notes (#315)"
+      ]
+    },
+    {
       "version": "1.1.173",
       "releaseDate": "2026-12-06T02:01:58.311Z",
       "summary": "Make the Landing clock transparent and remove moon phases (#314)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #271 from gianghamk-hash/fix/compact-guest-table-ranges",
       "details": [
         "Merge pull request #271 from gianghamk-hash/fix/compact-guest-table-ranges"
-      ]
-    },
-    {
-      "version": "1.1.124",
-      "releaseDate": "2026-11-14T13:37:35.525Z",
-      "summary": "Merge pull request #270 from gianghamk-hash/fix/guest-table-range-entry",
-      "details": [
-        "Merge pull request #270 from gianghamk-hash/fix/guest-table-range-entry"
       ]
     }
   ]

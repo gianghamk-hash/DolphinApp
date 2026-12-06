@@ -1,20 +1,24 @@
 {
-  "version": "1.1.169",
-  "previousVersion": "1.1.168",
-  "commit": "d035ef1",
-  "previousCommit": "400aebc",
-  "buildDate": "2026-12-06T00:59:14.749Z",
-  "summary": "Load Dolphin Guest bookings by verified spreadsheet tab ID (#310)",
+  "version": "1.1.170",
+  "previousVersion": "1.1.169",
+  "commit": "90d8fd9",
+  "previousCommit": "d035ef1",
+  "buildDate": "2026-12-06T01:25:59.800Z",
+  "summary": "Restore Dolphin Guest sends for Lounge tickets and Bungalow notes (#311)",
   "changes": {
-    "totalCommits": 391,
-    "filesChanged": 3,
+    "totalCommits": 392,
+    "filesChanged": 6,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Load Dolphin Guest bookings by verified spreadsheet tab ID (#310)"
+    "Restore Dolphin Guest sends for Lounge tickets and Bungalow notes (#311)"
   ],
   "fileChanges": [
+    {
+      "file": "dolphin-guest-note-summary.js",
+      "type": "update"
+    },
     {
       "file": "dolphin-guests.html",
       "type": "update"
@@ -24,7 +28,15 @@
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-guest-flags.test.cjs",
+      "file": "scripts/dolphin-guest-note-summary.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-special.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "service-worker.js",
       "type": "update"
     }
   ]

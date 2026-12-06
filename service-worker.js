@@ -1,4 +1,4 @@
-/* BUILD: 2026-12-06-0059 */
+/* BUILD: 2026-12-06-0125 */
 /* ============================================================
    🚀 DOLPHIN SERVICE WORKER v5 — Network-First cho code
    - HTML/JS/CSS/JSON: Network First → luôn lấy bản mới

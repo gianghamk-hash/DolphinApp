@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.169",
+      "releaseDate": "2026-12-06T00:59:14.749Z",
+      "summary": "Load Dolphin Guest bookings by verified spreadsheet tab ID (#310)",
+      "details": [
+        "Load Dolphin Guest bookings by verified spreadsheet tab ID (#310)"
+      ]
+    },
+    {
       "version": "1.1.168",
       "releaseDate": "2026-12-05T12:04:09.215Z",
       "summary": "Restore deployment of weekly staff ranking snapshots (#309)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #266 from gianghamk-hash/fix/a4-linked-booking-signs",
       "details": [
         "Merge pull request #266 from gianghamk-hash/fix/a4-linked-booking-signs"
-      ]
-    },
-    {
-      "version": "1.1.119",
-      "releaseDate": "2026-11-14T10:39:40.624Z",
-      "summary": "Merge pull request #265 from gianghamk-hash/feat/guest-table-sheet-sync",
-      "details": [
-        "Merge pull request #265 from gianghamk-hash/feat/guest-table-sheet-sync"
       ]
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "version": "1.1.169",
+  "version": "1.1.170",
   "releaseDate": "2026-12-06",
-  "notes": "Load Dolphin Guest bookings by verified spreadsheet tab ID (#310)"
+  "notes": "Restore Dolphin Guest sends for Lounge tickets and Bungalow notes (#311)"
 }

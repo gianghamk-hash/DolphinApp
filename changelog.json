@@ -1,20 +1,24 @@
 {
-  "version": "1.1.170",
-  "previousVersion": "1.1.169",
-  "commit": "90d8fd9",
-  "previousCommit": "d035ef1",
-  "buildDate": "2026-12-06T01:25:59.800Z",
-  "summary": "Restore Dolphin Guest sends for Lounge tickets and Bungalow notes (#311)",
+  "version": "1.1.171",
+  "previousVersion": "1.1.170",
+  "commit": "0e1a2a1",
+  "previousCommit": "90d8fd9",
+  "buildDate": "2026-12-06T01:41:35.958Z",
+  "summary": "Show offline booking-note summaries in Dolphin Guest (#312)",
   "changes": {
-    "totalCommits": 392,
-    "filesChanged": 6,
+    "totalCommits": 393,
+    "filesChanged": 7,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Restore Dolphin Guest sends for Lounge tickets and Bungalow notes (#311)"
+    "Show offline booking-note summaries in Dolphin Guest (#312)"
   ],
   "fileChanges": [
+    {
+      "file": "docs/GUEST_NOTE_AI.md",
+      "type": "update"
+    },
     {
       "file": "dolphin-guest-note-summary.js",
       "type": "update"

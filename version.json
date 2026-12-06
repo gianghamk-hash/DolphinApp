@@ -1,7 +1,7 @@
 {
-  "version": "1.1.170",
-  "buildDate": "2026-12-06T01:25:59.800Z",
-  "commit": "90d8fd9",
-  "notes": "Restore Dolphin Guest sends for Lounge tickets and Bungalow notes (#311)",
+  "version": "1.1.171",
+  "buildDate": "2026-12-06T01:41:35.958Z",
+  "commit": "0e1a2a1",
+  "notes": "Show offline booking-note summaries in Dolphin Guest (#312)",
   "forceUpdate": false
 }

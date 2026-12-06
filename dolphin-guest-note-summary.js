@@ -1,4 +1,4 @@
-/* Classify booking notes locally. Only explicit, understood statements populate service lists. */
+/* Classify column H locally. Only explicit, understood statements populate service lists. */
 (function(root){
  'use strict';
  const rules=root.DolphinGuestSpecialRules;
@@ -138,7 +138,7 @@
   return item?[item]:[];
  }
 
- function classify(note,rooms,serviceNote){
+ function classify(note,rooms){
   const reviewGroups=new Set(),unresolvedFood=new Set(),restrictions=new Set();
   const items=[],excerpts=[],seen=new Set();
   let needsReview=false;
@@ -146,39 +146,27 @@
    needsReview=true;
    groups.forEach(group=>reviewGroups.add(group));
   };
-  function collect(raw,servicesOnly){
-   const groupsFor=text=>hints(text).filter(group=>!servicesOnly||group!=='food');
-   if(raw.length>2000){
-    const groups=groupsFor(rules.normalize(raw));
-    excerpts.push({evidence:raw,servicesOnly,priority:groups.length?1:0});
-    if(!servicesOnly||groups.length)review(groups);
-    return;
+  const longNote=note.length>2000;
+  for(const clause of longNote?[note]:clauses(note)){
+   const text=rules.normalize(clause);
+   const groups=hints(text);
+   const parsed=longNote?[]:readClause(clause,rooms);
+   if(!parsed.length){
+    const restriction=!longNote&&isDietRestriction(text);
+    excerpts.push({evidence:clause,priority:restriction?2:groups.length?1:0});
+    review(groups);
+    if(restriction)for(const [label,pattern] of allergens){if(pattern.test(text))restrictions.add(label);}
+    if(lobsterDeclared.test(text)||(restriction&&shellfish.test(text)))unresolvedFood.add('lobster');
+    for(const meal of meals)if(meal.hint.test(text))unresolvedFood.add(meal.category);
+    continue;
    }
-   for(const clause of clauses(raw)){
-    const text=rules.normalize(clause);
-    const groups=groupsFor(text);
-    const parsed=servicesOnly&&!groups.length?[]:readClause(clause,rooms)
-     .filter(item=>!servicesOnly||groupFor(item.category)!=='food');
-    if(!parsed.length){
-     const restriction=!servicesOnly&&isDietRestriction(text);
-     excerpts.push({evidence:clause,servicesOnly,priority:restriction?2:groups.length?1:0});
-     if(!servicesOnly||groups.length)review(groups);
-     if(servicesOnly)continue;
-     if(restriction)for(const [label,pattern] of allergens){if(pattern.test(text))restrictions.add(label);}
-     if(lobsterDeclared.test(text)||(restriction&&shellfish.test(text)))unresolvedFood.add('lobster');
-     for(const meal of meals)if(meal.hint.test(text))unresolvedFood.add(meal.category);
-     continue;
-    }
-    for(const item of parsed){
-     const key=rules.normalize(item.evidence);
-     if(seen.has(key))continue;
-     seen.add(key);
-     items.push(item);
-    }
+   for(const item of parsed){
+    const key=rules.normalize(item.evidence);
+    if(seen.has(key))continue;
+    seen.add(key);
+    items.push(item);
    }
   }
-  collect(note,false);
-  collect(serviceNote,true);
 
   const byService=new Map();
   for(const item of items){
@@ -214,7 +202,7 @@
 
  function apply(booking,rooms){
   const note=booking.dietNoteRaw||'';
-  const classification=classify(note,rooms,booking.serviceNoteRaw||'');
+  const classification=classify(note,rooms);
   booking.noteClassification=classification;
   booking.bung=[];
   booking.lob=[];
@@ -239,7 +227,7 @@
 
  function pending(booking,group){
   if(booking.noteClassification)return booking.noteClassification.reviewGroups.has(group);
-  return hints(rules.normalize(group==='food'?booking.dietNoteRaw||'':booking.noteRaw||booking.dietNoteRaw||'')).includes(group);
+  return hints(rules.normalize(booking.dietNoteRaw)).includes(group);
  }
 
  function preview(booking,{foodOnly=false}={}){
@@ -276,10 +264,10 @@
   parts.push(...confirmed.filter(item=>groupFor(item.category)==='food'&&item.category!=='surcharge'&&item.category!=='lobster').map(describe));
 
   // Quote the original wording when the rule cannot safely reduce it to a label or count.
-  const unresolved=items.filter(item=>item.state==='uncertain'||
-   item.state==='excluded'&&reviewGroups.has(groupFor(item.category)))
-   .map(item=>({evidence:item.evidence,servicesOnly:groupFor(item.category)!=='food',priority:1}));
-  const snippets=[...excerpts,...unresolved].filter(entry=>!foodOnly||!entry.servicesOnly)
+  const unresolved=items.filter(item=>(!foodOnly||groupFor(item.category)==='food')&&
+   (item.state==='uncertain'||item.state==='excluded'&&reviewGroups.has(groupFor(item.category))))
+   .map(item=>({evidence:item.evidence,priority:1}));
+  const snippets=[...excerpts,...unresolved]
    .sort((a,b)=>b.priority-a.priority).map(entry=>entry.evidence.replace(/\s+/g,' ').trim());
   for(const note of [...new Set(snippets)].slice(0,2)){
    const short=note.length>110?note.slice(0,107).trimEnd()+'…':note;

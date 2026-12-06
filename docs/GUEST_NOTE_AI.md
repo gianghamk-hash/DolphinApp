@@ -1,6 +1,6 @@
 # Bộ lọc ghi chú Danh sách khách
 
-Danh sách khách tóm tắt cột H và I ngay trên thiết bị bằng `dolphin-guest-note-summary.js`, không gọi Gemini. H và I đều có thể xác nhận vé Lounge hoặc phòng Bungalow. Danh mục món trong `dolphin-guest-special-rules.js` chỉ lấy từ cột H. Quốc tịch dùng từ điển và kho cờ đi kèm ứng dụng. Google Sheets cung cấp dữ liệu booking và nhận thao tác lưu số bàn có xác minh.
+Danh sách khách chỉ đọc cột H **Thông tin kiêng chay** để tóm tắt yêu cầu ăn uống, vé Lounge và phòng Bungalow ngay trên thiết bị bằng `dolphin-guest-note-summary.js`, không gọi Gemini. Chỗ VPS và Bar View của tour tối dùng bộ nhận diện Show riêng. Quốc tịch dùng từ điển và kho cờ đi kèm ứng dụng. Google Sheets cung cấp dữ liệu booking và nhận thao tác lưu số bàn có xác minh.
 
 Quy tắc bao gồm chay Việt, chay Âu, món Ấn, Veg, Non-veg, Jain, Halal, tôm hùm, Bungalow, Lounge và món đặt thêm. Những mẫu rõ nghĩa đã được lưu thành kiểm thử, ví dụ số phòng Bungalow đi cùng phụ thu, số lượng có dấu nhân, nhiều dịch vụ độc lập và một dịch vụ đã hủy. Số phòng, giá tiền và mã loại suất giữ ý nghĩa riêng.
 

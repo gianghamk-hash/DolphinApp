@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.172",
+      "releaseDate": "2026-12-06T01:49:35.111Z",
+      "summary": "Limit Dolphin Guest booking-note summaries to column H (#313)",
+      "details": [
+        "Limit Dolphin Guest booking-note summaries to column H (#313)"
+      ]
+    },
+    {
       "version": "1.1.171",
       "releaseDate": "2026-12-06T01:41:35.958Z",
       "summary": "Show offline booking-note summaries in Dolphin Guest (#312)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #269 from gianghamk-hash/feat/clean-chibi-profile",
       "details": [
         "Merge pull request #269 from gianghamk-hash/feat/clean-chibi-profile"
-      ]
-    },
-    {
-      "version": "1.1.122",
-      "releaseDate": "2026-11-14T12:17:32.860Z",
-      "summary": "Stage signed Apps Script sync and table assignment bridge with shared locking (#268)",
-      "details": [
-        "Stage signed Apps Script sync and table assignment bridge with shared locking (#268)"
       ]
     }
   ]

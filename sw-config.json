@@ -1,5 +1,5 @@
 {
-  "version": "1.1.172",
+  "version": "1.1.173",
   "releaseDate": "2026-12-06",
-  "notes": "Limit Dolphin Guest booking-note summaries to column H (#313)"
+  "notes": "Make the Landing clock transparent and remove moon phases (#314)"
 }

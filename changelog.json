@@ -1,42 +1,30 @@
 {
-  "version": "1.1.172",
-  "previousVersion": "1.1.171",
-  "commit": "9c194aa",
-  "previousCommit": "0e1a2a1",
-  "buildDate": "2026-12-06T01:49:35.111Z",
-  "summary": "Limit Dolphin Guest booking-note summaries to column H (#313)",
+  "version": "1.1.173",
+  "previousVersion": "1.1.172",
+  "commit": "b11d658",
+  "previousCommit": "9c194aa",
+  "buildDate": "2026-12-06T02:01:58.311Z",
+  "summary": "Make the Landing clock transparent and remove moon phases (#314)",
   "changes": {
-    "totalCommits": 394,
-    "filesChanged": 7,
+    "totalCommits": 395,
+    "filesChanged": 4,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Limit Dolphin Guest booking-note summaries to column H (#313)"
+    "Make the Landing clock transparent and remove moon phases (#314)"
   ],
   "fileChanges": [
     {
-      "file": "docs/GUEST_NOTE_AI.md",
+      "file": "dolphin-clock-extras.js",
       "type": "update"
     },
     {
-      "file": "dolphin-guest-note-summary.js",
+      "file": "index.html",
       "type": "update"
     },
     {
-      "file": "dolphin-guests.html",
-      "type": "update"
-    },
-    {
-      "file": "scripts/dolphin-guest-entry-browser.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/dolphin-guest-note-summary.test.cjs",
-      "type": "update"
-    },
-    {
-      "file": "scripts/dolphin-guest-special.test.cjs",
+      "file": "scripts/dolphin-landing-browser.cjs",
       "type": "update"
     },
     {

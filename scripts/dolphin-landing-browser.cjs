@@ -32,10 +32,14 @@ const firebaseModules={
    if(firebaseModule)return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:firebaseModule});
    if(url.origin!==origin)return route.abort();
    if(url.pathname==='/index.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
+   if(url.pathname==='/staff-id.js')return route.fulfill({contentType:'application/javascript',body:`
+    const staff={employeeId:'DOL-TEST',name:'Nhân viên mẫu',verified:true};
+    window.DolphinStaffId={ready:async()=>{},get:()=>staff,refresh:async()=>staff};
+   `});
    const file=path.resolve(root,'.'+url.pathname);
    if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())
     return route.fulfill({status:404,body:''});
-   const type={'.css':'text/css','.js':'application/javascript','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json'}[path.extname(file)]||'text/plain';
+   const type={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json'}[path.extname(file)]||'text/plain';
    return route.fulfill({contentType:type,path:file});
   });
   await page.clock.setFixedTime(new Date('2026-12-05T16:59:59Z'));
@@ -80,5 +84,38 @@ const firebaseModules={
    }
   }
   console.log('PASS Clock: transparent across themes and viewport sizes, Vietnam midnight rollover, no lunar widget or requests.');
+
+  // Desktop Chromium has no physical cutout. Supply the values an iPhone reports in standalone mode.
+  await page.setViewportSize({width:393,height:852});
+  const iphoneInsets=await page.addStyleTag({content:':root{--dolphin-safe-top:59px;--dolphin-safe-bottom:34px}'});
+  await page.waitForFunction(()=>window.DolphinStaffAccess?.isAllowed());
+  await page.evaluate(()=>window.openApp('lounge'));
+  await page.locator('#app-view.show').waitFor();
+  const lounge=page.frameLocator('#app-frame');
+  await lounge.locator('#btn-role-admin').waitFor();
+  const frame=page.locator('#app-frame');
+  const {y,height}=await frame.boundingBox();
+  assert.deepEqual([y,height],[59,759],'The parent PWA keeps the entire outlet inside the safe viewport');
+  for(const role of ['customer','staff','admin']){
+   const button=await lounge.locator('#btn-role-'+role).boundingBox();
+   assert.ok(button.y>=59&&button.y+button.height<=818,`${role} is inside the usable screen`);
+  }
+  assert.equal(await page.locator('#notifPermBtn').evaluate(el=>getComputedStyle(el).top),'73px');
+  assert.equal(await page.locator('#delayAlert').evaluate(el=>getComputedStyle(el).top),'73px');
+
+  const home=page.locator('#btn-home');
+  const box=await home.boundingBox();
+  assert.ok(box.y+box.height<=818,'Home is above the iPhone home indicator');
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2,5,{steps:4});
+  await page.mouse.up();
+  const controls=await page.locator('#home-controls').boundingBox();
+  assert.ok(controls.y>=59,'Dragging cannot leave the controls behind the status bar');
+
+  await iphoneInsets.evaluate(el=>el.remove());
+  const ordinary=await frame.boundingBox();
+  assert.deepEqual([ordinary.y,ordinary.height],[0,852],'A zero-inset viewport keeps the full frame');
+  console.log('PASS PWA: the Lounge toolbar, alerts and Home controls respect simulated iPhone safe areas.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

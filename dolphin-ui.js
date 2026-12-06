@@ -74,13 +74,13 @@
       s.id = 'dolphinToastStyles';
       s.textContent = [
         '#dtoastContainer{',
-        '  position:fixed;top:16px;right:16px;z-index:9999;',
+        '  position:fixed;top:calc(16px + var(--dolphin-safe-top,0px));right:16px;z-index:9999;',
         '  display:flex;flex-direction:column;gap:10px;',
         '  pointer-events:none;max-width:min(92vw,400px);width:max-content;',
         '  font-family:"Nunito",-apple-system,BlinkMacSystemFont,sans-serif;',
         '}',
         '@media(max-width:640px){',
-        '  #dtoastContainer{ top:10px;left:10px;right:10px;max-width:none;width:auto;align-items:stretch; }',
+        '  #dtoastContainer{ top:calc(10px + var(--dolphin-safe-top,0px));left:10px;right:10px;max-width:none;width:auto;align-items:stretch; }',
         '}',
         '.dtoast{',
         '  position:relative;display:flex;align-items:center;gap:12px;',
@@ -401,7 +401,7 @@
     s.id = 'delayAlertStyles';
     s.textContent = [
       '#delayAlert{',
-      '  position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-140%);',
+      '  position:fixed;top:calc(14px + var(--dolphin-safe-top,0px));left:50%;transform:translateX(-50%) translateY(-140%);',
       '  z-index:9997;max-width:min(92vw,560px);opacity:0;pointer-events:none;',
       '  transition:transform .55s cubic-bezier(.16,1,.3,1), opacity .35s ease;',
       '  font-family:"Nunito",sans-serif;',

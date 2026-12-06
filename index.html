@@ -137,13 +137,19 @@
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --dolphin-safe-top:env(safe-area-inset-top, 0px);
+  --dolphin-safe-right:env(safe-area-inset-right, 0px);
+  --dolphin-safe-bottom:env(safe-area-inset-bottom, 0px);
+  --dolphin-safe-left:env(safe-area-inset-left, 0px);
+}
 html,body{margin:0;padding:0;height:100%;overflow:hidden}
 body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 
 /* 💡 Đã giảm padding top/bottom tổng thể */
 #landing > div:first-child{
-  padding-top: calc(1rem + env(safe-area-inset-top, 0px)) !important;
-  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)) !important;
+  padding-top: calc(1rem + var(--dolphin-safe-top)) !important;
+  padding-bottom: calc(1rem + var(--dolphin-safe-bottom)) !important;
 }
 
 /* ============ WELCOME ============ */
@@ -259,7 +265,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 
 /* ============ UPDATE BANNER ============ */
 #updateBanner{
-  display:none;position:fixed;top:0;left:0;right:0;z-index:9999;
+  display:none;position:fixed;top:var(--dolphin-safe-top);left:var(--dolphin-safe-left);right:var(--dolphin-safe-right);z-index:9999;
   background:linear-gradient(135deg,#1a4a45 0%,#123634 100%);
   border-bottom:3px solid #FBD77A;padding:12px 16px;
   box-shadow:0 8px 32px rgba(244,184,66,.5);
@@ -297,7 +303,11 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
   background:transparent !important;
 }
 #landing.fade-out{opacity:0;transform:scale(1.06);pointer-events:none}
-#app-view{opacity:0;transition:opacity .45s ease;position:fixed;inset:0;z-index:40;background:#123634}
+/* Insets come from the top-level viewport. The outlet iframe starts inside them. */
+#app-view{
+  opacity:0;transition:opacity .45s ease;position:fixed;z-index:40;background:#123634;
+  inset:var(--dolphin-safe-top) var(--dolphin-safe-right) var(--dolphin-safe-bottom) var(--dolphin-safe-left);
+}
 #app-view.show{opacity:1}
 #app-view.hidden{display:none}
 #app-frame{width:100%;height:100%;border:0;display:block;background:#123634;position:absolute;inset:0;z-index:1}
@@ -319,7 +329,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 
 /* ============ HOME CONTROLS ============ */
 #home-controls{
-  position:fixed;bottom:20px;right:15px;z-index:1000;
+  position:fixed;bottom:calc(20px + var(--dolphin-safe-bottom));right:calc(15px + var(--dolphin-safe-right));z-index:1000;
   display:flex;flex-direction:column-reverse;gap:8px;align-items:center;
   user-select:none;-webkit-user-select:none;touch-action:none;
 }
@@ -357,7 +367,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 
 /* ============ ORDER NOTIFICATION ============ */
 #orderNotif{
-  display:none;position:fixed;top:20px;left:50%;
+  display:none;position:fixed;top:calc(20px + var(--dolphin-safe-top));left:50%;
   transform:translateX(-50%) translateY(-120%);z-index:9998;
   background:linear-gradient(135deg,#B91C1C 0%,#7F1D1D 100%);
   border:2px solid #FBD77A;border-radius:16px;padding:14px 18px;
@@ -480,7 +490,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 /* ═══ NOTIF PERMISSION BTN ═══ */
 #notifPermBtn{
   position:fixed;
-  top:14px;left:14px;
+  top:calc(14px + var(--dolphin-safe-top));left:calc(14px + var(--dolphin-safe-left));
   z-index:9997;
   width:44px;height:44px;border-radius:50%;
   background:rgba(18,54,52,.92);
@@ -514,7 +524,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 <script src="royal-leaders.js?v=daily-rankings-v1" defer></script>
 <script src="avatar-system.js?v=manual-directory-v1" defer></script>
 <script src="master.js" defer></script>
-<script src="dolphin-ui.js?v=shared-order-alerts" defer></script>
+<script src="dolphin-ui.js?v=safe-area-v1" defer></script>
 <script src="changelog-popup.js?v=1.1.174" defer></script>
 <script src="staff-id.js?v=crew-operational-auth-v1-manual-directory" defer></script>
 <script src="staff-access.js?v=crew-name-policy-v1" defer></script>
@@ -749,10 +759,13 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
   function clampHomePos(x, y){
     var vw = window.innerWidth, vh = window.innerHeight;
     var w = ctrl.offsetWidth || 60, h = ctrl.offsetHeight || 100;
-    if(!Number.isFinite(x))x=vw-w-15;
-    if(!Number.isFinite(y))y=vh-h-20;
-    x = Math.max(4, Math.min(x, vw - w - 4));
-    y = Math.max(4, Math.min(y, vh - h - 4));
+    var area = getComputedStyle(document.getElementById('app-view'));
+    var left = parseFloat(area.left) || 0, right = parseFloat(area.right) || 0;
+    var top = parseFloat(area.top) || 0, bottom = parseFloat(area.bottom) || 0;
+    if(!Number.isFinite(x))x=vw-right-w-15;
+    if(!Number.isFinite(y))y=vh-bottom-h-20;
+    x = Math.max(left + 4, Math.min(x, vw - right - w - 4));
+    y = Math.max(top + 4, Math.min(y, vh - bottom - h - 4));
     return { x: x, y: y };
   }
   function snapHomeToEdge(){
@@ -760,12 +773,11 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
     var vw = window.innerWidth, w = ctrl.offsetWidth || 60;
     var cur = { x: ctrl.offsetLeft, y: ctrl.offsetTop };
     var snapLeft = cur.x < (vw - w) / 2;
-    var nx = snapLeft ? 12 : (vw - w - 12);
-    var ny = clampHomePos(nx, cur.y).y;
+    var pos = clampHomePos(snapLeft ? 12 : (vw - w - 12), cur.y);
     ctrl.style.transition = 'left .3s cubic-bezier(.16,1,.3,1), top .3s cubic-bezier(.16,1,.3,1)';
-    applyHomePos(nx, ny);
+    applyHomePos(pos.x, pos.y);
     setTimeout(function(){ ctrl.style.transition = ''; }, 320);
-    saveHomePos(nx, ny);
+    saveHomePos(pos.x, pos.y);
   }
   function initHomeDrag(){
     ctrl = document.getElementById('home-controls');

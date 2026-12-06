@@ -57,7 +57,9 @@ test('Manager APK Landing has no inserted daily overview or redundant staff-onli
  assert.match(ui,/function updateDelayAlert\(/);
  assert.match(ui,/document\.getElementById\('mgrDash'\)\?\.remove\(\)/);
  assert.match(index,/html\[data-app="manager"\] #mgrDash/);
- assert.match(index,/dolphin-ui\.js\?v=shared-order-alerts/);
+ const uiAsset=index.match(/src="(dolphin-ui\.js\?v=[^"]+)"/);
+ assert.ok(uiAsset,'Landing loads the shared alerts script');
+ assert.ok(get('service-worker.js').includes("'/"+uiAsset[1]+"'"),'The service worker caches the same version');
  assert.doesNotMatch(index,/manager\/dashboard\.html|card-dashboard/);
  assert.match(manager,/Manager Dashboard/);
 });

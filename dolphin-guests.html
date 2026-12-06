@@ -739,7 +739,6 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 (function(){
 'use strict';
 var SHEET_ID='1aZ34XVKqWwxMlOPSu6X0vApLT5DFxjDpza9fDRaXM2Q';
-var BASE_NAME='__khong_ton_tai__';
 var ROOMS=['201','202','203','204','301','302','303','304','305','306','401','402','403','404','405','406'];
 var REFRESH_MS=60000;
 var $=function(id){return document.getElementById(id)};
@@ -787,11 +786,6 @@ function vnHour(){return parseInt(new Intl.DateTimeFormat('en-US',{timeZone:'Asi
 var curDate=vnToday(),tour=vnHour()<15?'am':'dn',status='loading',foundName='',pick={},pushing=false;
 function dm(d){var p=d.split('-');return p[2]+'.'+p[1]}
 function shiftDay(d,n){var t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
-function candidates(){
-  var x=dm(curDate);
-  return tour==='am'?['DOLPHIN '+x,'Dolphin '+x,'DOLPHIN DAY '+x]
-    :['DINNER DOLPHIN '+x,'Dinner DOLPHIN '+x,'DOLPHIN DINNER '+x,'Dinner Dolphin '+x,'DOLPHIN Dinner '+x,'Dolphin Dinner '+x];
-}
 function toast(m){var t=$('toast');t.textContent=m;t.classList.toggle('err',/^Lỗi/.test(m));t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('show')},3000)}
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -1636,7 +1630,7 @@ function render(){
   $('tAm').classList.toggle('on',tour==='am');
   $('tDn').classList.toggle('on',tour==='dn');
   $('dToday').classList.toggle('on',curDate===vnToday());
-  $('sheetName').textContent=(foundName?''+foundName:'')+(titlesKnown?'':'  Tab ẩn'+(titlesErr?' — '+titlesErr:''));
+  $('sheetName').textContent=foundName;
   var bgLabel = tour === 'am' ? '<i class="ic ic-tent"></i> Bungalow' : '<i class="ic ic-sparkles"></i> Bàn Show';
   var T=[['ov','<i class="ic ic-dash"></i> Tổng quan'],['sp','<i class="ic ic-leaf"></i> Ăn đặc biệt · F&B'],['bg', bgLabel],['lg','🎟️ Vé Premium Lounge']];
   $('tabs').innerHTML=T.map(function(t){return '<button class="tab'+(tab===t[0]?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
@@ -1711,49 +1705,57 @@ function updateMiniStats(){
   }, { passive: true });
 })();
 
-function gv(name){return 'https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(name)+'&_='+Date.now()}
-function getTab(name){
-  return fetch(gv(name)).then(function(r){
-    if(r.status===404)return null;
+function getTab(tab){
+  // Export by the verified ID so a missing tab cannot return the first sheet.
+  var url='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/export?format=csv&range=A:I&gid='+tab.gid;
+  return fetch(url,{cache:'no-store'}).then(function(r){
     if(!r.ok)throw new Error('Không tải được Google Sheets (HTTP '+r.status+')');
     return r.text();
   }).then(function(t){
-    if(t&&/^\s*<(!doctype|html)/i.test(t))throw new Error('Sheet chưa được chia sẻ công khai');
+    if(/^\s*</.test(t))throw new Error('Google Sheets không trả về dữ liệu CSV');
     return t;
   });
 }
-var loadSeq=0,titlesKnown=true;
+var loadSeq=0,sheetsApiDenied=false;
 var API_KEY='AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ';
-var titlesErr='';
-function getTitles(){
-  var u='https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+'?fields=sheets.properties(title,hidden)&key='+API_KEY;
-  return fetch(u).then(function(r){
-    if(r.ok)return r.json();
-    return r.json().then(function(j){throw new Error((j.error&&j.error.message)||('HTTP '+r.status))},function(){throw new Error('HTTP '+r.status)});
-  }).then(function(j){
-    return (j.sheets||[]).map(function(x){return x.properties}).filter(function(p){return !p.hidden}).map(function(p){return p.title});
-  });
+async function getTabs(){
+  if(!sheetsApiDenied){
+    var apiUrl='https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+'?fields=sheets.properties(sheetId,title,hidden)&key='+API_KEY;
+    try{
+      var apiResponse=await fetch(apiUrl);
+      if(apiResponse.status===401||apiResponse.status===403)sheetsApiDenied=true;
+      if(apiResponse.ok){
+        var result=await apiResponse.json();
+        if(Array.isArray(result.sheets))return result.sheets.map(function(sheet){return sheet.properties}).filter(function(p){
+          return p&&!p.hidden&&typeof p.title==='string'&&Number.isSafeInteger(p.sheetId)&&p.sheetId>=0;
+        }).map(function(p){return {name:p.title,gid:String(p.sheetId)}});
+      }
+    }catch(_){}
+  }
+
+  // Google's viewer lists visible tabs even when the Sheets API rejects the web key.
+  // Read the literal name and ID; never execute the viewer's script or guess a tab.
+  var response=await fetch('https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/htmlview',{cache:'no-store'});
+  if(!response.ok)throw new Error('Không đọc được danh sách tab Google Sheets (HTTP '+response.status+')');
+  var markup=await response.text();
+  var pattern=/items\.push\(\{\s*name:\s*("(?:[^"\\]|\\.)*"),\s*pageUrl:\s*"(?:[^"\\]|\\.)*",\s*gid:\s*"(\d+)"/g;
+  var tabs=[];
+  for(var match of markup.matchAll(pattern)){
+    try{
+      var literal=match[1].replace(/\\x([0-9a-f]{2})|\\\\|\\'/gi,function(token,hex){return hex?'\\u00'+hex:token==="\\'"?"'":token;});
+      tabs.push({name:JSON.parse(literal),gid:match[2]});
+    }catch(_){}
+  }
+  if(!tabs.length)throw new Error('Chưa xác minh được danh sách tab Google Sheets');
+  return tabs;
 }
-function pickTitle(titles){
-  var x=dm(curDate);
-  return titles.filter(function(t){
-    var l=t.toLowerCase().replace(/\s+/g,' ').trim();
-    if(!/dolphin/.test(l)||/\bcap\b/.test(l)||l.slice(-x.length)!==x)return false;
-    return tour==='dn'?/dinner/.test(l):!/dinner/.test(l);
-  })[0]||null;
-}
-function findByGuess(){
-  var cand=candidates();
-  var probe='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?tqx=out:csv&_='+Date.now();
-  return fetch(probe).then(function(r){return r.text()},function(){throw new Error('Không kết nối được tới Google Sheets')}).then(function(t){
-    if(/^\s*<(!doctype|html)/i.test(t))throw new Error('Sheet chưa được chia sẻ công khai');
-    return getTab(BASE_NAME).catch(function(){return null});
-  }).then(function(base){
-    function find(i){
-      if(i>=cand.length)return Promise.resolve(null);
-      return getTab(cand[i]).catch(function(){return null}).then(function(t){return(t!==null&&t!==base)?{name:cand[i],text:t}:find(i+1)});
-    }
-    return find(0);
+function pickTab(tabs){
+  var date=curDate.split('-').map(Number);
+  return tabs.find(function(tab){
+    var name=tab.name.toLowerCase().trim();
+    var dayMonth=name.match(/\b(\d{1,2})\.(\d{1,2})$/);
+    return /\bdolphin\b/.test(name)&&!/\bcap\b/.test(name)&&dayMonth&&
+      Number(dayMonth[1])===date[2]&&Number(dayMonth[2])===date[1]&&/\bdinner\b/.test(name)===(tour==='dn');
   });
 }
 function sameBookingSource(a,b){
@@ -1772,14 +1774,11 @@ var syncingSheets=false,lastSheetUpdate='',usingLastSheet=false;
 function load(){
   if(syncingSheets)return Promise.resolve();
   var my=++loadSeq,btn=$('reload');btn.disabled=true;status='loading';
-  return getTitles().then(function(t){titlesErr='';return t},function(e){titlesErr=e.message||'';return null}).then(function(titles){
-    titlesKnown=!!titles;
-    if(!titles)return findByGuess();
-    var name=pickTitle(titles);
-    return name?getTab(name).then(function(t){return t===null?null:{name:name,text:t}}):null;
+  return getTabs().then(function(tabs){
+    var selected=pickTab(tabs);
+    return selected?getTab(selected).then(function(t){return {name:selected.name,text:t}}):null;
   }).then(function(f){
     if(my!==loadSeq)return;
-    if(!f&&lastSheetUpdate&&!titlesKnown)throw new Error('Chưa xác minh được danh sách mới');
     if(!f){status='missing';B=[];foundName='';lastSheetUpdate=''}
     else{
       replaceBookings(parse(csv(f.text)));
@@ -1796,7 +1795,7 @@ function load(){
       return;
     }
     status='error';B=[];foundName='';$('upd').textContent='';
-    $('out').innerHTML='<div class="err"><i class="ic ic-alert"></i> Không tải được dữ liệu ('+esc(e.message)+').<br>Kiểm tra: Google Sheet đang để <b>"Bất kỳ ai có đường liên kết đều xem được"</b> và mạng còn hoạt động.</div>';
+    $('out').innerHTML='<div class="err" role="alert"><i class="ic ic-alert"></i> Chưa đọc được danh sách khách từ Google Sheets ('+esc(e.message)+').<br>Kiểm tra kết nối hoặc quyền đọc của ứng dụng rồi mở lại danh sách.</div>';
   }).then(function(){if(my===loadSeq){btn.disabled=false;render()}});
 }
 

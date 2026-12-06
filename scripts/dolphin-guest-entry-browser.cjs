@@ -54,17 +54,24 @@ async function verifyBookingPage(browser){
   ['2','DEMO-REVIEW','Demo','Khách mẫu B','2','Taiwann','A2','Bungalow 402 hoặc 2 vé Lounge',''],
   ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','','Hủy 2 vé Lounge','']
  ].map(row=>row.join(',')).join('\n');
- let sheetsOnline=true,requestsToAI=0;
+ let sheetsOnline=true,sheetsApiDenied=true,requestsToAI=0;
+ const sheetReads=[];
  const sheetWrites=[];
  await guestPage.clock.install({time:new Date('2026-12-03T04:00:00Z')});
  await guestPage.route('**/*',route=>{
   const url=new URL(route.request().url());
   if(url.hostname==='sheets.googleapis.com'){
    if(!sheetsOnline)return route.abort('internetdisconnected');
-   return route.fulfill({json:{sheets:[{properties:{title:'DOLPHIN 03.12'}}]}});
+   if(sheetsApiDenied)return route.fulfill({status:403,json:{error:{message:'Permission denied on the service.'}}});
+   return route.fulfill({json:{sheets:[{properties:{title:'DOLPHIN 03.12',sheetId:105}}]}});
   }
   if(url.hostname==='docs.google.com'){
    if(!sheetsOnline)return route.abort('internetdisconnected');
+   sheetReads.push(url.pathname.split('/').at(-1)+' '+(url.searchParams.get('gid')||''));
+   if(url.pathname.endsWith('/htmlview'))return route.fulfill({contentType:'text/html',body:String.raw`<script>
+    var items = [];items.push({name: "DOLPHIN 3.12", pageUrl: "https:\/\/docs.google.com\/spreadsheets\/htmlview\/sheet?headers\x3dtrue&gid=105", gid: "105",initialSheet: ("105" == gid)});
+    </script>`});
+   if(!url.pathname.endsWith('/export')||url.searchParams.get('gid')!=='105')return route.fulfill({status:400});
    return route.fulfill({contentType:'text/csv; charset=utf-8',body:csv});
   }
   if(url.origin!==origin){
@@ -94,6 +101,8 @@ async function verifyBookingPage(browser){
  await guestPage.goto(origin+'/dolphin-guests.html');
  await guestPage.waitForFunction(()=>window.DolphinStaffAccess?.isAllowed());
  await guestPage.locator('#out .special-note-preview').first().waitFor();
+ assert.deepEqual(sheetReads,['htmlview ','export 105'],'A denied API can still resolve and load the first sheet by ID');
+ assert.equal(await guestPage.locator('#sheetName').textContent(),'DOLPHIN 3.12');
  assert.match(await guestPage.locator('#out').textContent(),/Bungalow ×1 \(401\).*Lounge ×3.*Chay Âu ×1/s);
  assert.equal(await guestPage.locator('#guestNoteStatus').textContent(),'1 ghi chú cần kiểm tra');
  assert.equal(await guestPage.locator('#out [data-guest-nationality=Taiwann] .guest-flag-unknown').count(),1);
@@ -110,7 +119,7 @@ async function verifyBookingPage(browser){
  await guestPage.locator('#unassignedBookings input').fill('A3');
  await guestPage.locator('#unassignedBookings button[type=submit]').click();
  await guestPage.waitForFunction(()=>document.getElementById('unassignedBookings').textContent.includes('Không có BKK'));
- assert.deepEqual(sheetWrites[0],{action:'assign',sheetName:'DOLPHIN 03.12',code:'DEMO-CANCEL',stt:'3',expectedTable:'',table:'A3'});
+ assert.deepEqual(sheetWrites[0],{action:'assign',sheetName:'DOLPHIN 3.12',code:'DEMO-CANCEL',stt:'3',expectedTable:'',table:'A3'});
  await guestPage.locator('#reload').click();
  await guestPage.waitForFunction(()=>document.getElementById('reload').disabled===false);
  assert.deepEqual(sheetWrites[1],{action:'sync'});
@@ -139,6 +148,7 @@ async function verifyBookingPage(browser){
  csv=csv.replace('Bungalow 401','Bungalow 403');
  await guestPage.clock.fastForward(65000);
  await guestPage.waitForFunction(()=>document.getElementById('upd').textContent.startsWith('Cập nhật '));
+ sheetsApiDenied=false;
  await guestPage.reload();
  await guestPage.waitForFunction(()=>window.DolphinStaffAccess?.isAllowed());
  await guestPage.locator('#out [data-guest-nationality=Taiwann] [data-flag-code=tw]').waitFor();

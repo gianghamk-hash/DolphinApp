@@ -50,12 +50,14 @@ async function verifyBookingPage(browser){
  const guestPage=await browser.newPage({viewport:{width:390,height:844}});
  const origin='http://127.0.0.1:8894';
  const loungeNote='Đặt 03 suất Lounge (trà + bánh) (200k) đã thanh toán';
+ const onboardNote='Thu 500k trên tàu, 2 slots premium lounge (combo tặng bánh + nước), request ngồi cạnh cửa sổ';
  let csv=[
   ['1','DEMO-CONFIRMED','Demo','Khách mẫu A','2','Việt Nam','A1',loungeNote+'; 1 suất Chay Âu; Bungalow 401','Hủy 3 vé Lounge; Hủy Bungalow 401'],
   ['2','DEMO-REVIEW','Demo','Khách mẫu B','2','Taiwann','A2','Bungalow 402 hoặc 2 vé Lounge',''],
   ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','','Hủy 2 vé Lounge',''],
-  ['4','DEMO-SECONDARY','Demo','Khách mẫu D','2','Việt Nam','A4','','2 vé Lounge; Bungalow 402; 4 suất Halal']
- ].map(row=>row.join(',')).join('\n');
+  ['4','DEMO-SECONDARY','Demo','Khách mẫu D','2','Việt Nam','A4','','2 vé Lounge; Bungalow 402; 4 suất Halal'],
+  ['5','DEMO-ONBOARD','Demo','Khách mẫu E','2','Việt Nam','E8','- '+onboardNote,'']
+ ].map(row=>row.map(value=>value.includes(',')?'"'+value+'"':value).join(',')).join('\n');
  let sheetsOnline=true,sheetsApiDenied=true,requestsToAI=0;
  const sheetReads=[];
  const sheetWrites=[];
@@ -136,17 +138,18 @@ async function verifyBookingPage(browser){
  assert.equal(await previewFor('DEMO-CONFIRMED'),'Bungalow ×1 (401) · Lounge ×3 (đã thanh toán) · Chay Âu ×1');
  assert.equal(await previewFor('DEMO-REVIEW'),'Bungalow chưa xác nhận phòng · Lounge chưa xác nhận vé · “Bungalow 402 hoặc 2 vé Lounge”');
  assert.equal(await previewFor('DEMO-CANCEL'),'Lounge đã hủy');
+ assert.equal(await previewFor('DEMO-ONBOARD'),'Premium Lounge ×2 (Thu 500k trên tàu)');
  assert.equal(await bookingCard('DEMO-SECONDARY').count(),1);
  assert.equal(await bookingCard('DEMO-SECONDARY').locator('.special-source').count(),0);
  assert.doesNotMatch(await bookingCard('DEMO-CONFIRMED').textContent(),/Hủy 3 vé Lounge|Hủy Bungalow 401/);
  assert.equal(await guestPage.locator('#guestNoteStatus').textContent(),'1 BKK chưa xác nhận Lounge/Bungalow');
  assert.equal(await guestPage.locator('#out [data-guest-nationality=Taiwann] .guest-flag-unknown').count(),1);
  await guestPage.locator('#tabs [data-t=lg]').click();
- assert.equal(await guestPage.locator('#out [data-lounge-send]').count(),1);
+ assert.equal(await guestPage.locator('#out [data-lounge-send]').count(),2);
  assert.match(await guestPage.locator('#out .service-review').textContent(),/DEMO-REVIEW/);
  assert.doesNotMatch(await guestPage.locator('#out').textContent(),/DEMO-CANCEL/);
  await guestPage.waitForFunction(()=>window.LoungeSync?.ready);
- await guestPage.locator('#out [data-lounge-send]').click();
+ await bookingCard('DEMO-CONFIRMED').locator('[data-lounge-send]').click();
  const loungeDialog=guestPage.locator('#loungePushDlg');
  assert(await loungeDialog.isVisible());
  assert.equal(await loungeDialog.locator('#lgSourceNote').textContent(),loungeNote);
@@ -159,6 +162,16 @@ async function verifyBookingPage(browser){
  await loungeDialog.locator('#lgConfirm').click();
  await loungeDialog.waitFor({state:'hidden'});
  assert.match(await guestPage.locator('#out').textContent(),/Đã gửi: LOUNGE 1/);
+ await bookingCard('DEMO-ONBOARD').locator('[data-lounge-send]').click();
+ assert.equal(await loungeDialog.locator('#lgSourceNote').textContent(),onboardNote);
+ assert.equal(await loungeDialog.locator('#lgPax').inputValue(),'2');
+ assert.equal(await loungeDialog.locator('#lgPayment').inputValue(),'');
+ await loungeDialog.locator('#lgTable').selectOption('LOUNGE 3');
+ await loungeDialog.locator('#lgPayment').selectOption('TM');
+ await loungeDialog.locator('#lgStaff').fill('Nhân viên mẫu');
+ await loungeDialog.locator('#lgConfirm').click();
+ await loungeDialog.waitFor({state:'hidden'});
+ assert.match(await bookingCard('DEMO-ONBOARD').textContent(),/Đã gửi: LOUNGE 3/);
  await guestPage.locator('#tabs [data-t=sp]').click();
  assert.match(await guestPage.locator('#out').textContent(),/Chay Âu/);
  await guestPage.locator('#tabs [data-t=bg]').click();
@@ -176,11 +189,16 @@ async function verifyBookingPage(browser){
  const writes=await guestPage.evaluate(()=>window.guestServiceWrites);
  assert.deepEqual(writes.map(write=>[write.path,write.id,write.data.sheetCode,write.data.sheetNote]),[
   ['lounge_tables','LOUNGE 1','DEMO-CONFIRMED',loungeNote],
+  ['lounge_tables','LOUNGE 3','DEMO-ONBOARD',onboardNote],
   ['bun_tables','401','DEMO-CONFIRMED','Bungalow 401']
  ]);
  assert.equal(writes[0].data.pax,3);
  assert.equal(writes[0].data.paymentMethod,'TA_PAID');
- for(const write of writes){
+ assert.equal(writes[1].data.pax,2);
+ assert.equal(writes[1].data.paymentMethod,'TM');
+ assert.equal(writes[1].data.loungeTicketType,'Premium Lounge');
+ assert.equal(writes[1].data.restaurantTable,'E8');
+ for(const write of [writes[0],writes[2]]){
   assert.equal(write.data.customerName,'Khách mẫu A');
   assert.equal(write.data.restaurantTable,'A1');
   assert.equal(write.data.sheetDate,'2026-12-03');
@@ -203,7 +221,7 @@ async function verifyBookingPage(browser){
  assert.match(await guestPage.locator('#out .service-review').textContent(),/DEMO-REVIEW/);
  assert.equal(await guestPage.locator('#out [data-push]').isDisabled(),true);
  await guestPage.locator('#tabs [data-t=lg]').click();
- assert.equal(await guestPage.locator('#out [data-lounge-send]').isDisabled(),true);
+ assert.equal(await guestPage.locator('#out [data-lounge-send]:disabled').count(),2);
  await guestPage.getByRole('button',{name:'Cờ quốc tịch',exact:true}).click();
  const flagDialog=guestPage.locator('#guestFlagLibrary');
  assert.equal(await flagDialog.locator('#guestFlagLabel').inputValue(),'taiwann');
@@ -224,7 +242,7 @@ async function verifyBookingPage(browser){
  await guestPage.waitForFunction(()=>window.DolphinStaffAccess?.isAllowed());
  await guestPage.locator('#out [data-guest-nationality=Taiwann] [data-flag-code=tw]').waitFor();
  await guestPage.locator('#tabs [data-t=lg]').click();
- assert.equal(await guestPage.locator('#out [data-lounge-send]').isEnabled(),true);
+ assert.equal(await guestPage.locator('#out [data-lounge-send]:enabled').count(),2);
  await guestPage.locator('#tabs [data-t=bg]').click();
  assert.equal(await guestPage.locator('#out select[data-pk]').inputValue(),'403');
  sheetsOnline=false;

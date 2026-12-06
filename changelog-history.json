@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.173",
+      "releaseDate": "2026-12-06T02:01:58.311Z",
+      "summary": "Make the Landing clock transparent and remove moon phases (#314)",
+      "details": [
+        "Make the Landing clock transparent and remove moon phases (#314)"
+      ]
+    },
+    {
       "version": "1.1.172",
       "releaseDate": "2026-12-06T01:49:35.111Z",
       "summary": "Limit Dolphin Guest booking-note summaries to column H (#313)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #270 from gianghamk-hash/fix/guest-table-range-entry",
       "details": [
         "Merge pull request #270 from gianghamk-hash/fix/guest-table-range-entry"
-      ]
-    },
-    {
-      "version": "1.1.123",
-      "releaseDate": "2026-11-14T13:10:52.010Z",
-      "summary": "Merge pull request #269 from gianghamk-hash/feat/clean-chibi-profile",
-      "details": [
-        "Merge pull request #269 from gianghamk-hash/feat/clean-chibi-profile"
       ]
     }
   ]

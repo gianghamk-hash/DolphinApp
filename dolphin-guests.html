@@ -605,7 +605,7 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 <script src="./dolphin-country-data.js?v=flags-v2"></script>
 <script src="./dolphin-guest-audit.js?v=local-v1"></script>
 <script src="./dolphin-guest-flags.js?v=offline-flags-v1"></script>
-<script src="./dolphin-guest-note-summary.js?v=offline-diet-v2"></script>
+<script src="./dolphin-guest-note-summary.js?v=offline-services-v3"></script>
 <script src="./dolphin-guest-table-input.js?v=range-v3"></script>
 <script src="./dolphin-table-signs.js?v=a4-grouped-20261114"></script>
 </head>
@@ -690,6 +690,7 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 <div id="pushDlg" role="dialog" aria-modal="true">
   <div class="dbox">
     <div class="pkhd"><span id="pkTitle">Gửi vào Bungalow</span> <span id="pkRoom" style="color:var(--gold)"></span></div>
+    <p id="pkServiceNote" class="hint" style="white-space:pre-wrap;overflow-wrap:anywhere" hidden></p>
     <div class="pkf"><label>Tên khách</label><input id="pkName" readonly></div>
     <div class="pkf"><label>Số bàn NH</label><input id="pkTable" readonly></div>
     <div class="pkf" id="pkGuestsWrap" style="display:none">
@@ -880,9 +881,6 @@ function detectShowSlots(noteText){
   return slots;
 }
 
-function normalizeLoungeNote(value){
-  return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/đ/g,'d');
-}
 function loungeBadge(b){return b.loungeTicket ? '<span class="tag s">🎟️ '+esc(b.loungeTicket.category)+'</span>' : '';}
 function loungeTableName(i){return 'LOUNGE '+i;}
 function currentLoungeAssignment(b){
@@ -897,7 +895,7 @@ function serviceReview(L,group){
  var label={bungalow:'Bungalow',lounge:'Lounge',food:'Ăn đặc biệt F&B'}[group];
  return '<section class="service-review" aria-label="'+label+' cần kiểm tra"><h3>⚠ '+label+' · Cần kiểm tra ('+rows.length+')</h3>'+
  '<p>Đối chiếu ghi chú gốc. Có thể làm rõ nội dung trong Google Sheets rồi tải lại danh sách.</p><div class="grid">'+
- rows.map(function(b){return '<div>'+card(b)+'<details><summary>Xem ghi chú cần kiểm tra</summary><div class="slot-note" style="white-space:pre-wrap">'+esc(b.dietNoteRaw)+'</div></details></div>'}).join('')+'</div></section>';
+ rows.map(function(b){return '<div>'+card(b)+'<details><summary>Xem ghi chú cần kiểm tra</summary><div class="slot-note" style="white-space:pre-wrap">'+esc(group==='food'?b.dietNoteRaw:b.noteRaw)+'</div></details></div>'}).join('')+'</div></section>';
 }
 function loungeView(L){
   var all=L.filter(function(b){return !!b.loungeTicket;});
@@ -941,8 +939,7 @@ function openLoungeSend(stt){
   $('lgTable').innerHTML='<option value="">-- Chọn bàn Lounge --</option>'+Array.from({length:20},function(_,i){var v=loungeTableName(i+1);return '<option value="'+v+'">'+v+'</option>';}).join('');
   $('lgTable').value=current||'';
   $('lgPax').value=b.loungeTicket.quantity||'';
-  var note=normalizeLoungeNote(b.loungeTicket.note);
-  $('lgPayment').value=/da\s*thanh\s*toan|paid/.test(note)?'TA_PAID':/tang|foc|complimentary/.test(note)?'FOC':/chua\s*thanh\s*toan/.test(note)?'TA_UNPAID':'';
+  $('lgPayment').value=b.loungeTicket.paymentMethod||'';
   $('lgStaff').value=localStorage.getItem('dolphinStaffName')||'';
   $('lgNote').value='';
   $('loungePushDlg').style.display='flex';updateLoungeWarning();
@@ -981,9 +978,9 @@ function parse(rows){
     var tb=tables(rawTbl);
     var b={stt:c[0],code:c[1],agent:c[2],name:c[3],pax:parseInt(c[4],10)||0,paxRaw:c[4],nat:c[5],tbl:c[6],tb:tb,
       areas:tb.map(function(t){return areaName(t[0])}).filter(function(v,i,a){return a.indexOf(v)===i}),
-      bung:[],lob:[],diet:[],specialFood:[],showSlots:[],noteRaw:'',dietNoteRaw:String(r[7]||'').trim(),loungeTicket:null};
+      bung:[],lob:[],diet:[],specialFood:[],showSlots:[],noteRaw:'',dietNoteRaw:c[7]||'',serviceNoteRaw:c[8]||'',loungeTicket:null};
 
-    b.noteRaw = [c[7],c[8]].filter(Boolean).join('\n');
+    b.noteRaw = [b.dietNoteRaw,b.serviceNoteRaw].filter(Boolean).join('\n');
     b.showSlots = detectShowSlots(b.noteRaw);
     if(window.DolphinGuestNoteSummary)window.DolphinGuestNoteSummary.apply(b,ROOMS);
     return b;
@@ -1441,7 +1438,8 @@ function doPush(k){
   var slot = null;
   if (isShow && b.showSlots && b.showSlots[slotIdx]) slot = b.showSlots[slotIdx];
 
-  pushCtx = { b: b, room: room, before: before, isShow: isShow, slotIdx: slotIdx, slot: slot };
+  var serviceNote=isShow?slot?.note:b.bung[slotIdx]?.s;
+  pushCtx = { b: b, room: room, before: before, isShow: isShow, slotIdx: slotIdx, slot: slot, serviceNote: serviceNote||'' };
 
   var title = 'Gửi vào Bungalow';
   if (isShow){
@@ -1450,6 +1448,8 @@ function doPush(k){
   }
   $('pkTitle').textContent = title;
   $('pkRoom').textContent = isShow ? room : 'P.' + room;
+  $('pkServiceNote').textContent=pushCtx.serviceNote;
+  $('pkServiceNote').hidden=!pushCtx.serviceNote;
   $('pkName').value = b.name || '';
   $('pkTable').value = b.tbl || '';
   $('pkPayment').value = beforePayment;
@@ -1563,7 +1563,9 @@ function submitPush(){
       updatedBy: who || sn || 'Sheet',
       updatedAt: Date.now(),
       source: 'google-sheet',
-      sheetCode: pushCtx.b.code || ''
+      sheetCode: pushCtx.b.code || '',
+      sheetDate: curDate,
+      sheetNote: pushCtx.serviceNote
     };
   }
 

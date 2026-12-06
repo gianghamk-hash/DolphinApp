@@ -3,7 +3,9 @@
  'use strict';
  const rules=root.DolphinGuestSpecialRules;
  const roomLabel='(?:bungalow|bgl)';
- const loungeLabel='(?:premium\\s*lounge|lounge(?: tra banh)?|tra banh|tea (?:and|&) cake)';
+ const teaCake='(?:tra\\s*(?:[+&]\\s*|va\\s+)?banh|tea\\s*(?:and|[+&])\\s*cake)';
+ const loungeLabel='(?:(?:premium\\s*)?lounge(?: '+teaCake+'|\\s*\\('+teaCake+'\\))?|'+teaCake+')';
+ const loungeHint=new RegExp('\\b(?:lounge|'+teaCake+')\\b');
  const lobsterLabel='(?:tom hum|lobster)';
  const lobsterStyle='(?:nuong moi|nuong pho mai|nuong bo toi|hap bia|hap|luoc|nuong)';
  const order='(?:(?:da )?(?:dat(?: them)?|mua(?: them)?|tang|chot|book(?:ed)?|order(?:ed)?|confirmed) |foc )?';
@@ -61,7 +63,7 @@
  function hints(text){
   const groups=[];
   if(/bungalow|\bbgl\b/.test(text))groups.push('bungalow');
-  if(/\b(?:lounge|tra banh|tea (?:and|&) cake)\b/.test(text))groups.push('lounge');
+  if(loungeHint.test(text))groups.push('lounge');
   if(lobsterDeclared.test(text)||isDietRestriction(text)||meals.some(meal=>meal.hint.test(text))||
      /\b(?:pakor(?:a|e)?|pakoda|coconut welcome|welcome coconut|tra an|indian tea|dat mon|mua them)\b/.test(text))groups.push('food');
   return groups;
@@ -123,7 +125,7 @@
   const text=rules.normalize(evidence);
   if(conditional.test(text)||isDietRestriction(text)||/[<>]/.test(evidence))return [];
   // Separate independent services only when every part can be read on its own.
-  const parts=evidence.split(/\s+\+\s+|\s+(?:và|and)\s+|,\s+|:\s+(?=\d{1,3}\s*(?:(?:suất|suat|phần|phan|con)\s+)?(?:tôm hùm|tom hum|lobster)\b)/i);
+  const parts=evidence.split(/(?:\s+\+\s+|\s+(?:và|and)\s+|,\s+)(?![^()]*\))|:\s+(?=\d{1,3}\s*(?:(?:suất|suat|phần|phan|con)\s+)?(?:tôm hùm|tom hum|lobster)\b)/i);
   if(parts.length>1){
    const items=parts.map(part=>read(part.trim(),rooms));
    if(items.every(item=>item?.state==='confirmed'))return items;
@@ -132,7 +134,7 @@
   return item?[item]:[];
  }
 
- function classify(note,rooms){
+ function classify(note,rooms,serviceNote){
   const reviewGroups=new Set(),unresolvedFood=new Set(),restrictions=new Set();
   const items=[],seen=new Set();
   let needsReview=false;
@@ -140,24 +142,36 @@
    needsReview=true;
    groups.forEach(group=>reviewGroups.add(group));
   };
-  if(note.length>2000)review(hints(rules.normalize(note.slice(0,2000))));
-  else for(const clause of clauses(note)){
-   const parsed=readClause(clause,rooms);
-   if(!parsed.length){
-    const text=rules.normalize(clause);
-    review(hints(text));
-    if(isDietRestriction(text))for(const [label,pattern] of allergens){if(pattern.test(text))restrictions.add(label);}
-    if(lobsterDeclared.test(text)||(isDietRestriction(text)&&shellfish.test(text)))unresolvedFood.add('lobster');
-    for(const meal of meals)if(meal.hint.test(text))unresolvedFood.add(meal.category);
-    continue;
+  function collect(raw,servicesOnly){
+   const groupsFor=text=>hints(text).filter(group=>!servicesOnly||group!=='food');
+   if(raw.length>2000){
+    const groups=groupsFor(rules.normalize(raw));
+    if(!servicesOnly||groups.length)review(groups);
+    return;
    }
-   for(const item of parsed){
-    const key=rules.normalize(item.evidence);
-    if(seen.has(key))continue;
-    seen.add(key);
-    items.push(item);
+   for(const clause of clauses(raw)){
+    const text=rules.normalize(clause);
+    const groups=groupsFor(text);
+    if(servicesOnly&&!groups.length)continue;
+    const parsed=readClause(clause,rooms).filter(item=>!servicesOnly||groupFor(item.category)!=='food');
+    if(!parsed.length){
+     review(groups);
+     if(servicesOnly)continue;
+     if(isDietRestriction(text))for(const [label,pattern] of allergens){if(pattern.test(text))restrictions.add(label);}
+     if(lobsterDeclared.test(text)||(isDietRestriction(text)&&shellfish.test(text)))unresolvedFood.add('lobster');
+     for(const meal of meals)if(meal.hint.test(text))unresolvedFood.add(meal.category);
+     continue;
+    }
+    for(const item of parsed){
+     const key=rules.normalize(item.evidence);
+     if(seen.has(key))continue;
+     seen.add(key);
+     items.push(item);
+    }
    }
   }
+  collect(note,false);
+  collect(serviceNote,true);
 
   const byService=new Map();
   for(const item of items){
@@ -183,9 +197,17 @@
   return {items,needsReview,reviewGroups,restrictions:[...restrictions]};
  }
 
+ function loungePayment(evidence){
+  const text=rules.normalize(evidence).replace(/[.!]+$/,'');
+  const status=text.match(payment)?.[0].trim();
+  if(status==='unpaid'||status==='chua thanh toan')return 'TA_UNPAID';
+  if(/^(?:da )?(?:tang|foc)\b/.test(text))return status?'':'FOC';
+  return status?'TA_PAID':'';
+ }
+
  function apply(booking,rooms){
   const note=booking.dietNoteRaw||'';
-  const classification=classify(note,rooms);
+  const classification=classify(note,rooms,booking.serviceNoteRaw||'');
   booking.noteClassification=classification;
   booking.bung=[];
   booking.lob=[];
@@ -200,7 +222,7 @@
     booking.bung.push({s:evidence,n:quantity,num:room,quantityKnown:true});
     for(let i=0;i<quantity;i++)booking.showSlots.push({type:'BGL',num:room?Number(room):null,note:evidence});
    }else if(category==='lounge'||category==='premium-lounge'){
-    booking.loungeTicket={note:evidence,quantity:quantity||null,category:category==='premium-lounge'?'Premium Lounge':'Lounge trà bánh'};
+    booking.loungeTicket={note:evidence,quantity:quantity||null,category:category==='premium-lounge'?'Premium Lounge':'Lounge trà bánh',paymentMethod:loungePayment(evidence)};
    }else if(category==='lobster')booking.lob.push(evidence);
    else if(item.addOn)booking.specialFood.push(item.addOn);
    else if(category!=='surcharge')booking.diet.push({t:category,s:evidence,setMenu:true});
@@ -210,7 +232,7 @@
 
  function pending(booking,group){
   if(booking.noteClassification)return booking.noteClassification.reviewGroups.has(group);
-  return hints(rules.normalize(booking.dietNoteRaw||'')).includes(group);
+  return hints(rules.normalize(group==='food'?booking.dietNoteRaw||'':booking.noteRaw||booking.dietNoteRaw||'')).includes(group);
  }
 
  function preview(booking){

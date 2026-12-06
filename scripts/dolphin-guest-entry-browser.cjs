@@ -49,14 +49,37 @@ async function verifyOfflineFlagCache(browser){
 async function verifyBookingPage(browser){
  const guestPage=await browser.newPage({viewport:{width:390,height:844}});
  const origin='http://127.0.0.1:8894';
+ const loungeNote='Đặt 03 suất Lounge (trà + bánh) (200k) đã thanh toán';
  let csv=[
-  ['1','DEMO-CONFIRMED','Demo','Khách mẫu A','2','Việt Nam','A1','Bungalow 401; 3 vé Lounge; 1 suất Chay Âu',''],
+  ['1','DEMO-CONFIRMED','Demo','Khách mẫu A','2','Việt Nam','A1',loungeNote+'; 1 suất Chay Âu','Bungalow 401'],
   ['2','DEMO-REVIEW','Demo','Khách mẫu B','2','Taiwann','A2','Bungalow 402 hoặc 2 vé Lounge',''],
   ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','','Hủy 2 vé Lounge','']
  ].map(row=>row.join(',')).join('\n');
  let sheetsOnline=true,sheetsApiDenied=true,requestsToAI=0;
  const sheetReads=[];
  const sheetWrites=[];
+ const firebaseModules={
+  'firebase-app.js':'export const initializeApp=()=>({});',
+  'firebase-auth.js':'export const getAuth=()=>({}); export const signInAnonymously=async()=>({});',
+  'firebase-firestore.js':`
+   const rooms={lounge_tables:{'LOUNGE 2':{customerName:'Booking đã có bàn'}},bun_tables:{},show_tables:{}};
+   const listeners=new Map();
+   window.guestServiceWrites=[];
+   const snapshot=path=>({forEach:fn=>Object.entries(rooms[path]).forEach(([id,data])=>fn({id,data:()=>data}))});
+   export const getFirestore=()=>({});
+   export const collection=(_db,path)=>path;
+   export const doc=(_db,path,id)=>({path,id});
+   export function onSnapshot(path,callback){
+    listeners.set(path,callback);queueMicrotask(()=>callback(snapshot(path)));
+    return ()=>listeners.delete(path);
+   }
+   export async function setDoc({path,id},data,options){
+    window.guestServiceWrites.push({path,id,data,options});
+    rooms[path][id]={...rooms[path][id],...data};
+    listeners.get(path)?.(snapshot(path));
+   }
+  `
+ };
  await guestPage.clock.install({time:new Date('2026-12-03T04:00:00Z')});
  await guestPage.route('**/*',route=>{
   const url=new URL(route.request().url());
@@ -73,6 +96,10 @@ async function verifyBookingPage(browser){
     </script>`});
    if(!url.pathname.endsWith('/export')||url.searchParams.get('gid')!=='105')return route.fulfill({status:400});
    return route.fulfill({contentType:'text/csv; charset=utf-8',body:csv});
+  }
+  if(url.hostname==='www.gstatic.com'){
+   const body=firebaseModules[url.pathname.split('/').at(-1)];
+   if(body)return route.fulfill({contentType:'application/javascript',headers:{'Access-Control-Allow-Origin':'*'},body});
   }
   if(url.origin!==origin){
    if(/aiplatform|guestSummarizeNotes/.test(url.href))requestsToAI++;
@@ -103,18 +130,55 @@ async function verifyBookingPage(browser){
  await guestPage.locator('#out .special-note-preview').first().waitFor();
  assert.deepEqual(sheetReads,['htmlview ','export 105'],'A denied API can still resolve and load the first sheet by ID');
  assert.equal(await guestPage.locator('#sheetName').textContent(),'DOLPHIN 3.12');
- assert.match(await guestPage.locator('#out').textContent(),/Bungalow ×1 \(401\).*Lounge ×3.*Chay Âu ×1/s);
+ const overview=await guestPage.locator('#out').textContent();
+ for(const text of [/Bungalow ×1 \(401\)/,/Lounge ×3/,/Chay Âu ×1/])assert.match(overview,text);
  assert.equal(await guestPage.locator('#guestNoteStatus').textContent(),'1 ghi chú cần kiểm tra');
  assert.equal(await guestPage.locator('#out [data-guest-nationality=Taiwann] .guest-flag-unknown').count(),1);
  await guestPage.locator('#tabs [data-t=lg]').click();
  assert.equal(await guestPage.locator('#out [data-lounge-send]').count(),1);
  assert.match(await guestPage.locator('#out .service-review').textContent(),/DEMO-REVIEW/);
  assert.doesNotMatch(await guestPage.locator('#out').textContent(),/DEMO-CANCEL/);
+ await guestPage.waitForFunction(()=>window.LoungeSync?.ready);
+ await guestPage.locator('#out [data-lounge-send]').click();
+ const loungeDialog=guestPage.locator('#loungePushDlg');
+ assert(await loungeDialog.isVisible());
+ assert.equal(await loungeDialog.locator('#lgSourceNote').textContent(),loungeNote);
+ assert.equal(await loungeDialog.locator('#lgPax').inputValue(),'3');
+ assert.equal(await loungeDialog.locator('#lgPayment').inputValue(),'TA_PAID');
+ await loungeDialog.locator('#lgTable').selectOption('LOUNGE 2');
+ assert(await loungeDialog.locator('#lgConfirm').isDisabled());
+ await loungeDialog.locator('#lgTable').selectOption('LOUNGE 1');
+ await loungeDialog.locator('#lgStaff').fill('Nhân viên mẫu');
+ await loungeDialog.locator('#lgConfirm').click();
+ await loungeDialog.waitFor({state:'hidden'});
+ assert.match(await guestPage.locator('#out').textContent(),/Đã gửi: LOUNGE 1/);
  await guestPage.locator('#tabs [data-t=sp]').click();
  assert.match(await guestPage.locator('#out').textContent(),/Chay Âu/);
  await guestPage.locator('#tabs [data-t=bg]').click();
  assert.equal(await guestPage.locator('#out [data-push]').count(),1);
  assert.equal(await guestPage.locator('#out select[data-pk]').inputValue(),'401');
+ await guestPage.waitForFunction(()=>window.BunSync?.ready);
+ await guestPage.locator('#out [data-push]').click();
+ const bungalowDialog=guestPage.locator('#pushDlg');
+ assert(await bungalowDialog.isVisible());
+ assert.equal(await bungalowDialog.locator('#pkServiceNote').textContent(),'Bungalow 401');
+ await bungalowDialog.locator('#pkPayment').selectOption('TA đã thanh toán');
+ await bungalowDialog.locator('#pkStaff').fill('Nhân viên mẫu');
+ await bungalowDialog.locator('#pkYes').click();
+ await bungalowDialog.waitFor({state:'hidden'});
+ const writes=await guestPage.evaluate(()=>window.guestServiceWrites);
+ assert.deepEqual(writes.map(write=>[write.path,write.id,write.data.sheetCode,write.data.sheetNote]),[
+  ['lounge_tables','LOUNGE 1','DEMO-CONFIRMED',loungeNote],
+  ['bun_tables','401','DEMO-CONFIRMED','Bungalow 401']
+ ]);
+ assert.equal(writes[0].data.pax,3);
+ assert.equal(writes[0].data.paymentMethod,'TA_PAID');
+ for(const write of writes){
+  assert.equal(write.data.customerName,'Khách mẫu A');
+  assert.equal(write.data.restaurantTable,'A1');
+  assert.equal(write.data.sheetDate,'2026-12-03');
+  assert.deepEqual(write.options,{merge:true});
+ }
 
  await guestPage.locator('#unassignedBookings input').fill('A3');
  await guestPage.locator('#unassignedBookings button[type=submit]').click();

@@ -56,6 +56,34 @@ test('cancellations and dietary restrictions do not create orders or counts',()=
  assert.equal(read('2 vé Premium Lounge đã hủy').loungeTicket,null);
 });
 
+test('Lounge ticket descriptions with tea, cake, price and payment still enable sending',()=>{
+ const {api,read}=setup();
+ const note='Đặt 02 suất lounge (trà + bánh) (200k) đã thanh toán';
+ const ticket=read(note).loungeTicket;
+ assert.equal(ticket.note,note);
+ assert.equal(ticket.quantity,2);
+ assert.equal(ticket.paymentMethod,'TA_PAID');
+ assert.equal(read('2 vé Lounge (trà và bánh) unpaid').loungeTicket.paymentMethod,'TA_UNPAID');
+ assert.equal(read('Tặng 2 vé Premium Lounge (tea & cake)').loungeTicket.paymentMethod,'FOC');
+ assert.equal(read('Chốt 2 vé Lounge (trà + bánh) + Bungalow 401').bung[0].num,'401');
+ assert.equal(read('Hủy 2 suất Lounge (trà + bánh)').loungeTicket,null);
+ const tentative=read('2 vé Lounge (trà + bánh) nếu còn chỗ');
+ assert.equal(tentative.loungeTicket,null);
+ assert.equal(api.pending(tentative,'lounge'),true);
+});
+
+test('service bookings are read from column I, with column H still used for diet counts',()=>{
+ const {api,read}=setup();
+ const booking=read('1 suất Chay Việt',{serviceNoteRaw:'Bungalow 401; 2 vé Lounge; 4 suất Halal'});
+ assert.equal(booking.bung[0].num,'401');
+ assert.equal(booking.loungeTicket.quantity,2);
+ assert.deepEqual(Array.from(booking.diet,item=>item.t),['Chay Việt']);
+ assert.equal(read('2 vé Lounge',{serviceNoteRaw:'2 vé Lounge'}).loungeTicket.quantity,2);
+ const canceled=read('2 vé Lounge',{serviceNoteRaw:'Hủy 2 vé Lounge'});
+ assert.equal(canceled.loungeTicket,null);
+ assert.equal(api.pending(canceled,'lounge'),true);
+});
+
 test('options, conditions, overlap and tentative changes stay visible for review',()=>{
  const {read,api}=setup();
  for(const note of [

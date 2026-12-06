@@ -43,15 +43,15 @@ test('11/11 booking DP4633710: Pakora is not lost behind Veg and Bungalow notes'
  assert.equal(bookings[0].specialFood.length,1);
  assert.equal(bookings[0].specialFood[0].payment,'paid');
 });
-test('secondary notes retain Show slots and explicit room bookings while food comes from column H',()=>{
+test('the Show slot parser retains secondary notes while room and food requests use column H',()=>{
  const note='Coconut Welcome + Trà Ấn';
  const rows=[['1','DP000010','Partner Agency','Guest A','6','Ấn Độ','A1',note,'VPS 4; 2 Bungalow; 1 Pakora']];
  const [booking]=bookingParser()(rows);
  assert.deepEqual(Array.from(booking.specialFood,x=>x.type),['coconut-welcome','indian-tea']);
- assert.deepEqual(Array.from(booking.showSlots,x=>[x.type,x.num]),[['VPS',4],['BGL',null],['BGL',null]]);
- assert.equal(booking.bung[0].n,2);
+ assert.deepEqual(Array.from(booking.showSlots,x=>[x.type,x.num]),[['VPS',4]]);
+ assert.equal(booking.bung.length,0);
  assert.equal(booking.dietNoteRaw,note);
- assert.match(booking.noteRaw,/VPS 4/);
+ assert.match(booking.showNoteRaw,/VPS 4/);
 });
 test('spelling variants, accent-free notes, and paid/unpaid status',()=>{
  assert.equal(rules.detect('Welcome coconut')[0].type,'coconut-welcome');
@@ -175,7 +175,7 @@ test('Premium Lounge guest transfer offers VISA and preserves all existing payme
  assert.match(html,/var table=\$\('lgTable'\)\.value,pax=Number\(\$\('lgPax'\)\.value\),payment=\$\('lgPayment'\)\.value/);
 });
 
-test('overview previews both note columns and F&B discloses column H only',()=>{
+test('overview and F&B only preview and disclose notes from column H',()=>{
  const note='FOC 01HDV có thẻ, ăn như khách\nĐăng ký xe vào cảng: 29E-584.78\n'+ 'Ghi chú thêm '.repeat(30)+'<img src=x onerror=alert(1)>';
  const b=bookingParser()([['17','DP463411','F5 Travel','MR KHỞI','36','Đài Loan','B5-B9',note,'Không kayak/bamboo']])[0];
  assert.equal(b.dietNoteRaw,note);assert.equal(b.diet.length,0);
@@ -184,7 +184,7 @@ test('overview previews both note columns and F&B discloses column H only',()=>{
  const out=vm.runInNewContext(helpers+';tagHtml(b,false)',ctx);
  assert.doesNotMatch(out,/Ăn đặc biệt · F&B|Ghi chú kiêng chay/);assert.match(out,/special-note-preview/);
  assert.match(out,/FOC 01HDV có thẻ/);assert.equal((out.match(/<details/g)||[]).length,1);
- assert.match(out,/Không kayak\/bamboo/);assert.match(out,/&lt;img/);assert.doesNotMatch(out,/<img/);
+ assert.doesNotMatch(out,/Không kayak\/bamboo/);assert.match(out,/&lt;img/);assert.doesNotMatch(out,/<img/);
  const full=out.match(/<div class="special-source-text">([\s\S]*?)<\/div>/)[1];
  assert(full.includes(ctx.esc(note)),'Full content is never truncated');
  const view=segment("function serviceReview(L,group){","function loungeView(L){")+segment("var specialCategoryFilter='all';","function pushKey(b,i,j){");
@@ -193,7 +193,7 @@ test('overview previews both note columns and F&B discloses column H only',()=>{
  const fnb=vm.runInNewContext(helpers+';tagHtml(b,true)',ctx);
  assert.doesNotMatch(fnb,/Không kayak\/bamboo/);
  const empty=bookingParser()([['1','DP0','Agent','Guest','2','','A1','   ','Chỉ ghi chú cột I']])[0];
- assert.match(vm.runInNewContext(helpers+';tagHtml(b,false)',{...ctx,b:empty}),/Chỉ ghi chú cột I/);
+ assert.equal(vm.runInNewContext(helpers+';tagHtml(b,false)',{...ctx,b:empty}),'');
  assert.equal(vm.runInNewContext(helpers+';tagHtml(b,true)',{...ctx,b:empty}),'');
 });
 

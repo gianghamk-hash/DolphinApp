@@ -72,16 +72,21 @@ test('Lounge ticket descriptions with tea, cake, price and payment still enable 
  assert.equal(api.pending(tentative,'lounge'),true);
 });
 
-test('service bookings are read from column I, with column H still used for diet counts',()=>{
+test('only column H can create, change or flag a food, room or ticket request',()=>{
  const {api,read}=setup();
- const booking=read('1 suất Chay Việt',{serviceNoteRaw:'Bungalow 401; 2 vé Lounge; 4 suất Halal'});
- assert.equal(booking.bung[0].num,'401');
- assert.equal(booking.loungeTicket.quantity,2);
+ const secondary='Bungalow 401; 2 vé Lounge; 4 suất Halal';
+ const booking=read('1 suất Chay Việt',{showNoteRaw:'1 suất Chay Việt\n'+secondary,serviceNoteRaw:secondary});
+ assert.equal(booking.bung.length,0);
+ assert.equal(booking.loungeTicket,null);
  assert.deepEqual(Array.from(booking.diet,item=>item.t),['Chay Việt']);
- assert.equal(read('2 vé Lounge',{serviceNoteRaw:'2 vé Lounge'}).loungeTicket.quantity,2);
- const canceled=read('2 vé Lounge',{serviceNoteRaw:'Hủy 2 vé Lounge'});
- assert.equal(canceled.loungeTicket,null);
- assert.equal(api.pending(canceled,'lounge'),true);
+ assert.equal(api.preview(booking),'Chay Việt ×1');
+ assert.equal(api.preview(read('',{serviceNoteRaw:secondary})),'');
+ assert.equal(api.pending({dietNoteRaw:'',noteRaw:secondary},'lounge'),false);
+ const confirmed=read('2 vé Lounge; Bungalow 401',{serviceNoteRaw:'Hủy 2 vé Lounge; Hủy Bungalow 401'});
+ assert.equal(confirmed.loungeTicket.quantity,2);
+ assert.equal(confirmed.bung[0].num,'401');
+ assert.equal(api.pending(confirmed,'lounge'),false);
+ assert.equal(api.pending(confirmed,'bungalow'),false);
 });
 
 test('options, conditions, overlap and tentative changes stay visible for review',()=>{
@@ -144,7 +149,7 @@ test('unread or unstructured notes stay reviewable with no invented values',()=>
 
 test('booking summaries identify ticket payments, room codes, and unknown counts',()=>{
  const {read,api}=setup();
- const booking=read('',{serviceNoteRaw:'Vé Premium Lounge: 03 suất - đã thanh toán; Đã đặt phòng Bungalow 401'});
+ const booking=read('Vé Premium Lounge: 03 suất - đã thanh toán; Đã đặt phòng Bungalow 401');
  assert.equal(booking.bung[0].num,'401');
  assert.equal(booking.loungeTicket.quantity,3);
  assert.equal(booking.loungeTicket.paymentMethod,'TA_PAID');
@@ -159,13 +164,13 @@ test('booking summaries identify ticket payments, room codes, and unknown counts
 test('offline excerpts preserve staff requests without marking options as purchases',()=>{
  const {read,api}=setup();
  const proposed='Bungalow 401 hoặc 2 vé Lounge';
- const booking=read('Đặt 01 set Pakora; Dị ứng đậu phộng',{serviceNoteRaw:proposed});
+ const booking=read('Đặt 01 set Pakora; Dị ứng đậu phộng; '+proposed);
  assert.equal(booking.bung.length,0);
  assert.equal(booking.loungeTicket,null);
  assert.equal(api.preview(booking),'Bungalow chưa xác nhận phòng · Lounge chưa xác nhận vé · Pakora ×1 · “Dị ứng đậu phộng” · “'+proposed+'”');
- assert.equal(api.preview(booking,{foodOnly:true}),'Pakora ×1 · “Dị ứng đậu phộng”');
+ assert.equal(api.preview(booking,{foodOnly:true}),'Pakora ×1 · “Dị ứng đậu phộng” · “'+proposed+'”');
  assert.equal(api.preview(read('Hủy 2 vé Lounge; không mua Bungalow')),'Không đặt Bungalow · Lounge đã hủy');
- const change=read('2 vé Lounge',{serviceNoteRaw:'Hủy 2 vé Lounge'});
+ const change=read('2 vé Lounge; Hủy 2 vé Lounge');
  assert.equal(change.loungeTicket,null);
  assert.match(api.preview(change),/^Lounge chưa xác nhận vé.*“2 vé Lounge”.*“Hủy 2 vé Lounge”/);
  const long='Ghi chú khác '.repeat(50);

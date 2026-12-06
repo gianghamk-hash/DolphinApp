@@ -51,9 +51,10 @@ async function verifyBookingPage(browser){
  const origin='http://127.0.0.1:8894';
  const loungeNote='Đặt 03 suất Lounge (trà + bánh) (200k) đã thanh toán';
  let csv=[
-  ['1','DEMO-CONFIRMED','Demo','Khách mẫu A','2','Việt Nam','A1',loungeNote+'; 1 suất Chay Âu','Bungalow 401'],
+  ['1','DEMO-CONFIRMED','Demo','Khách mẫu A','2','Việt Nam','A1',loungeNote+'; 1 suất Chay Âu; Bungalow 401','Hủy 3 vé Lounge; Hủy Bungalow 401'],
   ['2','DEMO-REVIEW','Demo','Khách mẫu B','2','Taiwann','A2','Bungalow 402 hoặc 2 vé Lounge',''],
-  ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','','Hủy 2 vé Lounge','']
+  ['3','DEMO-CANCEL','Demo','Khách mẫu C','2','Việt Nam','','Hủy 2 vé Lounge',''],
+  ['4','DEMO-SECONDARY','Demo','Khách mẫu D','2','Việt Nam','A4','','2 vé Lounge; Bungalow 402; 4 suất Halal']
  ].map(row=>row.join(',')).join('\n');
  let sheetsOnline=true,sheetsApiDenied=true,requestsToAI=0;
  const sheetReads=[];
@@ -130,10 +131,14 @@ async function verifyBookingPage(browser){
  await guestPage.locator('#out .special-note-preview').first().waitFor();
  assert.deepEqual(sheetReads,['htmlview ','export 105'],'A denied API can still resolve and load the first sheet by ID');
  assert.equal(await guestPage.locator('#sheetName').textContent(),'DOLPHIN 3.12');
- const previewFor=code=>guestPage.locator('#out .bk').filter({hasText:code}).locator('.special-note-preview').textContent();
+ const bookingCard=code=>guestPage.locator('#out .bk').filter({hasText:code});
+ const previewFor=code=>bookingCard(code).locator('.special-note-preview').textContent();
  assert.equal(await previewFor('DEMO-CONFIRMED'),'Bungalow ×1 (401) · Lounge ×3 (đã thanh toán) · Chay Âu ×1');
  assert.equal(await previewFor('DEMO-REVIEW'),'Bungalow chưa xác nhận phòng · Lounge chưa xác nhận vé · “Bungalow 402 hoặc 2 vé Lounge”');
  assert.equal(await previewFor('DEMO-CANCEL'),'Lounge đã hủy');
+ assert.equal(await bookingCard('DEMO-SECONDARY').count(),1);
+ assert.equal(await bookingCard('DEMO-SECONDARY').locator('.special-source').count(),0);
+ assert.doesNotMatch(await bookingCard('DEMO-CONFIRMED').textContent(),/Hủy 3 vé Lounge|Hủy Bungalow 401/);
  assert.equal(await guestPage.locator('#guestNoteStatus').textContent(),'1 BKK chưa xác nhận Lounge/Bungalow');
  assert.equal(await guestPage.locator('#out [data-guest-nationality=Taiwann] .guest-flag-unknown').count(),1);
  await guestPage.locator('#tabs [data-t=lg]').click();
@@ -266,7 +271,7 @@ async function verifyBookingPage(browser){
   assert.equal(await page.locator('#noteTest .special-source-text').isVisible(),false);
   await page.locator('#noteTest summary').click();
   assert(await page.locator('#noteTest .special-source-text').isVisible());
-  assert.equal(await page.locator('#noteTest .special-source-text').textContent(),'Nguyên văn ghi chú'+raw+'\nKhông kayak/bamboo');
+  assert.equal(await page.locator('#noteTest .special-source-text').textContent(),'Nguyên văn ghi chú'+raw);
   assert.equal(await page.locator('#noteTest img').count(),0);
   assert.equal(await page.locator('#noteTest .special-compact').count(),0,'No generic F&B heading');
   assert.match(await page.locator('#noteTest summary span').textContent(),/^“FOC 01 HDV ăn như khách” · “Ghi chú chưa phân loại .*…”$/);

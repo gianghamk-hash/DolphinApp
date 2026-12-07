@@ -1,38 +1,38 @@
 {
-  "version": "1.1.178",
-  "previousVersion": "1.1.177",
-  "commit": "9bdc6f5",
-  "previousCommit": "65a7c34",
-  "buildDate": "2026-12-07T10:22:29.110Z",
-  "summary": "Add studio product photos to the Premium Lounge menu (#319)",
+  "version": "1.1.179",
+  "previousVersion": "1.1.178",
+  "commit": "c742618",
+  "previousCommit": "9bdc6f5",
+  "buildDate": "2026-12-07T13:13:56.302Z",
+  "summary": "Show matching hot and iced drink photos in the Lounge (#320)",
   "changes": {
-    "totalCommits": 400,
+    "totalCommits": 401,
     "filesChanged": 7,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Add studio product photos to the Premium Lounge menu (#319)"
+    "Show matching hot and iced drink photos in the Lounge (#320)"
   ],
   "fileChanges": [
     {
-      "file": "assets/lounge-menu/blueberry-cake-v1.webp",
+      "file": "assets/lounge-menu/coffee-hot-v1.webp",
       "type": "update"
     },
     {
-      "file": "assets/lounge-menu/coffee-v1.webp",
+      "file": "assets/lounge-menu/coffee-iced-v1.webp",
       "type": "update"
     },
     {
-      "file": "assets/lounge-menu/green-tea-cake-v1.webp",
+      "file": "assets/lounge-menu/juice-v2.webp",
       "type": "update"
     },
     {
-      "file": "assets/lounge-menu/juice-v1.webp",
+      "file": "assets/lounge-menu/tea-hot-v1.webp",
       "type": "update"
     },
     {
-      "file": "assets/lounge-menu/tea-v1.webp",
+      "file": "assets/lounge-menu/tea-iced-v1.webp",
       "type": "update"
     },
     {

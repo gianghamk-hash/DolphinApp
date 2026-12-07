@@ -13,7 +13,9 @@ const firebaseModules={
  'firebase-auth.js':`export const getAuth=()=>({currentUser:{uid:'fixture'}});
  export const signInAnonymously=async()=>({user:{uid:'fixture'}});`,
  'firebase-firestore.js':`export const getFirestore=()=>({});
- export const doc=()=>({}), collection=()=>({}), onSnapshot=()=>()=>{}, query=()=>({}), where=()=>({}), orderBy=()=>({}), limit=()=>({});`
+ export const doc=()=>({}), collection=()=>({}), onSnapshot=()=>()=>{}, query=()=>({}), where=()=>({}), orderBy=()=>({}), limit=()=>({}), startAfter=()=>({});
+ export const addDoc=()=>{throw Error('Unexpected write')}, setDoc=addDoc, updateDoc=addDoc, deleteDoc=addDoc, runTransaction=addDoc;
+ export const getDocs=async()=>({docs:[]}), Timestamp={};`
 };
 
 (async()=>{
@@ -102,6 +104,32 @@ const firebaseModules={
   }
   assert.equal(await page.locator('#notifPermBtn').evaluate(el=>getComputedStyle(el).top),'73px');
   assert.equal(await page.locator('#delayAlert').evaluate(el=>getComputedStyle(el).top),'73px');
+
+  await lounge.locator('#welcome-tables-lounge input').first().waitFor({state:'attached'});
+  await lounge.locator('body').evaluate(()=>{
+   const table='LOUNGE 1';
+   Object.assign(window.state,{selectedTable:table,tableSelected:true,tableAssignments:{[table]:{pax:2}}});
+   window.renderAll();
+  });
+  const menu=lounge.locator('#menu-items-grid');
+  assert.equal(await menu.locator('.lounge-menu-drink').count(),20);
+  assert.equal(await menu.locator('.lounge-menu-pastry').count(),2);
+  assert.equal(await menu.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+  const assets=await menu.locator('.lounge-menu-photo').evaluateAll(async photos=>{
+   const urls=new Set(photos.map(photo=>photo.tagName==='IMG'?photo.src:getComputedStyle(photo).backgroundImage.slice(5,-2)));
+   return Promise.all([...urls].map(async url=>{
+    const image=new Image();image.src=url;await image.decode();return [new URL(url).pathname.split('/').at(-1),image.naturalWidth];
+   }));
+  });
+  assert.deepEqual(assets.map(([name])=>name).sort(),['blueberry-cake-v1.webp','coffee-v1.webp','green-tea-cake-v1.webp','juice-v1.webp','tea-v1.webp']);
+  assert(assets.every(([,width])=>width>=480));
+  await menu.evaluate(()=>window.changeCategory('cat-pastry'));
+  assert.equal(await menu.locator('.lounge-menu-pastry').count(),2);
+  assert.equal(await menu.locator('.lounge-menu-drink').count(),0);
+  await menu.evaluate(()=>window.changeCategory('cat-coffee'));
+  await menu.locator('#card-l-m-24').evaluate(()=>window.handleMenuClick('l-m-24',1));
+  assert.equal(await menu.evaluate(()=>window.state.cart['l-m-24']),1);
+  console.log('PASS Lounge: menu images decode, match the available products and preserve product selection.');
 
   const home=page.locator('#btn-home');
   const box=await home.boundingBox();

@@ -52,6 +52,65 @@
     return 'default';
   }
 
+  function initLoungeMenuPhotos(){
+    const grid=document.getElementById('menu-items-grid');
+    if(!grid)return;
+    const base=new URL('./assets/lounge-menu/',location.href);
+    // The row-major positions in each atlas are bound to product IDs.
+    const atlases=[
+      ['coffee',3,[24,1,2,3,4,5,6,7,8]],
+      ['tea',3,[13,14,15,16,17,18,19]],
+      ['juice',2,[9,10,11,12]]
+    ];
+    const drinks=new Map();
+    for(const [name,side,ids] of atlases){
+      const url=new URL(name+'-v1.webp',base).href;
+      ids.forEach((id,cell)=>drinks.set('card-l-m-'+id,{
+        url,size:side*100,x:100*(cell%side)/(side-1),y:100*Math.floor(cell/side)/(side-1)
+      }));
+    }
+    const pastries=new Map([['card-l-m-22','green-tea-cake'],['card-l-m-23','blueberry-cake']]);
+
+    const styles=document.createElement('style');
+    styles.textContent=`
+      .lounge-menu-photo{display:block;width:100%;aspect-ratio:1;border-radius:12px;margin-bottom:12px;background:#08090b}
+      .lounge-menu-drink{background-repeat:no-repeat}
+      .lounge-menu-pastry{height:auto;object-fit:contain;background:radial-gradient(ellipse at 50% 68%,#242126,#08090b 76%)}
+      @media(max-width:639px){
+        #menu-items-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        #menu-items-grid .menu-card{padding:10px}
+        #menu-items-grid .menu-card h3{font-size:.875rem}
+        #menu-items-grid .menu-card button{min-height:44px}
+        #menu-items-grid .menu-card .shrink-0 > div button{width:34px}
+        #menu-items-grid .menu-card .shrink-0 > div span{padding-inline:8px}
+      }`;
+    document.head.appendChild(styles);
+
+    function renderPhotos(){
+      for(const card of grid.children){
+        if(card.firstElementChild?.classList.contains('lounge-menu-photo'))continue;
+        const drink=drinks.get(card.id),cake=pastries.get(card.id);
+        if(!drink&&!cake)continue;
+        const photo=document.createElement(cake?'img':'div');
+        if(cake){
+          photo.className='lounge-menu-photo lounge-menu-pastry';
+          photo.alt='';photo.width=480;photo.height=480;
+          photo.loading='lazy';photo.decoding='async';
+          photo.src=new URL(cake+'-v1.webp',base).href;
+        }else{
+          photo.className='lounge-menu-photo lounge-menu-drink';
+          photo.setAttribute('aria-hidden','true');
+          photo.style.backgroundImage=`url("${drink.url}")`;
+          photo.style.backgroundSize=`${drink.size}% ${drink.size}%`;
+          photo.style.backgroundPosition=`${drink.x}% ${drink.y}%`;
+        }
+        card.prepend(photo);
+      }
+    }
+    new MutationObserver(renderPhotos).observe(grid,{childList:true});
+    renderPhotos();
+  }
+
   /* ============================================================
      ══════════════ N6: GLOBAL TOAST SYSTEM ══════════════
      ============================================================ */
@@ -622,6 +681,7 @@
      INIT
      ============================================================ */
   function init(){
+    if(location.pathname.endsWith('/dolphin-lounge.html'))initLoungeMenuPhotos();
     if (hasLanding() && !isIframe()){
       // ✅ Ẩn widget thông báo trên Manager.apk
       if (isManager()) hideManagerWidgets();

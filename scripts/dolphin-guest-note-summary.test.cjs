@@ -88,6 +88,31 @@ test('a Premium Lounge combo with onboard collection and a window request keeps 
  assert.equal(seated.loungeTicket.paymentMethod,'TA_PAID');
 });
 
+test('Lounge seat counts are recognized alongside per-seat prices and separate food or guide notes',()=>{
+ const {api,read}=setup();
+ const onboard='Thu 500k trên tàu, 2 slots premium lounge view đẹp (combo tặng bánh + nước)';
+ const tea='Đặt 02 chỗ ngồi trong lounge trà bánh (250k/01 suất), đã thanh toán';
+ const premium='Đặt 8 chỗ ngồi trong premium lounge (trà + bánh) (250k/01 suất), đã thanh toán';
+ for(const [note,evidence,category,pax,pay] of [
+  ['- '+onboard+'\n- Guide Hàn',onboard,'Premium Lounge',2,''],
+  [tea+'\nĐặt 01 Half grilled lobster 450k nướng mọi - đã thanh toán (without cheese)',tea,'Lounge trà bánh',2,'TA_PAID'],
+  ['1 khách dị ứng tôm, 1 khách dị ứng thịt vịt.\n'+premium+'\nChuẩn bị 01 bánh sinh nhật cho khách',premium,'Premium Lounge',8,'TA_PAID']
+ ]){
+  const booking=read(note);
+  assert.equal(booking.loungeTicket.category,category,note);
+  assert.equal(booking.loungeTicket.quantity,pax,note);
+  assert.equal(booking.loungeTicket.paymentMethod,pay,note);
+  assert.equal(booking.loungeTicket.note,evidence);
+  assert.equal(api.pending(booking,'lounge'),false);
+ }
+ const alternative=read('Đặt 3 chỗ tại Lounge trà bánh (250k/suất) - chưa thanh toán');
+ assert.equal(alternative.loungeTicket.quantity,3);
+ assert.equal(alternative.loungeTicket.paymentMethod,'TA_UNPAID');
+ const allergy=read('1 khách dị ứng tôm.\n'+premium);
+ assert.equal(api.pending(allergy,'food'),true);
+ assert.match(api.preview(allergy),/dị ứng tôm/);
+});
+
 test('collection or seat details cannot confirm a canceled, tentative, or ambiguous Lounge request',()=>{
  const {api,read}=setup();
  for(const note of [
@@ -96,7 +121,12 @@ test('collection or seat details cannot confirm a canceled, tentative, or ambigu
   'Thu 500k trên tàu, 2 slots Premium Lounge (combo tặng bánh + nước nhưng chưa xác nhận)',
   'Thu 500k trên tàu, 2 slots Premium Lounge đã thanh toán',
   'Thu 500k trên tàu, 2 slots Premium Lounge, còn lại 1 suất',
-  'Thu 500k trên tàu, Premium Lounge'
+  'Thu 500k trên tàu, Premium Lounge',
+  'Đặt 8 chỗ ngồi trong Premium Lounge (250k/01 suất) nếu còn chỗ',
+  'Hủy 8 chỗ ngồi trong Premium Lounge (250k/01 suất), đã thanh toán',
+  'Đặt 8 chỗ ngồi trong Premium Lounge (250k/01 suất); Hủy Premium Lounge',
+  'Premium Lounge (250k/01 suất), đã thanh toán',
+  'Đặt 0 chỗ ngồi trong Premium Lounge (250k/01 suất), đã thanh toán'
  ]) assert.equal(read(note).loungeTicket,null,note);
  assert.equal(api.pending(read('Thu 500k trên tàu, 2 slots Premium Louge nếu còn chỗ'),'lounge'),true);
 });

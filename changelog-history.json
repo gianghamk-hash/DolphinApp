@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.179",
+      "releaseDate": "2026-12-07T13:13:56.302Z",
+      "summary": "Show matching hot and iced drink photos in the Lounge (#320)",
+      "details": [
+        "Show matching hot and iced drink photos in the Lounge (#320)"
+      ]
+    },
+    {
       "version": "1.1.178",
       "releaseDate": "2026-12-07T10:22:29.110Z",
       "summary": "Add studio product photos to the Premium Lounge menu (#319)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #276 from gianghamk-hash/fix/special-menu-order-scope",
       "details": [
         "Merge pull request #276 from gianghamk-hash/fix/special-menu-order-scope"
-      ]
-    },
-    {
-      "version": "1.1.129",
-      "releaseDate": "2026-11-14T16:45:17.017Z",
-      "summary": "Merge pull request #275 from gianghamk-hash/feat/guest-gemini-classification",
-      "details": [
-        "Merge pull request #275 from gianghamk-hash/feat/guest-gemini-classification"
       ]
     }
   ]

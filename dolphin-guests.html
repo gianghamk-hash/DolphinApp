@@ -606,7 +606,7 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 <script src="./dolphin-guest-audit.js?v=local-v1"></script>
 <script src="./dolphin-guest-flags.js?v=offline-flags-v1"></script>
 <script src="./push-config.js"></script>
-<script src="./dolphin-guest-note-summary.js?v=offline-summary-v7"></script>
+<script src="./dolphin-guest-note-summary.js?v=offline-summary-v8"></script>
 <script src="./dolphin-guest-table-input.js?v=range-v3"></script>
 <script src="./dolphin-table-signs.js?v=a4-grouped-20261114"></script>
 </head>
@@ -1197,7 +1197,9 @@ function viewSpecial(L){
 
 function pushKey(b,i,j){return curDate+'|'+tour+'|'+b.stt+'|'+i+'|'+j}
 function pushBlock(b,i,j,x){
-  var k=pushKey(b,i,j),room=pick[k]!==undefined?pick[k]:(ROOMS.indexOf(x.num)>-1?x.num:'');
+  var rooms=x.floors?ROOMS.filter(function(r){return x.floors.includes(r[0])}):ROOMS;
+  var k=pushKey(b,i,j),room=pick[k]!==undefined?pick[k]:x.num;
+  if(!rooms.includes(room))room='';
   pick[k]=room;
   var BS=window.BunSync,ex=room&&BS&&BS.rooms[room];
   var isToday=curDate===vnToday(),ready=BS&&BS.ready,msg='',cls='';
@@ -1208,7 +1210,7 @@ function pushBlock(b,i,j,x){
     if(ex.customerName===b.name&&ex.restaurantTable===b.tbl){msg='Đã có trong app';cls='ok'}
     else{msg='P.'+room+' đang có khách: '+ex.customerName;cls='warn'}
   }else if(room)msg='P.'+room+' đang trống';
-  var opts='<option value="">— chọn phòng —</option>'+ROOMS.map(function(r){return '<option'+(r===room?' selected':'')+'>'+r+'</option>'}).join('');
+  var opts='<option value="">— chọn phòng —</option>'+rooms.map(function(r){return '<option'+(r===room?' selected':'')+'>'+r+'</option>'}).join('');
   var dis=(!ready||BS.error||!isToday||!room)?' disabled':'';
   return (x.quantityKnown===false?'<div class="msg warn">Chưa rõ số bungalow — đối chiếu ghi chú trước khi gửi.</div>':'')+'<div class="push"><select data-pk="'+esc(k)+'">'+opts+'</select>'+
     '<button class="btn" data-push="'+esc(k)+'"'+dis+'><i class="ic ic-send"></i> Gửi</button>'+(msg?'<div class="msg '+cls+'">'+esc(msg)+'</div>':'')+'</div>';

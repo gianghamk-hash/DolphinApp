@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const rules=require('../dolphin-guest-special-rules.js');
 const source=fs.readFileSync(require.resolve('../dolphin-guest-note-summary.js'),'utf8');
-const knownRooms=['401','402'];
+const knownRooms=['304','401','402'];
 
 function setup(){
  const window={DolphinGuestSpecialRules:rules};
@@ -40,6 +40,47 @@ test('room numbers and prices never become room quantities, and Show types are r
  assert.equal(read('Đặt bungalow 999').bung.length,0);
  assert.equal(read('Đặt 11 bungalow').bung.length,0);
  assert.equal(read('Đặt 0 bungalow').bung.length,0);
+});
+
+test('Bungalow bookings keep the chosen room and onboard amount with common thousands separators',()=>{
+ const {read,api}=setup();
+ for(const [amount,room] of [['2,000,000đ','401'],['2.000.000đ','304'],['2 000 000 VND','304']]){
+  const charge='Thu '+amount+' trên tàu',note=charge+', bungalow '+room;
+  const booking=read('- '+note+'\n- 1 veg meal => buffet');
+  assert.deepEqual(Array.from(booking.bung,x=>[x.num,x.n,x.s]),[[room,1,note]]);
+  assert.equal(api.pending(booking,'bungalow'),false);
+  assert.ok(api.preview(booking).includes(charge));
+ }
+ for(const note of ['Thu 2,000,000đ trên tàu, bungalow 999','Thu 2.000.000đ trên tàu, hủy bungalow 304','Thu 2.000.000đ trên tàu, bungalow 304 nếu còn phòng','Thu 2.000.000đ trên tàu, bungalow 304 đã thanh toán']){
+  assert.equal(read(note).bung.length,0,note);
+ }
+});
+
+test('a Bungalow discount is informational and cannot invalidate a real booking in a separate line',()=>{
+ const {read,api}=setup();
+ const policy='Khách hàng được giảm 10% đối với dịch vụ Bungalow,(Ưu đãi không áp dụng đối với đồ uống tại VIP , các chương trình khuyến mại/ưu đãi khác)';
+ const notes='* Áp dụng ưu đãi độc quyền cho KTOUR - Exclusive Partner Benefits\n- '+policy;
+ const booking=read(notes);
+ assert.equal(booking.bung.length,0);
+ assert.equal(api.pending(booking,'bungalow'),false);
+ assert.equal(api.pending({dietNoteRaw:notes},'bungalow'),false);
+ assert.match(api.preview(booking),/được giảm 10%/);
+ assert.equal(read(notes+'\n- Đặt Bungalow 401').bung[0].num,'401');
+ assert.equal(read(notes+'\n- Hủy Bungalow 401').bung.length,0);
+});
+
+test('a fixed Bungalow reservation can offer floors without inventing a room number',()=>{
+ const {read,api}=setup();
+ const note='Đặt 01 Bungalow  tầng 3 hoặc 4 (1,800,000VND - đã thanh toán)';
+ const booking=read('bàn view đẹp, bàn đẹp, bàn cạnh cửa sổ\n'+note);
+ assert.equal(booking.bung[0].n,1);
+ assert.equal(booking.bung[0].num,'');
+ assert.deepEqual(Array.from(booking.bung[0].floors),['3','4']);
+ assert.equal(api.pending(booking,'bungalow'),false);
+ assert.match(api.preview(booking),/Bungalow ×1 \(tầng 3 hoặc 4, đã thanh toán\)/);
+ for(const uncertain of ['Đặt 01 Bungalow tầng 3 hoặc 4 nếu còn phòng','Đặt 01 Bungalow tầng 3 hoặc 2 vé Lounge','Hủy 01 Bungalow tầng 3 hoặc 4','Đặt 01 Bungalow tầng 3 hoặc Bungalow 401']){
+  assert.equal(read(uncertain).bung.length,0,uncertain);
+ }
 });
 
 test('cancellations and dietary restrictions do not create orders or counts',()=>{

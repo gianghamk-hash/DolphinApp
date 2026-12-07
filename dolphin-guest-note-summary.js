@@ -3,6 +3,7 @@
  'use strict';
  const rules=root.DolphinGuestSpecialRules;
  const roomLabel='(?:bungalow|bgl)';
+ const bungalowDiscount=new RegExp('^khach(?: hang)? duoc giam \\d{1,3}\\s*% (?:doi voi|cho) dich vu '+roomLabel+'(?:\\s*,?\\s*\\(uu dai khong ap dung [^()]*\\))?[.!]*$');
  const teaCake='(?:tra\\s*(?:[+&]\\s*|va\\s+)?banh|tea\\s*(?:and|[+&])\\s*cake)';
  const loungeName='(?:lounge|louge)';
  const cakeAndDrink='combo tang banh\\s*(?:[+&]\\s*|va\\s+)nuoc';
@@ -50,12 +51,14 @@
   return match?match[2]+' '+match[1]:core.replace(/\b(\d{1,3})\s*[x×]\s*(?=[a-z])/,'$1 ');
  }
  const distinctStyles=new Set(['nuong moi','nuong pho mai','nuong bo toi','hap bia','luoc']);
- const currencyAmount='\\d+(?:[.,]\\d+)?\\s*(?:trieu|tr|nghin|ngan|k|vnd|d|dong|₫)(?:\\d{1,3})?';
+ const currencyAmount='(?:\\d{1,3}(?:,\\d{3})+|\\d{1,3}(?:\\.\\d{3})+|\\d{1,3}(?: \\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr|nghin|ngan|k|vnd|d|dong|₫)(?:\\d{1,3})?';
  const surcharge=new RegExp('^(?:co )?(?:phu thu(?: them)?|thu them)(?: (?:tren tau|on board))?(?:[ :]+'+currencyAmount+')?(?: (?:tren tau|on board))?$');
  const onboardCollection=new RegExp('^(?:can )?thu '+currencyAmount+' tren tau$');
  const windowSeat=/^(?:(?:request|yeu cau|xin) )?ngoi (?:canh|gan|sat) cua so$/;
- const payment=/(?:\s*[,–—-]\s*|\s+|^)(da thanh toan|chua thanh toan|thanh toan roi|prepaid|unpaid|paid)$/;
+ const paymentLabel='da thanh toan|chua thanh toan|thanh toan roi|prepaid|unpaid|paid';
+ const payment=new RegExp('(?:\\s*[,–—-]\\s*|\\s+|^)('+paymentLabel+')$');
  const price=new RegExp('\\s*\\('+currencyAmount+'(?:\\s*/\\s*(?:\\d{1,3}\\s*)?'+loungeUnit+')?\\)$');
+ const bungalowFloorChoice=new RegExp('^'+order+'(\\d{1,2})\\s*(?:phong )?'+roomLabel+' tang ([234])(?: hoac (?:tang )?([234]))?(?:\\s*\\('+currencyAmount+'(?:\\s*[-–—]\\s*(?:'+paymentLabel+'))?\\))?$');
  const cancelPrefix=/^(?:da huy|huy|cancel(?:led)?|khong (?:dat|mua|lay|can|dung|su dung|co|bao gom|an)|no)\s+/;
  const cancelSuffix=/\s+(?:da huy|huy|cancelled)$/;
  const conditional=/\b(?:hoac|hay|or|neu|if|tuy|tru khi|chua (?:chot|xac nhan|dat)|dang hoi|cho xac nhan|can xac nhan|pending|maybe|thay vi|doi sang)\b|\?/;
@@ -70,7 +73,7 @@
 
  function hints(text){
   const groups=[];
-  if(/bungalow|\bbgl\b/.test(text))groups.push('bungalow');
+  if(/bungalow|\bbgl\b/.test(text)&&!bungalowDiscount.test(text))groups.push('bungalow');
   if(loungeHint.test(text))groups.push('lounge');
   if(lobsterDeclared.test(text)||isDietRestriction(text)||meals.some(meal=>meal.hint.test(text))||
      /\b(?:pakor(?:a|e)?|pakoda|coconut welcome|welcome coconut|tra an|indian tea|dat mon|mua them)\b/.test(text))groups.push('food');
@@ -131,32 +134,41 @@
   return addOns.length===1?{...item(addOns[0].type,addOns[0].quantity||0),addOn:addOns[0]}:null;
  }
 
- function readLoungeWithDetails(evidence,parts,items){
-  const ticket=items.find(item=>item?.state==='confirmed'&&item.quantity&&groupFor(item.category)==='lounge');
-  if(!ticket)return null;
+ function readServiceWithDetails(evidence,parts,items){
+  const service=items.find(item=>item?.state==='confirmed'&&item.quantity&&groupFor(item.category)!=='food');
+  if(!service)return null;
+  const isLounge=groupFor(service.category)==='lounge';
   let collectionNote='';
   for(const [index,part] of parts.entries()){
-   if(items[index]===ticket)continue;
+   if(items[index]===service)continue;
    const text=rules.normalize(part).replace(/[.!]+$/,'');
-   if(windowSeat.test(text))continue;
+   if(isLounge&&windowSeat.test(text))continue;
    if(collectionNote||!onboardCollection.test(text))return null;
    collectionNote=part;
   }
-  const paymentMethod=servicePayment(ticket.evidence);
+  const paymentMethod=servicePayment(service.evidence);
   if(collectionNote&&paymentMethod)return null;
-  return {...ticket,evidence,collectionNote,paymentMethod};
+  return {...service,evidence,collectionNote,paymentMethod};
  }
 
  function readClause(evidence,rooms){
   const text=rules.normalize(evidence);
+  // A fixed room count can be confirmed even when only the floor is flexible.
+  const floorChoice=text.replace(/[.!]+$/,'').match(bungalowFloorChoice);
+  if(floorChoice){
+   const quantity=Number(floorChoice[1]);
+   const floors=[...new Set(floorChoice.slice(2).filter(Boolean))];
+   if(quantity<1||quantity>10||!floors.every(floor=>rooms.some(room=>room.startsWith(floor))))return [];
+   return [{category:'bungalow',state:'confirmed',quantity,room:'',floors,evidence,paymentMethod:servicePayment(text.replace(/\)[.!]*$/,''))}];
+  }
   if(conditional.test(text)||isDietRestriction(text)||/[<>]/.test(evidence))return [];
   // Separate independent services only when every part can be read on its own.
   const parts=evidence.split(/(?:\s+\+\s+|\s+(?:và|and)\s+|,\s+)(?![^()]*\))|:\s+(?=\d{1,3}\s*(?:(?:suất|suat|phần|phan|con)\s+)?(?:tôm hùm|tom hum|lobster)\b)/i).map(part=>part.trim());
   if(parts.length>1){
    const items=parts.map(part=>read(part,rooms));
    if(items.every(item=>item?.state==='confirmed'))return items;
-   const ticket=readLoungeWithDetails(evidence,parts,items);
-   if(ticket)return [ticket];
+   const service=readServiceWithDetails(evidence,parts,items);
+   if(service)return [service];
   }
   const item=read(evidence,rooms);
   return item?[item]:[];
@@ -173,6 +185,10 @@
   const longNote=note.length>2000;
   for(const clause of longNote?[note]:clauses(note)){
    const text=rules.normalize(clause);
+   if(bungalowDiscount.test(text)){
+    excerpts.push({evidence:clause,priority:0});
+    continue;
+   }
    const groups=hints(text);
    const parsed=longNote?[]:readClause(clause,rooms);
    if(!parsed.length){
@@ -238,7 +254,7 @@
    if(item.state!=='confirmed')continue;
    const {category,evidence,quantity,room}=item;
    if(category==='bungalow'){
-    booking.bung.push({s:evidence,n:quantity,num:room,quantityKnown:true});
+    booking.bung.push({s:evidence,n:quantity,num:room,quantityKnown:true,...(item.floors?{floors:item.floors}:{})});
     for(let i=0;i<quantity;i++)booking.showSlots.push({type:'BGL',num:room?Number(room):null,note:evidence});
    }else if(category==='lounge'||category==='premium-lounge'){
     booking.loungeTicket={note:evidence,quantity:quantity||null,category:category==='premium-lounge'?'Premium Lounge':'Lounge trà bánh',paymentMethod:item.paymentMethod??servicePayment(evidence)};
@@ -251,7 +267,7 @@
 
  function pending(booking,group){
   if(booking.noteClassification)return booking.noteClassification.reviewGroups.has(group);
-  return hints(rules.normalize(booking.dietNoteRaw)).includes(group);
+  return clauses(booking.dietNoteRaw||'').some(clause=>hints(rules.normalize(clause)).includes(group));
  }
 
  function preview(booking,{foodOnly=false}={}){
@@ -273,7 +289,7 @@
      for(const item of entries){
       const payment=item.paymentMethod??servicePayment(item.evidence);
       const status=item.collectionNote||(payment==='FOC'?(group==='lounge'?'vé tặng':'phòng tặng'):payments[payment]);
-      const details=[status,group==='lounge'&&!item.quantity?'chưa ghi số suất':''].filter(Boolean);
+      const details=[item.floors?'tầng '+item.floors.join(' hoặc '):'',status,group==='lounge'&&!item.quantity?'chưa ghi số suất':''].filter(Boolean);
       parts.push(describe(item)+(details.length?' ('+details.join(', ')+')':''));
      }
     }else if(entries.length){

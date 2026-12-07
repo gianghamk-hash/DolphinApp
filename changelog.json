@@ -1,18 +1,18 @@
 {
-  "version": "1.1.176",
-  "previousVersion": "1.1.175",
-  "commit": "dd65b6b",
-  "previousCommit": "6297b27",
-  "buildDate": "2026-12-07T09:49:16.639Z",
-  "summary": "Recognize Lounge seat and per-seat payment notes offline (#317)",
+  "version": "1.1.177",
+  "previousVersion": "1.1.176",
+  "commit": "65a7c34",
+  "previousCommit": "dd65b6b",
+  "buildDate": "2026-12-07T10:03:38.853Z",
+  "summary": "Recognize Bungalow room and collection notes offline (#318)",
   "changes": {
-    "totalCommits": 398,
+    "totalCommits": 399,
     "filesChanged": 5,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Recognize Lounge seat and per-seat payment notes offline (#317)"
+    "Recognize Bungalow room and collection notes offline (#318)"
   ],
   "fileChanges": [
     {

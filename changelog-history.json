@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.176",
+      "releaseDate": "2026-12-07T09:49:16.639Z",
+      "summary": "Recognize Lounge seat and per-seat payment notes offline (#317)",
+      "details": [
+        "Recognize Lounge seat and per-seat payment notes offline (#317)"
+      ]
+    },
+    {
       "version": "1.1.175",
       "releaseDate": "2026-12-06T04:52:05.244Z",
       "summary": "Keep PWA outlet controls inside the iPhone safe area (#316)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #273 from gianghamk-hash/feat/guest-ai-note-summary",
       "details": [
         "Merge pull request #273 from gianghamk-hash/feat/guest-ai-note-summary"
-      ]
-    },
-    {
-      "version": "1.1.126",
-      "releaseDate": "2026-11-14T14:04:14.353Z",
-      "summary": "Merge pull request #272 from gianghamk-hash/feat/guest-conflict-popup-notes",
-      "details": [
-        "Merge pull request #272 from gianghamk-hash/feat/guest-conflict-popup-notes"
       ]
     }
   ]

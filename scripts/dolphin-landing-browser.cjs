@@ -129,6 +129,8 @@ const firebaseModules={
   const dialog=lounge.locator('#modal-hot-cold');
   const picture=(temperature)=>dialog.locator(`button:has(#lbl-btn-${temperature}) .lounge-temperature-photo`);
   const fileFor=photo=>photo.evaluate(el=>new URL(getComputedStyle(el).backgroundImage.slice(5,-2)).pathname.split('/').at(-1));
+  const positionFor=photo=>photo.evaluate(el=>getComputedStyle(el).backgroundPosition);
+  let americanoHotPosition;
   for(const [group,ids] of [['coffee',[1,2,3,7,8]],['tea',[13,14,15,16,17,18,19]]]){
    await menu.evaluate((_,group)=>window.changeCategory('cat-'+group),group);
    for(const id of ids){
@@ -136,6 +138,11 @@ const firebaseModules={
     assert.equal(await dialog.evaluate(el=>el.classList.contains('hidden')),false);
     assert.equal(await fileFor(picture('hot')),group+'-hot-v1.webp');
     assert.equal(await fileFor(picture('cold')),group+'-iced-v1.webp');
+    if(id===1)americanoHotPosition=await positionFor(picture('hot'));
+    if(id===7){
+     assert.equal(await positionFor(picture('hot')),americanoHotPosition);
+     assert.equal(await positionFor(picture('cold')),'100% 50%');
+    }
     await dialog.evaluate(el=>el.classList.add('hidden'));
    }
   }

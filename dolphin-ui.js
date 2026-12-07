@@ -73,6 +73,8 @@
         drinks.get(key)[temperature]={url,size:side*100,x:100*(cell%side)/(side-1),y:100*Math.floor(cell/side)/(side-1)};
       });
     }
+    // Hot Vietnamese coffee uses the same white cup photo as hot Americano.
+    drinks.get('l-m-7').HOT=drinks.get('l-m-1').HOT;
     const pastries=new Map([['card-l-m-22','green-tea-cake'],['card-l-m-23','blueberry-cake']]);
 
     const styles=document.createElement('style');

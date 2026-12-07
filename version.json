@@ -1,7 +1,7 @@
 {
-  "version": "1.1.175",
-  "buildDate": "2026-12-06T04:52:05.244Z",
-  "commit": "6297b27",
-  "notes": "Keep PWA outlet controls inside the iPhone safe area (#316)",
+  "version": "1.1.176",
+  "buildDate": "2026-12-07T09:49:16.639Z",
+  "commit": "dd65b6b",
+  "notes": "Recognize Lounge seat and per-seat payment notes offline (#317)",
   "forceUpdate": false
 }

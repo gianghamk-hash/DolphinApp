@@ -1,5 +1,5 @@
 {
-  "version": "1.1.175",
-  "releaseDate": "2026-12-06",
-  "notes": "Keep PWA outlet controls inside the iPhone safe area (#316)"
+  "version": "1.1.176",
+  "releaseDate": "2026-12-07",
+  "notes": "Recognize Lounge seat and per-seat payment notes offline (#317)"
 }

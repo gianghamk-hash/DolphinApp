@@ -1,34 +1,34 @@
 {
-  "version": "1.1.175",
-  "previousVersion": "1.1.174",
-  "commit": "6297b27",
-  "previousCommit": "4563483",
-  "buildDate": "2026-12-06T04:52:05.244Z",
-  "summary": "Keep PWA outlet controls inside the iPhone safe area (#316)",
+  "version": "1.1.176",
+  "previousVersion": "1.1.175",
+  "commit": "dd65b6b",
+  "previousCommit": "6297b27",
+  "buildDate": "2026-12-07T09:49:16.639Z",
+  "summary": "Recognize Lounge seat and per-seat payment notes offline (#317)",
   "changes": {
-    "totalCommits": 397,
+    "totalCommits": 398,
     "filesChanged": 5,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Keep PWA outlet controls inside the iPhone safe area (#316)"
+    "Recognize Lounge seat and per-seat payment notes offline (#317)"
   ],
   "fileChanges": [
     {
-      "file": "dolphin-ui.js",
+      "file": "dolphin-guest-note-summary.js",
       "type": "update"
     },
     {
-      "file": "index.html",
+      "file": "dolphin-guests.html",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-landing-browser.cjs",
+      "file": "scripts/dolphin-guest-entry-browser.cjs",
       "type": "update"
     },
     {
-      "file": "scripts/landing-level-podium.test.cjs",
+      "file": "scripts/dolphin-guest-note-summary.test.cjs",
       "type": "update"
     },
     {

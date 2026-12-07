@@ -121,15 +121,45 @@ const firebaseModules={
     const image=new Image();image.src=url;await image.decode();return [new URL(url).pathname.split('/').at(-1),image.naturalWidth];
    }));
   });
-  assert.deepEqual(assets.map(([name])=>name).sort(),['blueberry-cake-v1.webp','coffee-v1.webp','green-tea-cake-v1.webp','juice-v1.webp','tea-v1.webp']);
+  assert.deepEqual(assets.map(([name])=>name).sort(),['blueberry-cake-v1.webp','coffee-hot-v1.webp','coffee-iced-v1.webp','green-tea-cake-v1.webp','juice-v2.webp','tea-hot-v1.webp']);
   assert(assets.every(([,width])=>width>=480));
   await menu.evaluate(()=>window.changeCategory('cat-pastry'));
   assert.equal(await menu.locator('.lounge-menu-pastry').count(),2);
   assert.equal(await menu.locator('.lounge-menu-drink').count(),0);
+  const dialog=lounge.locator('#modal-hot-cold');
+  const picture=(temperature)=>dialog.locator(`button:has(#lbl-btn-${temperature}) .lounge-temperature-photo`);
+  const fileFor=photo=>photo.evaluate(el=>new URL(getComputedStyle(el).backgroundImage.slice(5,-2)).pathname.split('/').at(-1));
+  for(const [group,ids] of [['coffee',[1,2,3,7,8]],['tea',[13,14,15,16,17,18,19]]]){
+   await menu.evaluate((_,group)=>window.changeCategory('cat-'+group),group);
+   for(const id of ids){
+    await menu.locator('#card-l-m-'+id).evaluate((_,id)=>window.handleMenuClick('l-m-'+id,1),id);
+    assert.equal(await dialog.evaluate(el=>el.classList.contains('hidden')),false);
+    assert.equal(await fileFor(picture('hot')),group+'-hot-v1.webp');
+    assert.equal(await fileFor(picture('cold')),group+'-iced-v1.webp');
+    await dialog.evaluate(el=>el.classList.add('hidden'));
+   }
+  }
+  await menu.evaluate(()=>window.changeCategory('cat-tea'));
+  await menu.locator('#card-l-m-14').evaluate(()=>window.handleMenuClick('l-m-14',1));
+  await picture('cold').evaluate(async el=>{
+   const image=new Image();image.src=getComputedStyle(el).backgroundImage.slice(5,-2);
+   await image.decode();
+  });
+  await dialog.evaluate(()=>window.confirmHotColdSelection('COLD'));
+  assert.equal(await menu.evaluate(()=>window.state.cart['l-m-14_COLD']),1);
+  assert.equal(await fileFor(menu.locator('#card-l-m-14 .lounge-menu-drink')),'tea-iced-v1.webp');
+  await menu.locator('#card-l-m-14').evaluate(()=>window.handleMenuClick('l-m-14',1));
+  await dialog.evaluate(()=>window.confirmHotColdSelection('HOT'));
+  assert.equal(await menu.evaluate(()=>window.state.cart['l-m-14_HOT']),1);
+  const jasmine=menu.locator('#card-l-m-14 .lounge-menu-split .lounge-menu-drink');
+  assert.equal(await jasmine.count(),2);
+  assert.equal(await fileFor(jasmine.nth(0)),'tea-hot-v1.webp');
+  assert.equal(await fileFor(jasmine.nth(1)),'tea-iced-v1.webp');
+  await menu.evaluate(()=>window.clearCart());
   await menu.evaluate(()=>window.changeCategory('cat-coffee'));
   await menu.locator('#card-l-m-24').evaluate(()=>window.handleMenuClick('l-m-24',1));
   assert.equal(await menu.evaluate(()=>window.state.cart['l-m-24']),1);
-  console.log('PASS Lounge: menu images decode, match the available products and preserve product selection.');
+  console.log('PASS Lounge: menu images decode and follow all 12 temperature options and the cart.');
 
   const home=page.locator('#btn-home');
   const box=await home.boundingBox();

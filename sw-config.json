@@ -1,5 +1,5 @@
 {
-  "version": "1.1.182",
+  "version": "1.1.183",
   "releaseDate": "2026-12-08",
-  "notes": "Restore guest booking sends for Lounge and Bungalow notes (#323)"
+  "notes": "Show Level Top 3, alert for overdue support, and rename Coldbrew (#324)"
 }

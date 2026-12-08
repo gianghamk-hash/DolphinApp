@@ -1,7 +1,7 @@
 {
-  "version": "1.1.182",
-  "buildDate": "2026-12-08T01:03:45.009Z",
-  "commit": "8f92026",
-  "notes": "Restore guest booking sends for Lounge and Bungalow notes (#323)",
+  "version": "1.1.183",
+  "buildDate": "2026-12-08T01:36:01.653Z",
+  "commit": "56fb3d7",
+  "notes": "Show Level Top 3, alert for overdue support, and rename Coldbrew (#324)",
   "forceUpdate": false
 }

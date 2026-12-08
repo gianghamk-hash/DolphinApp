@@ -1,34 +1,90 @@
 {
-  "version": "1.1.182",
-  "previousVersion": "1.1.181",
-  "commit": "8f92026",
-  "previousCommit": "d6cbce6",
-  "buildDate": "2026-12-08T01:03:45.009Z",
-  "summary": "Restore guest booking sends for Lounge and Bungalow notes (#323)",
+  "version": "1.1.183",
+  "previousVersion": "1.1.182",
+  "commit": "56fb3d7",
+  "previousCommit": "8f92026",
+  "buildDate": "2026-12-08T01:36:01.653Z",
+  "summary": "Show Level Top 3, alert for overdue support, and rename Coldbrew (#324)",
   "changes": {
-    "totalCommits": 404,
-    "filesChanged": 5,
+    "totalCommits": 405,
+    "filesChanged": 19,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Restore guest booking sends for Lounge and Bungalow notes (#323)"
+    "Show Level Top 3, alert for overdue support, and rename Coldbrew (#324)"
   ],
   "fileChanges": [
     {
-      "file": "dolphin-guest-note-summary.js",
+      "file": "dolphin-alerts.js",
       "type": "update"
     },
     {
-      "file": "dolphin-guests.html",
+      "file": "dolphin-lounge-menu-photos.js",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-guest-entry-browser.cjs",
+      "file": "dolphin-lounge.html",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-guest-note-summary.test.cjs",
+      "file": "dolphin-ui.js",
+      "type": "update"
+    },
+    {
+      "file": "index.html",
+      "type": "update"
+    },
+    {
+      "file": "rank-rewards.test.js",
+      "type": "update"
+    },
+    {
+      "file": "ranking/index.html",
+      "type": "update"
+    },
+    {
+      "file": "ranking/ranking-theme.test.js",
+      "type": "update"
+    },
+    {
+      "file": "ranking/staff-prestige-ranking.js",
+      "type": "update"
+    },
+    {
+      "file": "ranking/work-points.test.js",
+      "type": "update"
+    },
+    {
+      "file": "royal-leaders.js",
+      "type": "update"
+    },
+    {
+      "file": "scripts/avatar-sync-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/crew-cosmetics.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-landing-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/landing-level-podium-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/landing-level-podium.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/order-alerts-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/order-alerts.test.cjs",
       "type": "update"
     },
     {

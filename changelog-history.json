@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.182",
+      "releaseDate": "2026-12-08T01:03:45.009Z",
+      "summary": "Restore guest booking sends for Lounge and Bungalow notes (#323)",
+      "details": [
+        "Restore guest booking sends for Lounge and Bungalow notes (#323)"
+      ]
+    },
+    {
       "version": "1.1.181",
       "releaseDate": "2026-12-08T00:15:55.631Z",
       "summary": "Use the Latte photos for Cappuccino (#322)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #279 from gianghamk-hash/fix/saudi-and-area-nationality-flags",
       "details": [
         "Merge pull request #279 from gianghamk-hash/fix/saudi-and-area-nationality-flags"
-      ]
-    },
-    {
-      "version": "1.1.132",
-      "releaseDate": "2026-11-15T02:03:04.040Z",
-      "summary": "Merge pull request #278 from gianghamk-hash/feat/guest-nationality-flags",
-      "details": [
-        "Merge pull request #278 from gianghamk-hash/feat/guest-nationality-flags"
       ]
     }
   ]

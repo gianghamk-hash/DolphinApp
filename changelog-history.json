@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.181",
+      "releaseDate": "2026-12-08T00:15:55.631Z",
+      "summary": "Use the Latte photos for Cappuccino (#322)",
+      "details": [
+        "Use the Latte photos for Cappuccino (#322)"
+      ]
+    },
+    {
       "version": "1.1.180",
       "releaseDate": "2026-12-07T13:29:01.787Z",
       "summary": "Reuse the hot Americano photo for Vietnamese coffee (#321)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #278 from gianghamk-hash/feat/guest-nationality-flags",
       "details": [
         "Merge pull request #278 from gianghamk-hash/feat/guest-nationality-flags"
-      ]
-    },
-    {
-      "version": "1.1.131",
-      "releaseDate": "2026-11-15T00:50:16.367Z",
-      "summary": "Merge pull request #277 from gianghamk-hash/fix/guest-focused-service-summaries",
-      "details": [
-        "Merge pull request #277 from gianghamk-hash/fix/guest-focused-service-summaries"
       ]
     }
   ]

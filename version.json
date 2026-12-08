@@ -1,7 +1,7 @@
 {
-  "version": "1.1.181",
-  "buildDate": "2026-12-08T00:15:55.631Z",
-  "commit": "d6cbce6",
-  "notes": "Use the Latte photos for Cappuccino (#322)",
+  "version": "1.1.182",
+  "buildDate": "2026-12-08T01:03:45.009Z",
+  "commit": "8f92026",
+  "notes": "Restore guest booking sends for Lounge and Bungalow notes (#323)",
   "forceUpdate": false
 }

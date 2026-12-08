@@ -1,26 +1,38 @@
 {
-  "version": "1.1.181",
-  "previousVersion": "1.1.180",
-  "commit": "d6cbce6",
-  "previousCommit": "709cd20",
-  "buildDate": "2026-12-08T00:15:55.631Z",
-  "summary": "Use the Latte photos for Cappuccino (#322)",
+  "version": "1.1.182",
+  "previousVersion": "1.1.181",
+  "commit": "8f92026",
+  "previousCommit": "d6cbce6",
+  "buildDate": "2026-12-08T01:03:45.009Z",
+  "summary": "Restore guest booking sends for Lounge and Bungalow notes (#323)",
   "changes": {
-    "totalCommits": 403,
-    "filesChanged": 2,
+    "totalCommits": 404,
+    "filesChanged": 5,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Use the Latte photos for Cappuccino (#322)"
+    "Restore guest booking sends for Lounge and Bungalow notes (#323)"
   ],
   "fileChanges": [
     {
-      "file": "dolphin-ui.js",
+      "file": "dolphin-guest-note-summary.js",
       "type": "update"
     },
     {
-      "file": "scripts/dolphin-landing-browser.cjs",
+      "file": "dolphin-guests.html",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-entry-browser.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/dolphin-guest-note-summary.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "service-worker.js",
       "type": "update"
     }
   ]

@@ -606,7 +606,7 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
 <script src="./dolphin-guest-audit.js?v=local-v1"></script>
 <script src="./dolphin-guest-flags.js?v=offline-flags-v1"></script>
 <script src="./push-config.js"></script>
-<script src="./dolphin-guest-note-summary.js?v=offline-summary-v8"></script>
+<script src="./dolphin-guest-note-summary.js?v=offline-summary-v9"></script>
 <script src="./dolphin-guest-table-input.js?v=range-v3"></script>
 <script src="./dolphin-table-signs.js?v=a4-grouped-20261114"></script>
 </head>
@@ -679,6 +679,7 @@ button:focus-visible,.btn:focus-visible,.tab:focus-visible{outline:2px solid rgb
     <div class="pkf"><label>Khách / Mã BKK</label><div id="lgBooking" class="hint"></div></div>
     <div class="pkf"><label>Ghi chú từ RESA</label><div id="lgSourceNote" class="slot-note" style="white-space:pre-wrap;max-height:110px;overflow:auto"></div></div>
     <div class="pkf"><label>Bàn Premium Lounge <span class="req">*</span></label><select id="lgTable"></select><div id="lgOccupied" class="hint warn" style="display:none"></div></div>
+    <div class="pkf" id="lgTypeWrap" hidden><label>Loại vé <span class="req">*</span></label><select id="lgType"><option value="">-- Chọn loại vé --</option><option>Premium Lounge</option><option>Lounge trà bánh</option></select></div>
     <div class="pkf"><label>Số khách sử dụng Lounge <span class="req">*</span></label><input id="lgPax" type="number" min="1" max="999" inputmode="numeric"></div>
     <div class="pkf"><label>Thanh toán <span class="req">*</span></label><select id="lgPayment"><option value="">-- Chọn --</option><option value="TA_PAID">TA đã thanh toán</option><option value="TA_UNPAID">TA chưa thanh toán</option><option value="TM">Tiền mặt</option><option value="CK">Chuyển khoản</option><option value="VISA">VISA</option><option value="FOC">FOC / Tặng</option></select></div>
     <div class="pkf"><label>Nhân viên gửi <span class="req">*</span></label><input id="lgStaff" placeholder="Họ tên nhân viên"></div>
@@ -891,15 +892,24 @@ function currentLoungeAssignment(b){
 // Show service mentions that require staff confirmation.
 function serviceReview(L,group){
  var api=window.DolphinGuestNoteSummary;
- var rows=api&&api.pending?L.filter(function(b){return api.pending(b,group)}):[];
+ var rows=api&&api.pending?L.filter(function(b){
+  if(!api.pending(b,group))return false;
+  if(group!=='lounge'||loungeFilter==='all')return true;
+  return !!currentLoungeAssignment(b)===(loungeFilter==='sent');
+ }):[];
  if(!rows.length)return '';
  var label={bungalow:'Bungalow chưa xác nhận phòng',lounge:'Lounge chưa xác nhận vé',food:'Ghi chú F&B chưa phân loại'}[group];
  return '<section class="service-review" aria-label="'+label+'"><h3>⚠ '+label+' ('+rows.length+')</h3>'+
- '<div class="grid">'+rows.map(function(b){return card(b,group==='food')}).join('')+'</div></section>';
+ '<div class="grid">'+rows.map(function(b){
+  var html=card(b,group==='food');
+  if(group==='food'||!api.reviewCandidate?.(b,group))return html;
+  if(group==='lounge')return loungeSendCard(b,html);
+  return html.replace(/<\/div>$/,function(){return pushBlock(b,-1,0,{num:''})+'</div>'});
+ }).join('')+'</div></section>';
 }
 function loungeView(L){
   var all=L.filter(function(b){return !!b.loungeTicket;});
-  var done=all.filter(function(b){return !!currentLoungeAssignment(b);});
+  var done=L.filter(function(b){return !!currentLoungeAssignment(b);});
   var selected=all.filter(function(b){var has=!!currentLoungeAssignment(b);return loungeFilter==='all'||(loungeFilter==='sent'?has:!has);});
   var h='<div class="stats">'+statBox('🎟️',all.length,'BKK có vé Lounge')+
     statBox('👥',all.reduce(function(n,b){return n+(b.loungeTicket.quantity||0)},0),'suất ghi rõ')+
@@ -907,39 +917,45 @@ function loungeView(L){
   h+='<div class="sub-row" style="display:flex;gap:8px;margin:12px 0"><button class="sub-chip'+(loungeFilter==='all'?' on':'')+'" data-lgfilter="all">Tất cả</button>'+
     '<button class="sub-chip'+(loungeFilter==='unsent'?' on':'')+'" data-lgfilter="unsent">Chưa gửi</button>'+
     '<button class="sub-chip'+(loungeFilter==='sent'?' on':'')+'" data-lgfilter="sent">Đã gửi</button></div>';
-  h+=serviceReview(L,'lounge');
-  if(!selected.length)return h+'<div class="empty">Không có booking Lounge trong bộ lọc này.</div>';
-  h+='<div class="grid">';
-  selected.forEach(function(b){
-    var assigned=currentLoungeAssignment(b);
-    var note=b.loungeTicket.note;
-    var status=assigned?'Đã gửi: '+assigned:(curDate!==vnToday()?'Chỉ gửi ngày hôm nay':'Chưa gửi');
-    h+=card(b).replace(/<\/div>$/,'<div class="slot-note" style="white-space:pre-wrap">'+esc(note)+'</div>'+
+  var review=serviceReview(L,'lounge');
+  h+=review;
+  if(!selected.length)return review?h:h+'<div class="empty">Không có booking Lounge trong bộ lọc này.</div>';
+  return h+'<div class="grid">'+selected.map(function(b){return loungeSendCard(b,card(b))}).join('')+'</div>';
+}
+function loungeSendCard(b,html){
+  var assigned=currentLoungeAssignment(b);
+  var ticket=b.loungeTicket;
+  var status=assigned?'Đã gửi: '+assigned:(curDate!==vnToday()?'Chỉ gửi ngày hôm nay':'Chưa gửi');
+  return html.replace(/<\/div>$/,function(){
+    return (ticket?'<div class="slot-note" style="white-space:pre-wrap">'+esc(ticket.note)+'</div>':'')+
       '<div class="push"><button class="btn" data-lounge-send="'+esc(b.stt)+'"'+(curDate!==vnToday()?' disabled':'')+'>'+
-      '<i class="ic ic-send"></i> '+(assigned?'Xem / gửi thêm':'Gửi Premium Lounge')+'</button>'+
-      '<div class="msg '+(assigned?'ok':'')+'">'+esc(status)+'</div></div></div>');
+      '<i class="ic ic-send"></i> '+(assigned?'Xem / gửi thêm':ticket?'Gửi Premium Lounge':'Đối chiếu và gửi Lounge')+'</button>'+
+      '<div class="msg '+(assigned?'ok':'')+'">'+esc(status)+'</div></div></div>';
   });
-  return h+'</div>';
 }
 function updateLoungeWarning(){
-  var sync=window.LoungeSync,table=$('lgTable').value,d=sync&&sync.rooms&&sync.rooms[table],b=loungeCtx;
+  var sync=window.LoungeSync,table=$('lgTable').value,d=sync&&sync.rooms&&sync.rooms[table],b=loungeCtx?.booking;
   var text=d&&d.customerName?'Bàn '+table+' đang có: '+d.customerName+'. Chỉ gửi nếu đúng booking hiện tại.':'Bàn hiện chưa có khách.';
   $('lgOccupied').textContent=text;$('lgOccupied').style.display='block';
   $('lgConfirm').disabled=!!(d&&d.customerName&&b&&!(d.sheetCode===b.code&&d.sheetDate===curDate));
 }
 function openLoungeSend(stt){
   var b=B.find(function(x){return x.stt===stt});
-  if(!b||!b.loungeTicket)return;
+  if(!b||usingLastSheet)return;
+  var ticket=b.loungeTicket,reviewNote=ticket?'':window.DolphinGuestNoteSummary?.reviewCandidate?.(b,'lounge');
+  if(!ticket&&!reviewNote)return;
   if(curDate!==vnToday()){toast('Chỉ gửi Lounge cho ngày hôm nay');return;}
   var sync=window.LoungeSync;if(!sync||!sync.ready||sync.error){toast('Lỗi: chưa kết nối Premium Lounge');return;}
-  loungeCtx=b;
+  loungeCtx={booking:b,ticket:ticket,note:ticket?.note||reviewNote};
   $('lgBooking').textContent=(b.code||'')+' · '+(b.name||'')+' · '+b.pax+' khách · Bàn NH '+window.DolphinGuestTableInput.display(b.tbl);
-  $('lgSourceNote').textContent=b.loungeTicket.note;
+  $('lgSourceNote').textContent=loungeCtx.note;
+  $('lgTypeWrap').hidden=!!ticket;
+  $('lgType').value='';
   var current=currentLoungeAssignment(b);
   $('lgTable').innerHTML='<option value="">-- Chọn bàn Lounge --</option>'+Array.from({length:20},function(_,i){var v=loungeTableName(i+1);return '<option value="'+v+'">'+v+'</option>';}).join('');
   $('lgTable').value=current||'';
-  $('lgPax').value=b.loungeTicket.quantity||'';
-  $('lgPayment').value=b.loungeTicket.paymentMethod||'';
+  $('lgPax').value=ticket?.quantity||'';
+  $('lgPayment').value=ticket?.paymentMethod||'';
   $('lgStaff').value=localStorage.getItem('dolphinStaffName')||'';
   $('lgNote').value='';
   $('loungePushDlg').style.display='flex';updateLoungeWarning();
@@ -947,11 +963,14 @@ function openLoungeSend(stt){
 function closeLoungeSend(){if(loungeBusy)return;$('loungePushDlg').style.display='none';loungeCtx=null;}
 async function submitLoungeSend(){
   if(usingLastSheet){toast('Cần tải dữ liệu mới trước khi gửi');return;}
-  var b=loungeCtx,sync=window.LoungeSync;if(!b||loungeBusy||!sync||!sync.ready)return;
+  var b=loungeCtx?.booking,sync=window.LoungeSync;if(!b||loungeBusy||!sync||!sync.ready)return;
+  if(curDate!==vnToday()){toast('Chỉ gửi Lounge cho ngày hôm nay');closeLoungeSend();return;}
   if(!B.some(function(current){return sameBookingSource(b,current)})){toast('Booking đã thay đổi, hãy mở lại');closeLoungeSend();return;}
   var table=$('lgTable').value,pax=Number($('lgPax').value),payment=$('lgPayment').value;
   var staff=$('lgStaff').value.trim(),note=$('lgNote').value.trim();
+  var category=loungeCtx.ticket?.category||$('lgType').value;
   if(!table){toast('Chọn bàn Premium Lounge');return;}
+  if(!category){toast('Chọn loại vé Lounge');return;}
   if(!Number.isInteger(pax)||pax<1||pax>999){toast('Nhập đúng số khách Lounge');return;}
   if(!payment){toast('Chọn phương thức thanh toán');return;}
   if(!staff){toast('Nhập tên nhân viên gửi');return;}
@@ -961,10 +980,10 @@ async function submitLoungeSend(){
     toast('Booking đã gửi đến '+currentLoungeAssignment(b)+'. Vui lòng xử lý tại Lounge để tránh trùng');return;
   }
   var data={customerName:b.name,pax:pax,restaurantTable:b.tbl||'',paymentMethod:payment,
-    focReason:payment==='FOC'?(note||b.loungeTicket.note):'',
+    focReason:payment==='FOC'?(note||loungeCtx.note):'',
     openedByStaff:existing&&existing.openedByStaff||staff,updatedBy:staff,updatedAt:Date.now(),
-    source:'google-sheet',sheetCode:b.code,sheetDate:curDate,sheetNote:b.loungeTicket.note,
-    loungeTicketType:b.loungeTicket.category,loungeTicketCount:pax};
+    source:'google-sheet',sheetCode:b.code,sheetDate:curDate,sheetNote:loungeCtx.note,
+    loungeTicketType:category,loungeTicketCount:pax};
   loungeBusy=true;$('lgConfirm').disabled=true;
   try{await sync.push(table,data);toast('Đã gửi '+b.code+' đến '+table);
     $('loungePushDlg').style.display='none';loungeCtx=null;render();
@@ -1212,8 +1231,9 @@ function pushBlock(b,i,j,x){
   }else if(room)msg='P.'+room+' đang trống';
   var opts='<option value="">— chọn phòng —</option>'+rooms.map(function(r){return '<option'+(r===room?' selected':'')+'>'+r+'</option>'}).join('');
   var dis=(!ready||BS.error||!isToday||!room)?' disabled':'';
-  return (x.quantityKnown===false?'<div class="msg warn">Chưa rõ số bungalow — đối chiếu ghi chú trước khi gửi.</div>':'')+'<div class="push"><select data-pk="'+esc(k)+'">'+opts+'</select>'+
-    '<button class="btn" data-push="'+esc(k)+'"'+dis+'><i class="ic ic-send"></i> Gửi</button>'+(msg?'<div class="msg '+cls+'">'+esc(msg)+'</div>':'')+'</div>';
+  return (x.quantityKnown===false?'<div class="msg warn">Chưa rõ số bungalow — đối chiếu ghi chú trước khi gửi.</div>':'')+
+    '<div class="push"><select aria-label="Chọn phòng Bungalow" data-pk="'+esc(k)+'">'+opts+'</select>'+
+    '<button class="btn" data-push="'+esc(k)+'"'+dis+'><i class="ic ic-send"></i> '+(i===-1?'Đối chiếu và gửi Bungalow':'Gửi')+'</button>'+(msg?'<div class="msg '+cls+'">'+esc(msg)+'</div>':'')+'</div>';
 }
 function viewBung(L){
   var S=L.filter(function(b){return b.bung.length});
@@ -1424,7 +1444,7 @@ function doPush(k){
   var isShow = (m[1] === 'dn');
   var slotIdx = parseInt(m[3], 10) || 0;
   var sync = isShow ? window.ShowSync : window.BunSync;
-  if (pushing || !b || !room || !sync || !sync.ready) return;
+  if (pushing || usingLastSheet || !b || !room || !sync || !sync.ready) return;
   if (curDate !== vnToday()){ toast('Chỉ gửi được cho ngày hôm nay'); return; }
 
   var roomKey = isShow ? showKey(room) : room;
@@ -1439,10 +1459,12 @@ function doPush(k){
   var slot = null;
   if (isShow && b.showSlots && b.showSlots[slotIdx]) slot = b.showSlots[slotIdx];
 
-  var serviceNote=isShow?slot?.note:b.bung[slotIdx]?.s;
+  var review=!isShow&&slotIdx===-1;
+  var serviceNote=isShow?slot?.note:review?window.DolphinGuestNoteSummary?.reviewCandidate?.(b,'bungalow'):b.bung[slotIdx]?.s;
+  if(review&&(!serviceNote||!ROOMS.includes(room)))return;
   pushCtx = { b: b, room: room, before: before, isShow: isShow, slotIdx: slotIdx, slot: slot, serviceNote: serviceNote||'' };
 
-  var title = 'Gửi vào Bungalow';
+  var title = review?'Đối chiếu và gửi Bungalow':'Gửi vào Bungalow';
   if (isShow){
     if (slot) title = 'Gửi vào ' + slotBadgeText(slot);
     else title = 'Gửi vào Bàn Show';
@@ -1505,6 +1527,7 @@ window.togglePkFocReason = function(){
 function submitPush(){
   if(usingLastSheet){toast('Cần tải dữ liệu mới trước khi gửi');return;}
   if (!pushCtx || pushing) return;
+  if(curDate!==vnToday()){toast('Chỉ gửi được cho ngày hôm nay');closePushDlg();return;}
   if(!B.some(function(current){return sameBookingSource(pushCtx.b,current)})){toast('Booking đã thay đổi, hãy mở lại');closePushDlg();return;}
   var pm = ($('pkPayment').value || '').trim();
   var fr = ($('pkFocReason').value || '').trim();

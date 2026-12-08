@@ -75,6 +75,8 @@
     }
     // Hot Vietnamese coffee uses the same white cup photo as hot Americano.
     drinks.get('l-m-7').HOT=drinks.get('l-m-1').HOT;
+    // Cappuccino uses the Latte photo for each temperature.
+    drinks.set('l-m-2',drinks.get('l-m-3'));
     const pastries=new Map([['card-l-m-22','green-tea-cake'],['card-l-m-23','blueberry-cake']]);
 
     const styles=document.createElement('style');

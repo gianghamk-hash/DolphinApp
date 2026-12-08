@@ -14,8 +14,9 @@ const directoryProfiles=[
 ];
 let rankingRequests=0;
 const fixtureBoard={publicationDay:'2026-12-04',
- leaderboard:[champion,{...champion,employeeId:'DOL-0100',name:'Second place',xp:100000}],champion,
- revenue:[{...directoryProfiles[0],rev:250000}],work:[{...directoryProfiles[1],points:1}]};
+ leaderboard:[{...directoryProfiles[1],level:58,xp:99999999},champion,
+  {...directoryProfiles[0],level:59,xp:1250000},{...champion,employeeId:'DOL-0100',name:'Fourth place',level:58,xp:100000}],
+ champion,revenue:[{name:'Legacy revenue winner',rev:250000}],work:[{name:'Legacy work winner',points:1}]};
 const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<script>window.fixtureBoard='+JSON.stringify(fixtureBoard)+';'+
  'window.DolphinPrestige={getBoard:()=>window.fixtureBoard};'+
@@ -77,9 +78,10 @@ const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><me
   assert.match(state.bannerGlow,/gradient/,'equipped banner still appears as a subtle translucent light accent');
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.locator('#dolphin-royal-leaders article').count(),3);
-  await page.waitForFunction(()=>document.getElementById('drl-revenue-name')?.textContent==='Chiến' &&
-    document.getElementById('drl-work-name')?.textContent==='Louis Đặng'&&!document.querySelector('#landing iframe'));
+  await page.waitForFunction(()=>document.getElementById('drl-level-2-name')?.textContent==='Chiến' &&
+    document.getElementById('drl-level-3-name')?.textContent==='Louis Đặng'&&!document.querySelector('#landing iframe'));
   assert.equal(rankingRequests,0,'Landing has no ranking iframe or ranking page fetch');
+  assert.doesNotMatch(await page.locator('#dolphin-royal-leaders').textContent(),/Legacy|Fourth place/);
   await page.evaluate(()=>{
    window.dispatchEvent(new Event('focus'));
    document.dispatchEvent(new Event('visibilitychange'));
@@ -87,7 +89,7 @@ const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><me
   });
   await page.clock.fastForward(125000);
   assert.equal(await page.evaluate(()=>directoryReads),0,'Load and focus do not fetch a directory');
-  for(const [kind,person] of [['revenue',directoryProfiles[0]],['work',directoryProfiles[1]]]){
+  for(const [kind,person] of [['level-2',directoryProfiles[0]],['level-3',directoryProfiles[1]]]){
    const values=await page.evaluate(kind=>{
     const get=id=>document.getElementById('drl-'+kind+'-'+id);
     return [get('glyph').textContent,get('avatar').dataset.frame,get('avatar').dataset.avatarMotion,
@@ -99,16 +101,16 @@ const landingPage='<!doctype html><html class="dolphin-access-allowed"><head><me
     person.selectedAura,person.selectedTrail,person.selectedNameFx,person.selectedBanner,person.selectedCardFx,person.personalTheme]);
    assert.ok(values[9]);
   }
-  assert.equal(await page.locator('#drl-revenue-avatar .crew-mythic-orbit').count(),4);
-  assert.equal(await page.locator('#drl-work-avatar .crew-fx-ring').count(),3);
+  assert.equal(await page.locator('#drl-level-2-avatar .crew-mythic-orbit').count(),4);
+  assert.equal(await page.locator('#drl-level-3-avatar .crew-fx-ring').count(),3);
   await page.getByRole('button',{name:'Làm mới danh mục nhân viên'}).click();
   await page.waitForFunction(()=>directoryReads===1);
-  assert.equal(await page.locator('#drl-revenue-glyph').textContent(),'🦊');
+  assert.equal(await page.locator('#drl-level-2-glyph').textContent(),'🦊');
   await page.reload();
-  await page.waitForFunction(()=>document.getElementById('drl-work-name')?.textContent==='Louis Đặng');
+  await page.waitForFunction(()=>document.getElementById('drl-level-3-name')?.textContent==='Louis Đặng');
   assert.equal(rankingRequests,0);
   assert.equal(await page.evaluate(()=>directoryReads),0);
-  console.log('PASS: Revenue and Work get the complete effects from the daily board with no roster fetch.');
+  console.log('PASS: Level #2 and #3 get the complete effects from the daily board with no roster fetch.');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=360),'no horizontal overflow on mobile');
   // Any other window attempting to post a forged champion must be rejected.
   await page.evaluate(()=>window.postMessage({type:'dolphin-level-leader',leader:{employeeId:'DOL-0009',name:'FORGED',level:60}},location.origin));

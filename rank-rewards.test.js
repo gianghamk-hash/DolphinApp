@@ -49,13 +49,12 @@ test('work champion and work tags are independent from sales',()=>{
  assert.equal(api.get('Sales Winner','revenue').title,'KING OF SALES');
  assert.equal(api.history('work').length,1);
 });
-test('outlet specific point rules preserved in ranking file',()=>{
+test('outlet scoring is preserved with an XP-only ranking page',()=>{
  const file=fs.readFileSync(require('node:path').join(__dirname,'ranking/index.html'),'utf8');
  const rules=fs.readFileSync(require('node:path').join(__dirname,'functions/staff-ranking-calculations.cjs'),'utf8');
  assert.match(rules,/lounge\?0\.1:0\.5/);
  assert.match(rules,/lounge\?0\.25:1/);
- assert.match(file,/renderRevenue\(\);\s*renderPoints\(\);/);
- assert.match(file,/publishCategory\('work',data,board\.weekStart\)/);
+ assert.doesNotMatch(file,/renderRevenue|renderPoints|publishCategory/);
 });
 
 test('same employee receives the merged rank badge regardless of case or spacing',()=>{

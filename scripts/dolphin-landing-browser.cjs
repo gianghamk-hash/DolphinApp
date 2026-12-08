@@ -13,7 +13,18 @@ const firebaseModules={
  'firebase-auth.js':`export const getAuth=()=>({currentUser:{uid:'fixture'}});
  export const signInAnonymously=async()=>({user:{uid:'fixture'}});`,
  'firebase-firestore.js':`export const getFirestore=()=>({});
- export const doc=()=>({}), collection=()=>({}), onSnapshot=()=>()=>{}, query=()=>({}), where=()=>({}), orderBy=()=>({}), limit=()=>({}), startAfter=()=>({});
+ const watches=new Map();
+ export const doc=()=>({}), collection=(_db,name)=>({name}), query=source=>source, where=()=>({}), orderBy=()=>({}), limit=()=>({}), startAfter=()=>({});
+ export function onSnapshot(source,...args){
+  const cb=args.find(arg=>typeof arg==='function'),callbacks=watches.get(source.name)||new Set();
+  callbacks.add(cb);watches.set(source.name,callbacks);
+  window.testServiceWatches=watches;
+  return ()=>callbacks.delete(cb);
+ }
+ window.testServiceSnapshot=(name,rows)=>{
+  const docs=rows.map(({id,...data})=>({id,data:()=>data}));
+  for(const cb of watches.get(name)||[])cb({docs,size:docs.length,metadata:{fromCache:false},forEach:fn=>docs.forEach(fn)});
+ };
  export const addDoc=()=>{throw Error('Unexpected write')}, setDoc=addDoc, updateDoc=addDoc, deleteDoc=addDoc, runTransaction=addDoc;
  export const getDocs=async()=>({docs:[]}), Timestamp={};`
 };
@@ -51,7 +62,7 @@ const firebaseModules={
   assert.equal(await page.locator('#dolphinLandingCompanion, .dcl-flight, .dcl-wheel').count(),0);
   assert.deepEqual(companionRequests,[]);
   assert.doesNotMatch(worker,landingAssets);
-  console.log('PASS Landing: the three rankings are present and no mascot or mascot asset loads.');
+  console.log('PASS Landing: three Level positions are present and no mascot or mascot asset loads.');
 
   // The three Landing watchers get the same credentials from the web and APK asset.
   await page.waitForFunction(()=>window.shellConfigs?.length>=3);
@@ -86,6 +97,45 @@ const firebaseModules={
    }
   }
   console.log('PASS Clock: transparent across themes and viewport sizes, Vietnam midnight rollover, no lunar widget or requests.');
+
+  await page.waitForFunction(()=>window.testServiceWatches?.get('bun_calls')?.size&&window.testServiceWatches?.get('lounge_calls')?.size);
+  await page.evaluate(()=>{
+   window.bells=0;
+   window.DolphinAlerts.playNewOrder=()=>window.bells++;
+   const now=Date.now();
+   const call=(id,table,timestamp,status='pending')=>({id,table,timestamp,status});
+   window.testServiceSnapshot('res_calls',[call('r','REST-1',now-301000)]);
+   window.testServiceSnapshot('lounge_calls',[call('l','LOUNGE 5',now-299999)]);
+   window.testServiceSnapshot('bun_calls',[call('b','BGL 201',now-301000,'resolved')]);
+  });
+  assert.equal(await page.locator('#delayedSupport').isVisible(),false);
+  assert.equal(await page.evaluate(()=>window.bells),0);
+  await page.evaluate(()=>{
+   window.testSupportData=[{id:'l',table:'LOUNGE 5',status:'pending',timestamp:Date.now()-300000}];
+   window.testServiceSnapshot('lounge_calls',window.testSupportData);
+   window.testServiceSnapshot('lounge_calls',window.testSupportData);
+   window.testServiceSnapshot('bun_calls',[{id:'b2',table:'BGL 201',status:'pending',timestamp:Date.now()-304000}]);
+   window.testServiceSnapshot('bun_orders',[{id:'o',table:'BGL 402',status:'pending',timestamp:Date.now()-305000}]);
+  });
+  await page.locator('#delayAlert.show #delayedSupport').waitFor();
+  assert.match(await page.locator('#delayedSupportTitle').textContent(),/^2 yêu cầu hỗ trợ/);
+  assert.match(await page.locator('#delayedSupportList').textContent(),/LOUNGE 5/);
+  assert.match(await page.locator('#delayedSupportList').textContent(),/BGL 201/);
+  assert.equal(await page.locator('#delayedOrders').isVisible(),true);
+  assert.equal(await page.evaluate(()=>window.bells),2,'only the newly overdue support calls ring');
+  await page.evaluate(()=>{
+   window.openAppForTest=window.openApp;
+   window.openApp=area=>window.supportDestination=area;
+  });
+  await page.locator('#delayedSupport [data-support-area=bungalow]').click();
+  assert.equal(await page.evaluate(()=>window.supportDestination),'bungalow');
+  await page.evaluate(()=>{
+   window.openApp=window.openAppForTest;
+   for(const collection of ['lounge_calls','bun_calls','bun_orders'])window.testServiceSnapshot(collection,[]);
+   window.closeOrderNotif();
+  });
+  assert.equal(await page.locator('#delayAlert.show').count(),0);
+  console.log('PASS Landing: overdue support rings once per call with an outlet button and clears on resolution.');
 
   // Desktop Chromium has no physical cutout. Supply the values an iPhone reports in standalone mode.
   await page.setViewportSize({width:393,height:852});
@@ -167,6 +217,10 @@ const firebaseModules={
   assert.equal(await fileFor(jasmine.nth(1)),'tea-iced-v1.webp');
   await menu.evaluate(()=>window.clearCart());
   await menu.evaluate(()=>window.changeCategory('cat-coffee'));
+  for(const [language,label] of [['VI','Cà phê ủ lạnh'],['EN','Coldbrew'],['ZH','Coldbrew'],['KO','Coldbrew']]){
+   await menu.evaluate((_,language)=>{window.state.currentLanguage=language;window.renderCustomer();},language);
+   assert.equal(await menu.locator('#card-l-m-24 h3').textContent(),label);
+  }
   await menu.locator('#card-l-m-24').evaluate(()=>window.handleMenuClick('l-m-24',1));
   assert.equal(await menu.evaluate(()=>window.state.cart['l-m-24']),1);
   console.log('PASS Lounge: menu images decode and follow all 12 temperature options and the cart.');

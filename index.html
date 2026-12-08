@@ -3,7 +3,7 @@
 <head>
 <script>document.documentElement.classList.add('dolphin-access-pending');</script>
 <link rel="stylesheet" href="./staff-access.css?v=crew-name-policy-v1">
-<script src="dolphin-alerts.js?v=1.1.182"></script>
+<script src="dolphin-alerts.js?v=overdue-calls-v1"></script>
 <meta charset="UTF-8">
 <script src="./dolphin-navigation.js?v=1.1.182" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -521,10 +521,10 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 <script src="staff-sync.js" defer></script>
 <script src="theme-system.js?v=1.1.182" defer></script>
 <script src="rank-rewards.js?v=1.1.182" defer></script>
-<script src="royal-leaders.js?v=daily-rankings-v1" defer></script>
+<script src="royal-leaders.js?v=level-podium-v1" defer></script>
 <script src="avatar-system.js?v=manual-directory-v1" defer></script>
 <script src="master.js" defer></script>
-<script src="dolphin-ui.js?v=safe-area-v1" defer></script>
+<script src="dolphin-ui.js?v=overdue-calls-v1" defer></script>
 <script src="changelog-popup.js?v=1.1.182" defer></script>
 <script src="staff-id.js?v=crew-operational-auth-v1-manual-directory" defer></script>
 <script src="staff-access.js?v=crew-name-policy-v1" defer></script>
@@ -545,7 +545,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 <link rel="icon" type="image/png" sizes="192x192" href="./pwa-icons/icon-192.png.png">
 <link rel="icon" type="image/png" sizes="384x384" href="./pwa-icons/icon-384.png.png">
 <link rel="icon" type="image/png" sizes="512x512" href="./pwa-icons/icon-512.png.png">
-<script src="./staff-prestige-client.js?v=weekly-rankings-v1" defer></script>
+<script src="./staff-prestige-client.js?v=level-board-v1" defer></script>
 </head>
 <body>
 
@@ -1187,8 +1187,8 @@ const WATCH_ORDERS = [
 ];
 const NOTIFICATION_CALL_LIMIT = 80;
 const WATCH_CALLS = [
-  { name: 'bun_calls', label: 'Bungalow', icon: '🌴' },
-  { name: 'lounge_calls', label: 'Lounge', icon: '🍸' },
+  { name: 'bun_calls', label: 'Bungalow', icon: '🌴', supportArea: 'bungalow' },
+  { name: 'lounge_calls', label: 'Lounge', icon: '🍸', supportArea: 'lounge' },
   { name: 'res_calls', label: 'Restaurant', icon: '🍽️' }
 ];
 const notificationStartedAt=Date.now();
@@ -1248,12 +1248,18 @@ try {
   const db = getFirestore(app);
   const notificationFeeds=new Map();
   const pendingOrderTimes=window.dolphinPendingOrderTimes={};
+  const support=DolphinAlerts.createOverdueCallTracker((overdue,ring)=>{
+    window.dolphinOverdueSupportCalls=overdue;
+    window.dispatchEvent(new Event('dolphin-overdue-support'));
+    if(ring)DolphinAlerts.playNewOrder();
+  });
   function feedFor(name){if(!notificationFeeds.has(name))notificationFeeds.set(name,DolphinAlerts.createFeed(notificationStartedAt, name.endsWith('_orders')));return notificationFeeds.get(name);}
   let notificationStops = [];
   let notificationRunning = false;
   let notificationReady = false;
   function stopNotificationStreams(){
     notificationStops.splice(0).forEach(stop => { try { stop(); } catch(e) { console.warn('[Notif cleanup]', e); } });
+    support.stop();
     notificationRunning = false;window.dolphinOrderNotificationsReady=false;
   }
   function startNotificationStreams(){
@@ -1277,11 +1283,16 @@ try {
       const pending = query(collection(db, c.name), where('status', '==', 'pending'), limit(NOTIFICATION_CALL_LIMIT));
       notificationStops.push(onSnapshot(pending,{includeMetadataChanges:true}, snap => {
         detect(snap).forEach(d => showNotif(c,d,'call'));
-      }, err => {window.dolphinOrderNotificationsReady=false;DolphinAlerts.connectionError(err);}));
+        if(c.supportArea)support.update(c.supportArea,snap);
+      }, err => {
+        if(c.supportArea)support.clear(c.supportArea);
+        window.dolphinOrderNotificationsReady=false;DolphinAlerts.connectionError(err);
+      }));
     });
   }
   window.addEventListener('pagehide', stopNotificationStreams);
   window.addEventListener('pageshow', startNotificationStreams);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&notificationRunning)support.check();});
   DolphinAlerts.signIn(auth,signInAnonymously).then(() => {
     notificationReady = true;
     startNotificationStreams();

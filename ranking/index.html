@@ -5,7 +5,7 @@
 <script src="../dolphin-navigation.js?v=1.1.182" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#123634">
-<title>Dolphin · Bảng Xếp Hạng Tuần</title>
+<title>Dolphin · Bảng xếp hạng Level · XP</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700;900&family=Nunito:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -14,34 +14,15 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 .brand-title{font-family:'Fraunces',serif;font-weight:900;letter-spacing:.25em;background:linear-gradient(180deg,#FBD77A 0%,#F4B842 45%,#D99A2B 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 2px 10px rgba(244,184,66,.5))}
 .glass{background:rgba(25,71,67,.72);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);box-shadow:0 4px 12px rgba(0,0,0,.2),0 16px 40px -12px rgba(10,50,60,.5)}
 ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:#37897b;border-radius:99px}
-.tab-btn{padding:12px 18px;border-radius:12px;border:1px solid rgba(55,137,123,.4);background:rgba(25,71,67,.55);color:#bfe9dc;font-weight:800;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;transition:all .2s;white-space:nowrap;font-family:inherit;flex:1;text-align:center}
-.tab-btn.active{background:linear-gradient(135deg,#FBD77A,#F4B842);color:#123634;border-color:transparent;box-shadow:0 4px 16px rgba(244,184,66,.4)}
-.row{display:flex;align-items:center;gap:10px;padding:11px 12px;background:rgba(10,30,28,.5);border-radius:12px;border:1px solid transparent;transition:all .25s;margin-bottom:6px}
-.row.r1{background:linear-gradient(135deg,rgba(251,215,122,.15) 0%,rgba(244,184,66,.05) 100%);border-color:rgba(251,215,122,.5);box-shadow:0 2px 16px rgba(251,215,122,.15)}
-.row.r2{background:linear-gradient(135deg,rgba(200,220,230,.12) 0%,transparent 100%);border-color:rgba(200,220,230,.35)}
-.row.r3{background:linear-gradient(135deg,rgba(205,127,50,.12) 0%,transparent 100%);border-color:rgba(205,127,50,.35)}
-.rank{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;flex-shrink:0;background:rgba(255,255,255,.08);color:#98dccb;font-family:'JetBrains Mono',monospace}
-.row.r1 .rank{background:linear-gradient(135deg,#FFE58F,#F4B842);color:#123634;font-size:16px;box-shadow:0 0 14px rgba(251,215,122,.6)}
-.row.r2 .rank{background:linear-gradient(135deg,#E8EEF5,#B8C4D1);color:#123634}
-.row.r3 .rank{background:linear-gradient(135deg,#E5A55C,#B87020);color:#fff}
-.name{flex:1;font-size:14.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row.r1 .name{color:#FFE58F;text-shadow:0 0 8px rgba(255,229,143,.4)}
-.val{font-size:16px;font-weight:900;color:#4ade80;font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 8px rgba(74,222,128,.3)}
-.val.gold{color:#FBD77A;text-shadow:0 0 8px rgba(251,215,122,.3)}
-.val .unit{font-size:10px;opacity:.8;margin-left:2px}
-.sub-count{font-size:10px;color:#98dccb;font-weight:700;text-align:right;margin-top:2px;opacity:.85}
 .loading{text-align:center;padding:30px 10px;color:#FBD77A;font-size:13px;font-weight:700;animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
 .empty{text-align:center;padding:30px 10px;color:#98dccb;font-size:13px;font-weight:700;opacity:.7}
-.week-bar{background:linear-gradient(135deg,rgba(244,184,66,.15),rgba(244,184,66,.05));border:1px solid rgba(244,184,66,.4);border-radius:12px;padding:9px 14px;margin-bottom:14px;text-align:center}
-.week-bar .label{font-size:9.5px;color:#98dccb;font-weight:800;text-transform:uppercase;letter-spacing:.1em}
-.week-bar .value{font-size:13px;color:#FBD77A;font-weight:900;margin-top:2px}
-.week-bar .stat{font-size:10px;color:#bfe9dc;margin-top:4px;opacity:.75;font-weight:700}
+.week-bar{color:#bfe9dc;font-size:12px;text-align:center;background:linear-gradient(135deg,rgba(244,184,66,.15),rgba(244,184,66,.05));border:1px solid rgba(244,184,66,.4);border-radius:12px;padding:9px 14px;margin-bottom:14px;text-align:center}
 
 .crew-ranking-title{font-size:10px;color:#ffe3a0;font-weight:800;display:inline-block;margin-top:2px}
-  /* Fixed, non-overlay champion tiles: revenue / completed work / cumulative XP */
-.leaders-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
-.leader-tile{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;min-height:112px;padding:12px 7px;background:linear-gradient(155deg,#123c37,#09231f);border:1px solid #4b867656;border-radius:15px;color:#e9fff6;text-align:center;cursor:pointer;font:inherit}
+  /* Dolphin Emperor */
+.leaders-strip{margin:0 auto 16px;max-width:340px}
+.leader-tile{width:100%;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;min-height:112px;padding:12px 7px;background:linear-gradient(155deg,#123c37,#09231f);border:1px solid #4b867656;border-radius:15px;color:#e9fff6;text-align:center;cursor:pointer;font:inherit}
 .leader-tile:focus-visible,.leader-tile:hover{outline:2px solid #fbd77a;outline-offset:2px}
 .leader-tile.emperor{background:linear-gradient(145deg,#392f18,#1a241d);border-color:#fbd77a88}
 .leader-tile-icon{font-size:24px;line-height:1}
@@ -65,12 +46,7 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 @media(max-width:400px){.leaders-strip{gap:6px}.leader-tile{min-height:113px;padding:10px 5px}.leader-tile-heading{font-size:8px}.leader-tile-name{font-size:11px}.leader-tile-value{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.leader-tile{transition:none}}
 
-/* Three tabs must remain directly accessible on narrow Android screens. */
-.rank-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
-.rank-tabs .tab-btn{min-width:0;width:100%;padding:10px 5px;font-size:11px;line-height:1.25;white-space:normal;overflow-wrap:break-word}
-.rank-tabs .tab-btn.active{box-shadow:0 2px 11px rgba(244,184,66,.30)}
 .leader-tile-icon[data-staff-avatar]{display:grid;place-items:center;min-width:32px;height:32px;line-height:1;font-size:26px}
-@media(max-width:400px){.rank-tabs{gap:5px}.rank-tabs .tab-btn{font-size:10px;padding:9px 3px;letter-spacing:0}}
 
 /* Equipped Staff ID cosmetic frames in each Top 1 card */
 .leader-tile-icon[data-frame="bronze"]{border:3px solid #c99055;box-shadow:0 0 10px #c9905588;border-radius:12px;padding:2px}
@@ -85,7 +61,7 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 <script src="../staff-sync.js" defer></script>
 <script src="../staff-id.js?v=crew-operational-auth-v1-manual-directory" defer></script>
 <script src="../dolphin-avatars.js?v=manual-directory-v1" defer></script>
-<script src="../staff-prestige-client.js?v=weekly-rankings-v1" defer></script>
+<script src="../staff-prestige-client.js?v=level-board-v1" defer></script>
 </head>
 <body class="dolphin-ranking-page">
 
@@ -102,67 +78,19 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 
 <main class="max-w-3xl mx-auto px-4 pt-5">
 
-  <div class="week-bar">
-    <div class="label">📅 Công bố mỗi ngày lúc 12:00 · Giờ Việt Nam</div>
-    <div class="value" id="week-range">Đang tải...</div>
-    <div class="stat" id="week-stat"></div>
-  </div>
+  <p id="week-range" class="week-bar">Công bố hằng ngày lúc 12:00 · Giờ Việt Nam</p>
 
-  <div class="leaders-strip" aria-label="Ba danh hiệu dẫn đầu">
-    <button class="leader-tile" type="button" data-rank-target="revenue" aria-label="Xem Top 1 doanh thu tuần">
-      <span class="leader-tile-icon" id="leader-revenue-avatar" aria-hidden="true">💰</span><span class="leader-tile-heading">TOP 1 DOANH THU</span>
-      <span class="leader-tile-name" id="leader-revenue-name">Đang cập nhật</span>
-      <span class="leader-tile-value" id="leader-revenue-value">Tuần này</span>
-    </button>
-    <button class="leader-tile" type="button" data-rank-target="points" aria-label="Xem Top 1 điểm công việc tuần">
-      <span class="leader-tile-icon" id="leader-work-avatar" aria-hidden="true">🏆</span><span class="leader-tile-heading">TOP 1 CÔNG VIỆC</span>
-      <span class="leader-tile-name" id="leader-work-name">Đang cập nhật</span>
-      <span class="leader-tile-value" id="leader-work-value">Tuần này</span>
-    </button>
-    <button class="leader-tile emperor" type="button" data-rank-target="level" aria-label="Xem Dolphin Emperor và bảng Level XP">
+  <div class="leaders-strip">
+    <button class="leader-tile emperor" type="button" id="leader-emperor-link" aria-label="Xem Dolphin Emperor và bảng Level XP">
       <span class="leader-tile-icon" id="leader-emperor-avatar" aria-hidden="true">👑</span><span class="leader-tile-heading">DOLPHIN EMPEROR</span>
       <span class="leader-tile-name" id="leader-emperor-name">Chưa có danh hiệu</span>
       <span class="leader-tile-value" id="leader-emperor-value">XP tích lũy</span>
     </button>
   </div>
 
-  <div class="rank-tabs" role="group" aria-label="Chọn bảng xếp hạng">
-    <button class="tab-btn active" data-main="revenue" onclick="switchMain('revenue')">💰 Doanh Thu</button>
-    <button class="tab-btn" data-main="points" onclick="switchMain('points')">🏆 Điểm Công Việc</button>
-    <button class="tab-btn" data-main="level" onclick="switchMain('level')">👑 Level · XP</button>
-  </div>
-
-  <div id="section-revenue" class="glass rounded-2xl p-4">
-    <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
-      <div class="flex items-center gap-2">
-        <span class="text-2xl">💰</span>
-        <span class="text-[13px] font-black text-gold-400 uppercase tracking-widest">TOP DOANH THU</span>
-      </div>
-      <span class="text-[10px] text-teal-400 font-bold uppercase tracking-wider">Tuần này</span>
-    </div>
-    <div id="revenue-list">
-      <div class="loading">⏳ Đang tải...</div>
-    </div>
-
-  </div>
-
-  <div id="section-points" class="glass rounded-2xl p-4" style="display:none">
-    <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
-      <div class="flex items-center gap-2">
-        <span class="text-2xl">🏆</span>
-        <span class="text-[13px] font-black text-emerald-400 uppercase tracking-widest">TOP ĐIỂM CÔNG VIỆC</span>
-      </div>
-      <span class="text-[10px] text-teal-400 font-bold uppercase tracking-wider">Tuần này</span>
-    </div>
-    <div id="points-list">
-      <div class="loading">⏳ Đang tải...</div>
-    </div>
-
-  </div>
-
-  <section id="section-level" class="glass rounded-2xl p-4 level-card" style="display:none" aria-labelledby="level-heading">
+  <section id="section-level" class="glass rounded-2xl p-4 level-card" aria-labelledby="level-heading">
     <div class="flex items-center justify-between mb-2 pb-3 border-b border-white/10">
-      <h2 id="level-heading" class="text-[13px] font-black text-yellow-300 uppercase tracking-widest">👑 Bảng xếp hạng Level · XP</h2>
+      <h2 id="level-heading" class="text-[13px] font-black text-yellow-300 uppercase tracking-widest">Bảng xếp hạng Level · XP</h2>
       <span class="text-[10px] text-teal-300 font-bold">Tích lũy</span>
     </div>
     <p class="level-intro">XP hiện tại theo Staff ID · giảm khi điều chỉnh XP, không đặt lại mỗi tuần.</p>
@@ -177,118 +105,9 @@ body{background:#0a1f1d;color:#fff;font-family:'Nunito',sans-serif;min-height:10
 </main>
 
 <script src="../theme-system.js?v=1.1.182" defer></script>
-<script src="../rank-rewards.js?v=1.1.182"></script>
-<script src="./staff-prestige-ranking.js?v=daily-rankings-v1" defer></script>
-<script type="module">
-let board=null;
-function $(id){ return document.getElementById(id); }
-function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-
-function formatMoney(amount){
-  if (amount >= 1000000000) return (amount / 1000000000).toFixed(1) + 'B';
-  if (amount >= 1000000) {
-    const m = amount / 1000000;
-    return (m >= 10 ? Math.round(m) : m.toFixed(1)) + 'M';
-  }
-  if (amount >= 1000) return Math.round(amount / 1000) + 'K';
-  return Math.round(amount) + 'đ';
-}
-
-function formatPoints(p){
-  if (p === Math.floor(p)) return p.toString();
-  return Number(p.toFixed(2)).toLocaleString('vi-VN',{maximumFractionDigits:2});
-}
-
-function rankingTitle(person){
- return ({rookie:'⭐ Rookie Star',wave:'🌊 Wave Rider',legend:'👑 Dolphin Legend',navigator:'🧭 Ocean Navigator',
-  guardian:'🛡️ Coral Guardian',titan:'⚔️ Tidal Titan',emperor:'👑 Abyss Emperor',polar:'✦ Cực quang',
-  galaxy:'✦ Ngân hà',sovereign:'✦ Đế vương',eternal:'✦ Vĩnh cửu'})[person.selectedTitle]||'';
-}
-function renderRevenue(){
-  const list = $('revenue-list');
-  if (!list) return;
-  const data = board.revenue||[];
-  const rewards = window.DolphinRankRewards;
-  if(rewards) rewards.publishCategory('revenue',data,board.weekStart);
-  if (!data.length){
-    list.innerHTML = '<div class="empty">Chưa có doanh thu trong tuần này</div>';
-    return;
-  }
-  const medals = ['🥇','🥈','🥉','4','5','6','7','8','9','10'];
-  list.innerHTML = data.map((e, i) => {
-    const r = i + 1;
-    const m = r <= 3 ? medals[r - 1] : r;
-    const lbl = (e.details||[]).join(' · ') + (e.cnt > 3 ? ' · +' + (e.cnt - 3) : '') + (e.revenueDeduction?' · Điều chỉnh -'+formatMoney(e.revenueDeduction)+'đ':'');
-    return `<div class="row r${r <= 3 ? r : ''}">
-      <div class="rank">${m}</div>
-      <div class="name">
-        <div style="display:flex;align-items:center;gap:7px;min-width:0"><span class="drr-frame ${(rewards && rewards.tier(r) || {}).tier || ''}" data-frame="${esc(e.selectedFrame||'none')}" data-crew-card="${esc(e.selectedCardFx||'none')}" style="width:34px;height:34px">${esc(e.avatar||'🐬')}</span><span>${esc(e.name)}<div>${rewards?rewards.badge(e.name):''}${rankingTitle(e)?' <small class="crew-ranking-title">'+esc(rankingTitle(e))+'</small>':''}</div></span></div>
-        <div class="sub-count" style="text-align:left;opacity:.7">${esc(lbl)}</div>
-      </div>
-      <div style="text-align:right;flex-shrink:0">
-        <div class="val">${formatMoney(e.rev)}<span class="unit">đ</span></div>
-        <div class="sub-count">${e.cnt} bàn</div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function renderPoints(){
-  const list = $('points-list');
-  if (!list) return;
-  const data = board.work||[];
-  const rewards=window.DolphinRankRewards;
-  if(rewards) rewards.publishCategory('work',data,board.weekStart);
-  if (!data.length){
-    list.innerHTML = '<div class="empty">Chưa có dữ liệu công việc trong tuần này</div>';
-    return;
-  }
-  const medals = ['🥇','🥈','🥉','4','5','6','7','8','9','10'];
-  list.innerHTML = data.map((e, i) => {
-    const r = i + 1;
-    const m = r <= 3 ? medals[r - 1] : r;
-    const totalOrders = e.both + e.onlyComplete + e.onlyPrepare;
-    return `<div class="row r${r <= 3 ? r : ''}">
-      <div class="rank">${m}</div>
-      <div class="name">
-        <div style="display:flex;align-items:center;gap:7px"><span class="dolphin-staff-avatar" data-frame="${esc(e.selectedFrame||'none')}">${esc(e.avatar||'🐬')}</span><span>${esc(e.name)}<div>${rewards?rewards.badge(e.name,"work"):""}${rankingTitle(e)?' <small class="crew-ranking-title">'+esc(rankingTitle(e))+'</small>':''}</div></span></div>
-        <div class="sub-count" style="text-align:left;opacity:.7">${totalOrders} đơn · ${e.both}✓ ${e.onlyComplete}🆘 ${e.onlyPrepare}⏳</div>
-      </div>
-      <div style="text-align:right;flex-shrink:0">
-        <div class="val gold">${formatPoints(e.points)}<span class="unit">điểm</span></div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-
-function renderAll(){
- if(!board)return;
- const stats=board.stats;
- const format=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short'});
- $('week-range').textContent=board.weekStart&&board.weekEnd
-  ?format.format(board.weekStart)+' → '+format.format(board.weekEnd-1000)
-  :'Chờ công bố bảng xếp hạng';
- $('week-stat').textContent=stats?'🍸 '+stats.lounge+' · 🌴 '+stats.bungalow+' · 🎭 '+stats.show+' · 📦 '+stats.completed+' đơn hoàn thành':'';
- renderRevenue();
- renderPoints();
-}
-window.switchMain=function(tab){
- if(!['revenue','points','level'].includes(tab))tab='revenue';
- document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.main===tab));
- for(const kind of ['revenue','points','level'])$('section-'+kind).style.display=kind===tab?'block':'none';
- if(location.hash.slice(1)!==tab)history.replaceState(null,'','#'+tab);
-};
+<script src="./staff-prestige-ranking.js?v=level-board-v1" defer></script>
+<script>
 window.goBack=()=>window.DolphinNavigation.back();
-board=window.DolphinPrestige?.getBoard();
-renderAll();
-window.addEventListener('dolphin-prestige-updated',event=>{board=event.detail;renderAll();});
-window.addEventListener('dolphin-prestige-status',event=>{
- if(board||event.detail?.scope!=='board'||event.detail.state!=='error')return;
- for(const id of ['week-range','revenue-list','points-list'])$(id).textContent='Chưa tải được bảng xếp hạng.';
-});
-window.switchMain(location.hash.slice(1));
-window.addEventListener('hashchange',()=>window.switchMain(location.hash.slice(1)));
 </script>
 </body>
 </html>

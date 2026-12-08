@@ -19,7 +19,7 @@
     { key:'restaurant',    label:'Restaurant', icon:'🍽️', app:'restaurant' }
   ];
 
-  var DELAY_MS      = 5 * 60 * 1000;
+  var ORDER_DELAY_MS = 5 * 60 * 1000;
   var ALERT_POLL_MS = 20000;
 
   var TOAST_MAX        = 5;
@@ -52,126 +52,6 @@
     return 'default';
   }
 
-  function initLoungeMenuPhotos(){
-    const grid=document.getElementById('menu-items-grid');
-    if(!grid)return;
-    const base=new URL('./assets/lounge-menu/',location.href);
-    // The row-major positions in each atlas are bound to product IDs.
-    const atlases=[
-      ['coffee-hot-v1','HOT',3,[1,2,3,4,5,7,8]],
-      ['coffee-iced-v1','COLD',3,[24,1,2,3,6,7,8]],
-      ['tea-hot-v1','HOT',3,[13,14,15,16,17,18,19]],
-      ['tea-iced-v1','COLD',3,[13,14,15,16,17,18,19]],
-      ['juice-v2','COLD',2,[9,10,11,12]]
-    ];
-    const drinks=new Map();
-    for(const [name,temperature,side,ids] of atlases){
-      const url=new URL(name+'.webp',base).href;
-      ids.forEach((id,cell)=>{
-        const key='l-m-'+id;
-        if(!drinks.has(key))drinks.set(key,{});
-        drinks.get(key)[temperature]={url,size:side*100,x:100*(cell%side)/(side-1),y:100*Math.floor(cell/side)/(side-1)};
-      });
-    }
-    // Hot Vietnamese coffee uses the same white cup photo as hot Americano.
-    drinks.get('l-m-7').HOT=drinks.get('l-m-1').HOT;
-    // Cappuccino uses the Latte photo for each temperature.
-    drinks.set('l-m-2',drinks.get('l-m-3'));
-    const pastries=new Map([['card-l-m-22','green-tea-cake'],['card-l-m-23','blueberry-cake']]);
-
-    const styles=document.createElement('style');
-    styles.textContent=`
-      .lounge-menu-photo{display:block;width:100%;aspect-ratio:1;border-radius:12px;margin-bottom:12px;background:#08090b}
-      .lounge-menu-drink{background-repeat:no-repeat}
-      .lounge-menu-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:2px;overflow:hidden}
-      .lounge-menu-split > span{aspect-ratio:1}
-      .lounge-menu-pastry{height:auto;object-fit:contain;background:radial-gradient(ellipse at 50% 68%,#242126,#08090b 76%)}
-      #modal-hot-cold > .glass-card{max-height:calc(100dvh - 32px);overflow-y:auto}
-      #modal-hot-cold .lounge-temperature-photo{display:block;width:calc(100% - 12px);aspect-ratio:1;border-radius:10px}
-      #modal-hot-cold .lounge-temperature-photo[hidden],#modal-hot-cold .lounge-temperature-photo:not([hidden]) + span{display:none}
-      @media(max-width:639px){
-        #menu-items-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-        #menu-items-grid .menu-card{padding:10px}
-        #menu-items-grid .menu-card h3{font-size:.875rem}
-        #menu-items-grid .menu-card button{min-height:44px}
-        #menu-items-grid .menu-card .shrink-0 > div button{width:34px}
-        #menu-items-grid .menu-card .shrink-0 > div span{padding-inline:8px}
-      }`;
-    document.head.appendChild(styles);
-
-    function paintPhoto(el,drink){
-      el.style.backgroundImage=`url("${drink.url}")`;
-      el.style.backgroundSize=`${drink.size}% ${drink.size}%`;
-      el.style.backgroundPosition=`${drink.x}% ${drink.y}%`;
-    }
-
-    function attachTemperaturePhotos(){
-      const modal=document.getElementById('modal-hot-cold');
-      const handleMenuClick=window.handleMenuClick;
-      if(!modal||typeof handleMenuClick!=='function')return;
-      const previews=new Map(['HOT','COLD'].map(temperature=>{
-        const button=document.getElementById('lbl-btn-'+temperature.toLowerCase())?.closest('button');
-        if(!button)return [temperature,null];
-        const photo=document.createElement('span');
-        photo.className='lounge-menu-drink lounge-temperature-photo';
-        photo.setAttribute('aria-hidden','true');
-        photo.hidden=true;
-        button.prepend(photo);
-        return [temperature,photo];
-      }));
-      window.handleMenuClick=function(itemId,delta){
-        const wasHidden=modal.classList.contains('hidden');
-        const result=handleMenuClick.apply(this,arguments);
-        if(delta>0&&wasHidden&&!modal.classList.contains('hidden')){
-          const options=drinks.get(itemId);
-          for(const [temperature,photo] of previews){
-            if(!photo)continue;
-            const drink=options?.[temperature];
-            photo.hidden=!drink;
-            if(drink)paintPhoto(photo,drink);
-          }
-        }
-        return result;
-      };
-    }
-    if(typeof window.handleMenuClick==='function')attachTemperaturePhotos();
-    else document.addEventListener('DOMContentLoaded',attachTemperaturePhotos,{once:true});
-
-    function renderPhotos(){
-      for(const card of grid.children){
-        if(card.firstElementChild?.classList.contains('lounge-menu-photo'))continue;
-        const id=card.id.slice('card-'.length),options=drinks.get(id),cake=pastries.get(card.id);
-        if(!options&&!cake)continue;
-        const photo=document.createElement(cake?'img':'div');
-        if(cake){
-          photo.className='lounge-menu-photo lounge-menu-pastry';
-          photo.alt='';photo.width=480;photo.height=480;
-          photo.loading='lazy';photo.decoding='async';
-          photo.src=new URL(cake+'-v1.webp',base).href;
-        }else{
-          const cart=window.state?.cart;
-          const hot=options.HOT&&cart?.[id+'_HOT']>0;
-          const cold=options.COLD&&cart?.[id+'_COLD']>0;
-          photo.setAttribute('aria-hidden','true');
-          if(hot&&cold){
-            photo.className='lounge-menu-photo lounge-menu-split';
-            for(const drink of [options.HOT,options.COLD]){
-              const tile=document.createElement('span');
-              tile.className='lounge-menu-drink';
-              paintPhoto(tile,drink);
-              photo.appendChild(tile);
-            }
-          }else{
-            photo.className='lounge-menu-photo lounge-menu-drink';
-            paintPhoto(photo,cold?options.COLD:options.HOT||options.COLD);
-          }
-        }
-        card.prepend(photo);
-      }
-    }
-    new MutationObserver(renderPhotos).observe(grid,{childList:true});
-    renderPhotos();
-  }
 
   /* ============================================================
      ══════════════ N6: GLOBAL TOAST SYSTEM ══════════════
@@ -527,6 +407,12 @@
       '  transition:transform .55s cubic-bezier(.16,1,.3,1), opacity .35s ease;',
       '  font-family:"Nunito",sans-serif;',
       '}',
+      '#orderNotif.show ~ #delayAlert{top:calc(112px + var(--dolphin-safe-top,0px))}',
+      '#delayAlert [hidden]{display:none!important}',
+      '#delayedSupport:not(:first-child){margin-top:5px}',
+      '#delayAlert .da-support-list{display:grid;gap:6px;margin-top:6px}',
+      '#delayAlert .da-support-row{display:flex;align-items:center;justify-content:space-between;gap:8px}',
+      '#delayAlert .da-support-row .da-sub{white-space:normal;overflow-wrap:anywhere}',
       '#delayAlert.show{ transform:translateX(-50%) translateY(0); opacity:1; pointer-events:auto; }',
       '#delayAlert .da-inner{',
       '  display:flex;align-items:center;gap:14px;padding:12px 18px;',
@@ -568,13 +454,20 @@
     el = document.createElement('div');
     el.id = 'delayAlert';
     el.innerHTML =
-      '<div class="da-inner">' +
+      '<div class="da-inner" id="delayedOrders" hidden>' +
       '  <span class="da-icon">⚠️</span>' +
       '  <div class="da-body">' +
       '    <div class="da-title" id="daTitle">CÓ ĐƠN QUÁ 5 PHÚT</div>' +
       '    <div class="da-sub" id="daSub"></div>' +
       '  </div>' +
       '  <button class="da-btn" id="daBtn" type="button">Xem ngay</button>' +
+      '</div>' +
+      '<div class="da-inner" id="delayedSupport" hidden>' +
+      '  <span class="da-icon" aria-hidden="true">🛎️</span>' +
+      '  <div class="da-body">' +
+      '    <div class="da-title" id="delayedSupportTitle" role="status"></div>' +
+      '    <div id="delayedSupportList" class="da-support-list"></div>' +
+      '  </div>' +
       '</div>';
     document.body.appendChild(el);
 
@@ -582,12 +475,16 @@
       e.stopPropagation();
       var areaKey = el.dataset.targetArea;
       if (areaKey && window.openApp) window.openApp(areaKey);
-      el.classList.remove('show');
+      el.querySelector('#delayedOrders').hidden=true;
+      if(el.querySelector('#delayedSupport').hidden)el.classList.remove('show');
     });
-    el.addEventListener('click', function(e){
-      if (e.target.id === 'daBtn') return;
+    el.querySelector('#delayedOrders').addEventListener('click', function(){
       var areaKey = el.dataset.targetArea;
       if (areaKey && window.openApp) window.openApp(areaKey);
+    });
+    el.querySelector('#delayedSupport').addEventListener('click',function(e){
+      var button=e.target.closest('[data-support-area]');
+      if(button&&window.openApp)window.openApp(button.dataset.supportArea);
     });
     return el;
   }
@@ -596,7 +493,7 @@
     var total = 0, breakdown = [], topArea = null, topCount = 0;
     var now=Date.now(), pending=window.dolphinPendingOrderTimes || {};
     AREAS.forEach(function(a){
-      var c = (pending[a.key] || []).filter(function(time){return time > 0 && now - time > DELAY_MS;}).length;
+      var c = (pending[a.key] || []).filter(function(time){return time > 0 && now - time > ORDER_DELAY_MS;}).length;
       total += c;
       if (c > 0){
         breakdown.push({ label:a.label, icon:a.icon, count:c, app:a.app });
@@ -604,14 +501,36 @@
       }
     });
     var el = ensureAlertEl();
-    if (!el) return;
-    if (total === 0){ el.classList.remove('show'); return; }
+    el.querySelector('#delayedOrders').hidden=total===0;
+    el.classList.toggle('show',total>0||!el.querySelector('#delayedSupport').hidden);
+    if(total===0)return;
     document.getElementById('daTitle').textContent = '⚠️ CÓ ' + total + ' ĐƠN QUÁ 5 PHÚT!';
     document.getElementById('daSub').innerHTML = breakdown.map(function(b){
       return '<span class="area-hl">' + b.icon + ' ' + b.label + ' · ' + b.count + '</span>';
     }).join('');
-    el.dataset.targetArea = topArea || AREAS[0].app;
-    el.classList.add('show');
+    el.dataset.targetArea = topArea;
+  }
+
+  function updateSupportAlert(){
+    var el=ensureAlertEl(),support=el.querySelector('#delayedSupport');
+    var overdue=window.dolphinOverdueSupportCalls||new Map(),total=0;
+    var rows=AREAS.map(function(area){
+      var calls=overdue.get(area.key)||[];
+      if(!calls.length)return '';
+      total+=calls.length;
+      var tables=[...new Set(calls.map(function(call){return call.table;}).filter(Boolean))];
+      var details=tables.slice(0,4).map(escapeHtml).join(', ');
+      if(tables.length>4)details+=' và '+(tables.length-4)+' vị trí khác';
+      return '<div class="da-support-row"><span class="da-sub">'+area.label+' · '+calls.length+' yêu cầu'+
+        (details?' · '+details:'')+'</span><button class="da-btn" type="button" data-support-area="'+area.key+
+        '">Mở '+area.label+'</button></div>';
+    }).join('');
+    var title=el.querySelector('#delayedSupportTitle'),list=el.querySelector('#delayedSupportList');
+    var message=total?total+' yêu cầu hỗ trợ quá 5 phút chưa xử lý':'';
+    if(title.textContent!==message)title.textContent=message;
+    if(list.dataset.rows!==rows){list.innerHTML=rows;list.dataset.rows=rows;}
+    support.hidden=total===0;
+    el.classList.toggle('show',total>0||!el.querySelector('#delayedOrders').hidden);
   }
 
   /* Manager Landing overview widget was removed by design. */
@@ -743,7 +662,6 @@
      INIT
      ============================================================ */
   function init(){
-    if(location.pathname.endsWith('/dolphin-lounge.html'))initLoungeMenuPhotos();
     if (hasLanding() && !isIframe()){
       // ✅ Ẩn widget thông báo trên Manager.apk
       if (isManager()) hideManagerWidgets();
@@ -753,7 +671,9 @@
       // Clean up any stale widget inserted by an older cached Manager script.
       document.getElementById('mgrDash')?.remove();
       window.addEventListener('dolphin-pending-orders', updateDelayAlert);
+      window.addEventListener('dolphin-overdue-support', updateSupportAlert);
       updateDelayAlert();
+      updateSupportAlert();
       setInterval(updateDelayAlert, ALERT_POLL_MS);
     } else {
       injectEmptyStates();

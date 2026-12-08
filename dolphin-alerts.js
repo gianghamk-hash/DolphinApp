@@ -20,6 +20,51 @@
       return fresh;
     };
   }
+  function createOverdueCallTracker(publish){
+    const overdueMs=5*60*1000, pending=new Map(), warned=new Map();
+    let timer;
+    function check(){
+      clearTimeout(timer);
+      const now=Date.now(), overdue=new Map();
+      let next=Infinity, ring=false;
+      for(const [area,calls] of pending){
+        const warnings=warned.get(area);
+        for(const [id,call] of calls){
+          const remaining=call.timestamp+overdueMs-now;
+          if(remaining>0){next=Math.min(next,remaining);continue;}
+          if(!overdue.has(area))overdue.set(area,[]);
+          overdue.get(area).push(call);
+          if(!warnings.has(id)){warnings.add(id);ring=true;}
+        }
+      }
+      publish(overdue,ring);
+      if(Number.isFinite(next))timer=setTimeout(check,Math.min(next,2147483647));
+    }
+    function clear(area){
+      pending.delete(area);
+      check();
+    }
+    function update(area,snapshot){
+      if(snapshot.metadata?.fromCache){clear(area);return;}
+      if(snapshot.metadata?.hasPendingWrites)return;
+      const calls=new Map();
+      snapshot.forEach(doc=>{
+        const data=doc.data();
+        const timestamp=data.timestamp?.toMillis?.()??Number(data.timestamp);
+        if(!doc.metadata?.hasPendingWrites&&data.status==='pending'&&Number.isFinite(timestamp)&&timestamp>0)
+          calls.set(doc.id,{timestamp,table:String(data.table||'')});
+      });
+      const previous=warned.get(area)||new Set();
+      warned.set(area,new Set([...previous].filter(id=>calls.has(id))));
+      pending.set(area,calls);
+      check();
+    }
+    function stop(){
+      pending.clear();
+      check();
+    }
+    return {update,clear,check,stop};
+  }
   var base=root.document?new URL('./',document.currentScript.src).href:'';
   var ctx=null, banner=null, timer=null,lastConnectionError=0;
   function unlock(){
@@ -92,7 +137,7 @@
       var n=new Notification(title,options);n.onclick=function(){root.focus();n.close();};return true;
     }catch(e){console.warn('[System notification]',e);return false;}
   }
-  root.DolphinAlerts={signIn:signIn,parentHandlesOrders:parentHandlesOrders,connectionError:connectionError,wrapSnapshot:wrapSnapshot,systemNotify:systemNotify,createFeed:createFeed,unlock:unlock,announce:announce,playNewOrder:playNewOrder};
+  root.DolphinAlerts={signIn:signIn,parentHandlesOrders:parentHandlesOrders,connectionError:connectionError,wrapSnapshot:wrapSnapshot,systemNotify:systemNotify,createFeed:createFeed,createOverdueCallTracker:createOverdueCallTracker,unlock:unlock,announce:announce,playNewOrder:playNewOrder};
   if(root.document)['pointerdown','touchend','keydown'].forEach(function(event){document.addEventListener(event,unlock,{passive:true,capture:true});});
   if(typeof module!=='undefined')module.exports=root.DolphinAlerts;
 })(typeof window==='undefined'?globalThis:window);

@@ -59,14 +59,11 @@ test('V3 rarity makes each equipped avatar visually distinct on every surface',(
  assert.match(css,/#section-level:not\(\[style\*="none"\]\) \.level-avatar\[data-frame="mythic"\]/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
 });
-test('all ranking tabs and the Emperor read a shared equipped frame',()=>{
+test('Level ranking and the Emperor read a shared equipped frame',()=>{
  assert.match(ranking,/function equippedFrame\(person\)/);
- assert.match(ranking,/icon\.dataset\.frame=equippedFrame\(leader\)/);
  assert.match(ranking,/avatar\.dataset\.frame=equippedFrame\(p\)/);
  assert.match(ranking,/dataset\.frame=equippedFrame\(champion\)/);
-  assert.match(rankingHTML,/class="drr-frame[^"\n]*" data-frame="\$\{esc\(e.selectedFrame/);
- assert.match(rankingHTML,/class="dolphin-staff-avatar" data-frame="\$\{esc\(e.selectedFrame/);
- assert.match(rankingHTML,/function rankingTitle\(person\)/);
+ assert.match(rankingHTML,/id="section-level"/);
 });
 test('both PWA cache and runtime resolve exactly the same V3 cosmetic asset',()=>{
  assert.match(worker,/crew-cosmetics\.css\?v=crew-global-v10/);

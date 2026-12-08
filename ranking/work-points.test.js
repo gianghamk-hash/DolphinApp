@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const src=fs.readFileSync(require('node:path').join(__dirname,'index.html'),'utf8');
+const src=fs.readFileSync(require('node:path').join(__dirname,'../staff-prestige-profile.js'),'utf8');
 const {calculateRankings,staffResolver}=require('../functions/staff-ranking-calculations.cjs');
 const state={weekStart:Date.UTC(2026,9,25,17),weekEnd:Date.UTC(2026,10,1,17),cutoff:Date.UTC(2026,10,1,17),loungeTables:{},bunTables:{},showTables:{},loungeOrders:[],bunOrders:[],resOrders:[],loungeHistory:[],bunHistory:[],resHistory:[],showHistory:[]};
 let resolve;
@@ -36,11 +36,11 @@ test('Lounge and Bungalow/Restaurant use different scoring rules with shared nam
  assert.equal(points.Minh,.1);
  assert.equal(points.Nam,.5);
 });
-test('Lounge fractional points render with two decimals',()=>{
- const a=src.indexOf('function formatPoints('),b=src.indexOf('function rankingTitle',a);
- vm.runInNewContext(src.slice(a,b),context);
- assert.equal(context.formatPoints(.25),'0,25');
- assert.equal(context.formatPoints(.1),'0,1');
+test('the staff profile retains precise fractional work scores',()=>{
+ const format=src.match(/^const fmt=.*$/m)[0];
+ const scorer=vm.runInNewContext(format+'\nfmt');
+ assert.equal(scorer(.25),'0,25');
+ assert.equal(scorer(.1),'0,1');
 });
 
 test('sales merge case, spaces and equivalent Unicode names across outlets and archives',()=>{

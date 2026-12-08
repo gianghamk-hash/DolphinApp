@@ -1,6 +1,4 @@
-/* Ranking app: fixed top-1 tiles and cumulative XP/Level leaderboard.
- * Never creates a floating modal/toast; data is from existing rank rewards + staffGetPrestige.
- */
+/* Ranking app: Dolphin Emperor and cumulative Level/XP leaderboard. */
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
@@ -16,27 +14,7 @@ function nameFxTier(person){
   level>=25&&person?.nameFlame?'inferno':
   level>=3&&person?.nameFlame?'ember':'none';
 }
-function topTile(kind,nameId,valueId){
- const leader=board?.[kind]?.[0],revenue=kind==='revenue';
- text(nameId,leader?.name||'Chưa có dữ liệu');
- text(valueId,leader?(revenue?fmt(leader.rev,0)+' đ':fmt(leader.points)+' điểm'):'Tuần này');
- const icon=$(revenue?'leader-revenue-avatar':'leader-work-avatar');
- if(!icon)return;
- icon.textContent=leader?.avatar||(revenue?'💰':'🏆');
- icon.dataset.frame=equippedFrame(leader);
- icon.dataset.avatarMotion=leader?.selectedAvatarMotion||'none';
- icon.dataset.crewAura=leader?.selectedAura||'none';
- icon.dataset.crewTrail=leader?.selectedTrail||'none';
- icon.dataset.crewCard=leader?.selectedCardFx||'none';
- const name=$(nameId);
- name.dataset.nameFx=nameFxTier(leader);
- name.dataset.crewTrail=leader?.selectedTrail||'none';
- const tile=icon.closest('.leader-tile');
- if(tile){tile.dataset.banner=leader?.selectedBanner||'default';tile.dataset.crewCard=leader?.selectedCardFx||'none';}
-}
-function renderTiles(){
- topTile('revenue','leader-revenue-name','leader-revenue-value');
- topTile('work','leader-work-name','leader-work-value');
+function renderEmperor(){
  const champion=board?.champion;
  text('leader-emperor-avatar',champion?(champion.avatar||'🐬'):'👑');
  if(champion){$('leader-emperor-avatar').dataset.staffAvatar='';$('leader-emperor-avatar').dataset.verifiedLevelBoard='true';$('leader-emperor-avatar').dataset.verifiedAvatar=champion.avatar||'🐬';}
@@ -95,14 +73,12 @@ function renderLevel(){
  window.DolphinFrameFX?.refresh?.();
 }
 function init(){
- document.querySelectorAll('[data-rank-target]').forEach(button=>{
-  button.addEventListener('click',()=>window.switchMain?.(button.dataset.rankTarget));
- });
+ $('leader-emperor-link')?.addEventListener('click',()=>$('section-level')?.scrollIntoView({block:'start'}));
  $('level-board-more')?.addEventListener('click',()=>{expanded=!expanded;renderLevel();});
  board=window.DolphinPrestige?.getBoard?.()||null;
- renderTiles();renderLevel();
+ renderEmperor();renderLevel();
 }
-window.addEventListener('dolphin-prestige-updated',event=>{board=event.detail;renderTiles();renderLevel();});
+window.addEventListener('dolphin-prestige-updated',event=>{board=event.detail;renderEmperor();renderLevel();});
 window.addEventListener('dolphin-prestige-status',event=>{
  if(event.detail?.scope==='board'&&event.detail.state==='error'&&!board){
   text('leader-emperor-name','Chưa thể tải');

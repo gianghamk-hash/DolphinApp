@@ -100,11 +100,10 @@ console.log('PASS: browser computed CSS confirms real CW/CCW motion and accessib
 
 
 const rankFrame=frames.find(x=>x.file==='ranking/index.html').frame;
-await rankFrame.waitForFunction(()=>document.querySelector('#revenue-list .drr-frame')?.textContent==='🌊');
+await rankFrame.waitForFunction(()=>document.querySelector('#level-board-list .level-avatar')?.textContent==='🌊');
 await profile.locator('[data-crew-tile="profile"]').click();await profile.locator('#choose-avatar').click();await profile.locator('#avatar-category').selectOption('Khởi đầu Lv.1');await profile.getByRole('button',{name:'Chọn 🐯',exact:true}).click();await a.page.waitForTimeout(1700);await profile.locator('#save-profile').click();await profile.locator('#profile-message').filter({hasText:'Đã lưu hồ sơ'}).waitFor();
 for(const {file,frame} of frames.filter(x=>x.file!=='ranking/index.html'))await frame.waitForFunction(()=>[...document.querySelectorAll('[data-staff-avatar]')].some(el=>el.textContent==='🐯'));
-assert.equal(await rankFrame.locator('#revenue-list .drr-frame').textContent(),'🌊');
-assert.equal(await rankFrame.locator('#points-list .dolphin-staff-avatar').textContent(),'🌊');
+assert.equal(await rankFrame.locator('#level-board-list .level-avatar').first().textContent(),'🌊');
 console.log('PASS: outlet avatars follow the profile while the ranking rows keep the published avatar.');
 backend.state.set('staffRegistry/'+id,{...backend.state.get('staffRegistry/'+id),approved:true});
 backend.state.set('staffIdentity/first',{...backend.state.get('staffIdentity/first'),verified:true});
@@ -125,27 +124,26 @@ await a.page.waitForFunction(()=>window.DolphinStaffId.get()?.avatar==='🌊');f
 await b.page.screenshot({path:path.join(output,'avatar-sync-desktop.png'),fullPage:true});await b.page.setViewportSize({width:390,height:844});await b.page.screenshot({path:path.join(output,'avatar-sync-mobile.png'),fullPage:true});assert.equal(await b.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
 assert.equal(await b.page.locator('#hall-of-fame').count(),0,'Level ranking moved out of Profile');
 assert.equal(await b.page.locator('[data-crew-tile="ranking"]').count(),1,'Profile links to the Ranking app');
-assert.equal(await rankFrame.locator('#leader-emperor-name').count(),1,'Emperor has a fixed tile next to revenue/work leaders');
+assert.equal(await rankFrame.locator('#leader-emperor-name').count(),1,'Emperor has a fixed tile above the Level board');
 assert.equal(await rankFrame.locator('#section-level').count(),1,'Level XP ranking is in the Ranking app');
 await rankFrame.waitForFunction(()=>window.DolphinPrestige?.getStatus?.()?.board?.state==='ready');
 assert.equal(await rankFrame.locator('#leader-emperor-name').textContent(),'Avatar Demo');
 assert.equal(await rankFrame.locator('#leader-emperor-value').textContent(),'Lv.1 · 2.500 XP');
-assert.equal(await rankFrame.locator('#leader-revenue-avatar').textContent(),'🌊');
-assert.equal(await rankFrame.locator('#leader-work-avatar').textContent(),'🌊');
-await rankFrame.locator('[data-rank-target="level"]').click();
-assert.equal(await rankFrame.locator('#section-level').isVisible(),true,'Level tab is interactive');
+assert.equal(await rankFrame.locator('#leader-emperor-avatar').textContent(),'🌊');
+assert.equal(await rankFrame.locator('#section-level').isVisible(),true,'Level board is visible on entry');
+await rankFrame.locator('#leader-emperor-link').click();
 assert.equal(await rankFrame.locator('#level-board-list .level-entry').count(),2);
 assert.equal((await rankFrame.locator('#level-board-list .level-person-name').first().textContent()).trim(),'Avatar Demo','employee name is visible in Level row');
 assert.equal((await rankFrame.locator('#level-board-list .level-person-rank').first().textContent()).trim(),'Bronze','Level rank label is visible');
 assert.equal((await rankFrame.locator('#level-board-list .level-score-xp').first().textContent()).trim(),'2.500 XP','XP amount is visible');
-const tabsFit=await rankFrame.evaluate(()=>{
- const tabs=[...document.querySelectorAll('.rank-tabs .tab-btn')],root=document.querySelector('.rank-tabs').getBoundingClientRect();
- return tabs.length===3&&tabs.every(t=>{const box=t.getBoundingClientRect();return box.left>=root.left-1&&box.right<=root.right+1&&box.width>40});
+const boardFits=await rankFrame.locator('#section-level').evaluate(el=>{
+ const box=el.getBoundingClientRect();
+ return box.left>=0&&box.right<=innerWidth;
 });
-assert.equal(tabsFit,true,'all three leaderboard tabs fit within the phone-width viewport');
+assert.equal(boardFits,true,'the Level board fits in the phone-width viewport');
 assert.equal(await rankFrame.locator('#level-legendary-list .legendary-entry').count(),1);
 assert.equal(await rankFrame.locator('.dolphin-prestige').count(),0,'Global floating Emperor banner removed');
-assert.equal(await rankFrame.locator('#section-revenue').isVisible(),false);
+assert.equal(await rankFrame.locator('#revenue-list, #points-list').count(),0);
 assert.equal(await b.page.locator('.dolphin-prestige').count(),0,'Profile no longer shows floating Emperor banner');
 
 assert.equal(await b.page.locator('dialog[open]').count(),0);

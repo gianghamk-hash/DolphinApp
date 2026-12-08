@@ -3,20 +3,21 @@
  'use strict';
  const rules=root.DolphinGuestSpecialRules;
  const roomLabel='(?:bungalow|bgl)';
+ const roomType='(?:(?:private|sun[ -]?deck) )?';
  const bungalowDiscount=new RegExp('^khach(?: hang)? duoc giam \\d{1,3}\\s*% (?:doi voi|cho) dich vu '+roomLabel+'(?:\\s*,?\\s*\\(uu dai khong ap dung [^()]*\\))?[.!]*$');
  const teaCake='(?:tra\\s*(?:[+&]\\s*|va\\s+)?banh|tea\\s*(?:and|[+&])\\s*cake)';
  const loungeName='(?:lounge|louge)';
  const cakeAndDrink='combo tang banh\\s*(?:[+&]\\s*|va\\s+)nuoc';
  const loungeLabel='(?:(?:premium\\s*)?'+loungeName+'(?: view dep)?(?: '+teaCake+'|\\s*\\((?:'+teaCake+'|'+cakeAndDrink+')\\))?|'+teaCake+')';
  const loungeHint=new RegExp('\\b(?:'+loungeName+'|'+teaCake+')\\b');
- const loungeUnit='(?:ve|suat|slots?|luot|cho(?: ngoi)?)';
+ const loungeUnit='(?:ve|suat|slots?|seats?|tickets?|luot|cho(?: ngoi)?)';
  const lobsterLabel='(?:tom hum|lobster)';
  const lobsterStyle='(?:nuong moi|nuong pho mai|nuong bo toi|hap bia|hap|luoc|nuong)';
  const order='(?:(?:da )?(?:dat(?: them)?|mua(?: them)?|tang|chot|book(?:ed)?|order(?:ed)?|confirmed) |foc )?';
- const roomNumber=new RegExp('^'+order+'(?:phong )?'+roomLabel+'\\s*(?:[#:]\\s*|(?:so|p\\.?)\\s*)?(\\d{3})$');
- const roomCount=new RegExp('^'+order+'(\\d{1,2})\\s*(?:phong )?(?:private )?'+roomLabel+'$');
+ const roomNumber=new RegExp('^'+order+'(?:phong )?'+roomType+roomLabel+'\\s*(?:[#:]\\s*|(?:so|p\\.?)\\s*)?(\\d{3})$');
+ const roomCount=new RegExp('^'+order+'(\\d{1,2})\\s*(?:phong )?'+roomType+roomLabel+'$');
  const roomCountAfterLabel=new RegExp('^'+order+roomLabel+'\\s*:\\s*(\\d{1,2})\\s*phong$');
- const lounge=new RegExp('^'+order+'(?:(\\d{1,3})\\s*(?:'+loungeUnit+' (?:(?:trong|tai|o) )?)?|ve |suat |luot )('+loungeLabel+')$');
+ const lounge=new RegExp('^'+order+'(?:(\\d{1,3})\\s*(?:'+loungeUnit+' (?:(?:trong|tai|o|in|at) )?)?|ve |suat |luot )('+loungeLabel+')$');
  const loungeCountAfterLabel=new RegExp('^'+order+'(?:ve )?('+loungeLabel+')\\s*:\\s*(\\d{1,3})\\s*'+loungeUnit+'$');
  const lobster=new RegExp('^'+order+'(\\d{1,3})\\s*(?:(?:suat|phan|con) )?'+lobsterLabel+'(?: ('+lobsterStyle+'))?$');
  const lobsterOnly=new RegExp('^'+lobsterLabel+'$');
@@ -52,16 +53,23 @@
  }
  const distinctStyles=new Set(['nuong moi','nuong pho mai','nuong bo toi','hap bia','luoc']);
  const currencyAmount='(?:\\d{1,3}(?:,\\d{3})+|\\d{1,3}(?:\\.\\d{3})+|\\d{1,3}(?: \\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(?:trieu|tr|nghin|ngan|k|vnd|d|dong|₫)(?:\\d{1,3})?';
- const surcharge=new RegExp('^(?:co )?(?:phu thu(?: them)?|thu them)(?: (?:tren tau|on board))?(?:[ :]+'+currencyAmount+')?(?: (?:tren tau|on board))?$');
- const onboardCollection=new RegExp('^(?:can )?thu '+currencyAmount+' tren tau$');
- const windowSeat=/^(?:(?:request|yeu cau|xin) )?ngoi (?:canh|gan|sat) cua so$/;
+ const surcharge=new RegExp('^(?:co )?(?:phu thu(?: them)?|thu them|surcharge|extra charge)(?: (?:tren tau|on ?board))?(?:[ :]+'+currencyAmount+')?(?: (?:tren tau|on ?board))?$');
+ const onboardCollection=new RegExp('^(?:can )?thu '+currencyAmount+' (?:tren tau|on ?board)$');
+ const windowSeat=/^(?:(?:request|yeu cau|xin) )?ngoi (?:canh|gan|sat) cua so$|^(?:(?:request(?:ed)?|prefer|please assign) )?(?:(?:a )?window (?:seats?|tables?)|(?:seats?|tables?) (?:by|near) (?:the )?window)(?: please)?$/;
+ const inlineSurcharge=/^(.+?)\s+((?:(?:có|co)\s+)?(?:phụ\s+thu|phu\s+thu|thu\s+thêm|thu\s+them|surcharge|extra\s+charge)\b.*)$/i;
  const paymentLabel='da thanh toan|chua thanh toan|thanh toan roi|prepaid|unpaid|paid';
  const payment=new RegExp('(?:\\s*[,–—-]\\s*|\\s+|^)('+paymentLabel+')$');
  const price=new RegExp('\\s*\\('+currencyAmount+'(?:\\s*/\\s*(?:\\d{1,3}\\s*)?'+loungeUnit+')?\\)$');
- const bungalowFloorChoice=new RegExp('^'+order+'(\\d{1,2})\\s*(?:phong )?'+roomLabel+' tang ([234])(?: hoac (?:tang )?([234]))?(?:\\s*\\('+currencyAmount+'(?:\\s*[-–—]\\s*(?:'+paymentLabel+'))?\\))?$');
+ const bungalowFloorChoice=new RegExp('^'+order+'(\\d{1,2})\\s*(?:phong )?'+roomType+roomLabel+' tang ([234])(?: hoac (?:tang )?([234]))?(?:\\s*\\('+currencyAmount+'(?:\\s*[-–—]\\s*(?:'+paymentLabel+'))?\\))?$');
  const cancelPrefix=/^(?:da huy|huy|cancel(?:led)?|khong (?:dat|mua|lay|can|dung|su dung|co|bao gom|an)|no)\s+/;
  const cancelSuffix=/\s+(?:da huy|huy|cancelled)$/;
  const conditional=/\b(?:hoac|hay|or|neu|if|tuy|tru khi|chua (?:chot|xac nhan|dat)|dang hoi|cho xac nhan|can xac nhan|pending|maybe|thay vi|doi sang)\b|\?/;
+ const uncertainService=/\b(?:huy|cancel\w*|khong (?:muon|dat|mua|lay|can|dung|su dung|co|bao gom)|not (?:booked|confirmed|included)|no|chua (?:mua|lay)|chi hoi|hoi gia|bao gia|gia tham khao|giam gia|discount|offers?|uu dai|khuyen mai|con lai|bo bot|update)\b/;
+ const serviceIntent={
+  bungalow:new RegExp('(?:\\b0*[1-9]\\d?\\s*(?:x |phong )?'+roomType+roomLabel+'\\b|\\b'+roomLabel+'\\s+(?:so |p\\.? )?\\d{3}\\b)'),
+  lounge:new RegExp('\\b0*[1-9]\\d{0,2}\\s*'+loungeUnit+' (?:[a-z]+ ){0,5}(?:'+loungeName+'|'+teaCake+')\\b')
+ };
+ const bookingVerb=/\b(?:dat(?! (?:ban|mon))|mua|book(?:ed)?|reserved|chot|tang|foc)\b/;
  const continuation=/^(?:hoac|hay|or|va|and|neu|if|tuy|tru khi|chua (?:chot|xac nhan)|dang hoi|(?:con )?cho xac nhan|can xac nhan|pending|thay vi|doi sang)\b/;
  const amendment=/^(?:(?:da )?huy|cancel\w*|bo bot|con lai|khong (?:dat|lay|dung)|update)\b/;
  const restrictedFood=/\b(?:di ung|allerg\w*|kieng|khong an|avoid|intoleran\w*)\b/;
@@ -102,6 +110,15 @@
   if(conditional.test(text)||/[<>]/.test(text))return null;
   if(surcharge.test(text))return {category:'surcharge',state:'confirmed',quantity:0,evidence};
   if(isDietRestriction(text))return null;
+
+  // A trailing surcharge describes the reservation. Preserve the whole clause for the receiving app.
+  const extra=evidence.match(inlineSurcharge);
+  if(extra&&surcharge.test(rules.normalize(extra[2]).replace(/[.!]+$/,''))){
+   const room=read(extra[1].replace(/\s+[-–—]$/,''),rooms);
+   if(room?.category==='bungalow'&&room.state==='confirmed'&&!servicePayment(room.evidence)){
+    return {...room,evidence,collectionNote:extra[2]};
+   }
+  }
 
   const core=text.replace(payment,'').replace(price,'').trim();
   const request=core.replace(cancelPrefix,'').replace(cancelSuffix,'');
@@ -270,6 +287,15 @@
   return clauses(booking.dietNoteRaw||'').some(clause=>hints(rules.normalize(clause)).includes(group));
  }
 
+ function reviewCandidate(booking,group){
+  if(!Object.hasOwn(serviceIntent,group)||!pending(booking,group))return '';
+  const relevant=clauses(booking.dietNoteRaw||'').filter(clause=>hints(rules.normalize(clause)).includes(group));
+  if(relevant.length!==1)return '';
+  const evidence=relevant[0],text=rules.normalize(evidence);
+  if(conditional.test(text)||uncertainService.test(text)||amendment.test(text)||/[<>]/.test(text))return '';
+  return serviceIntent[group].test(text)||bookingVerb.test(text)?evidence:'';
+ }
+
  function preview(booking,{foodOnly=false}={}){
   const classification=booking.noteClassification;
   if(!classification)return '';
@@ -316,5 +342,5 @@
   return parts.join(' · ');
  }
 
- root.DolphinGuestNoteSummary={apply,pending,preview};
+ root.DolphinGuestNoteSummary={apply,pending,reviewCandidate,preview};
 })(window);

@@ -311,3 +311,67 @@ test('explicit multipliers are read offline and allergy markers remain review-on
  assert.equal(read('2 x lobster; no shellfish').lob.length,0);
  assert.equal(read('Lounge × 0').loungeTicket,null);
 });
+
+test('room descriptors and inline supplements preserve confirmed room counts and the full note',()=>{
+ const {api,read}=setup();
+ for(const evidence of [
+  '1 sun deck bungalow phụ thu 2 triệu trên tàu',
+  '1 bungalow phụ thu 2 triệu trên tàu',
+  'Đặt 01 phòng Sun-deck Bungalow - có phụ thu 2.000.000đ trên tàu',
+  'Booked 1 sundeck BGL extra charge 2,000,000 VND onboard'
+ ]){
+  const booking=read('- Guide Hàn\n- '+evidence+'\n- Nhờ xếp cùng bàn ăn');
+  assert.equal(booking.bung[0].s,evidence);
+  assert.equal(booking.bung[0].n,1);
+  assert.equal(booking.bung[0].num,'');
+  assert.equal(booking.showSlots.length,1);
+  assert.equal(api.pending(booking,'bungalow'),false);
+ }
+ const combined=read('1 sun deck bungalow phụ thu 2 triệu trên tàu, 1 suất Chay Âu');
+ assert.equal(combined.bung[0].n,1);
+ assert.equal(combined.diet[0].t,'Chay Âu');
+ for(const note of [
+  'Hủy 1 sun deck Bungalow phụ thu 2 triệu trên tàu',
+  '1 bungalow phụ thu 2 triệu trên tàu nếu còn phòng',
+  'Phụ thu 2 triệu trên tàu',
+  'Khách được giảm 10% đối với dịch vụ Bungalow'
+ ])assert.equal(read(note).bung.length,0,note);
+});
+
+test('English seating requests do not hide Lounge tickets or turn collection into a payment',()=>{
+ const {api,read}=setup();
+ for(const seats of ['request window seats.','prefer a window table','seats by the window please']){
+  const evidence='Thu 500k trên tàu, 2 slots premium lounge (combo tặng bánh + nước), '+seats;
+  const booking=read(evidence);
+  assert.equal(booking.loungeTicket.quantity,2);
+  assert.equal(booking.loungeTicket.category,'Premium Lounge');
+  assert.equal(booking.loungeTicket.note,evidence);
+  assert.equal(booking.loungeTicket.paymentMethod,'');
+  assert.equal(api.pending(booking,'lounge'),false);
+ }
+ assert.equal(read('Booked 2 seats at Premium Lounge').loungeTicket.quantity,2);
+});
+
+test('unfamiliar details allow staff review without treating mentions, policies or cancellations as bookings',()=>{
+ const {api,read}=setup();
+ const room='01 bungalow, khách xin thêm gối';
+ const lounge='2 vé Premium Lounge, nhờ trang trí bàn sinh nhật';
+ assert.equal(api.reviewCandidate(read(room),'bungalow'),room);
+ assert.equal(api.reviewCandidate(read(lounge),'lounge'),lounge);
+ assert.equal(read(room).bung.length,0);
+ assert.equal(read(lounge).loungeTicket,null);
+ for(const [group,note] of [
+  ['lounge','Nhờ xếp bàn gần Lounge'],
+  ['lounge','Không mua 2 vé Premium Lounge, nhờ báo lại'],
+  ['lounge',lounge+'; hủy vé Lounge'],
+  ['lounge','Bungalow 401 hoặc 2 vé Lounge'],
+  ['lounge','Đặt 2 vé Lounge nếu còn chỗ'],
+  ['lounge','2 vé Lounge, báo giá giúp'],
+  ['lounge','Đặt Lounge <img src=x>'],
+  ['bungalow','Khách KTour được hưởng ưu đãi giảm giá 10% khi đặt Bungalow'],
+  ['bungalow','Hỏi giá 1 Bungalow cho mai'],
+  ['bungalow','Đặt 1 Bungalow, chưa chốt'],
+  ['bungalow',room+'; hủy Bungalow']
+ ])assert.equal(api.reviewCandidate(read(note),group),'',note);
+ assert.equal(api.reviewCandidate(read('',{showNoteRaw:lounge}),'lounge'),'');
+});

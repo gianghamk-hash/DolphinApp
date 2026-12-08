@@ -1,18 +1,18 @@
 {
-  "version": "1.1.180",
-  "previousVersion": "1.1.179",
-  "commit": "709cd20",
-  "previousCommit": "c742618",
-  "buildDate": "2026-12-07T13:29:01.787Z",
-  "summary": "Reuse the hot Americano photo for Vietnamese coffee (#321)",
+  "version": "1.1.181",
+  "previousVersion": "1.1.180",
+  "commit": "d6cbce6",
+  "previousCommit": "709cd20",
+  "buildDate": "2026-12-08T00:15:55.631Z",
+  "summary": "Use the Latte photos for Cappuccino (#322)",
   "changes": {
-    "totalCommits": 402,
+    "totalCommits": 403,
     "filesChanged": 2,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Reuse the hot Americano photo for Vietnamese coffee (#321)"
+    "Use the Latte photos for Cappuccino (#322)"
   ],
   "fileChanges": [
     {

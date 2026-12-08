@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.180",
+      "releaseDate": "2026-12-07T13:29:01.787Z",
+      "summary": "Reuse the hot Americano photo for Vietnamese coffee (#321)",
+      "details": [
+        "Reuse the hot Americano photo for Vietnamese coffee (#321)"
+      ]
+    },
+    {
       "version": "1.1.179",
       "releaseDate": "2026-12-07T13:13:56.302Z",
       "summary": "Show matching hot and iced drink photos in the Lounge (#320)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #277 from gianghamk-hash/fix/guest-focused-service-summaries",
       "details": [
         "Merge pull request #277 from gianghamk-hash/fix/guest-focused-service-summaries"
-      ]
-    },
-    {
-      "version": "1.1.130",
-      "releaseDate": "2026-11-14T16:59:02.597Z",
-      "summary": "Merge pull request #276 from gianghamk-hash/fix/special-menu-order-scope",
-      "details": [
-        "Merge pull request #276 from gianghamk-hash/fix/special-menu-order-scope"
       ]
     }
   ]

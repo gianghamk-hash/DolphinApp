@@ -1,13 +1,13 @@
 {
-  "version": "1.1.185",
-  "previousVersion": "1.1.184",
-  "commit": "67710e1",
-  "previousCommit": "995100d",
-  "buildDate": "2026-12-12T04:43:17.247Z",
+  "version": "1.1.186",
+  "previousVersion": "1.1.185",
+  "commit": "76a727b",
+  "previousCommit": "67710e1",
+  "buildDate": "2026-12-12T05:24:36.896Z",
   "summary": "Add files via upload",
   "changes": {
-    "totalCommits": 407,
-    "filesChanged": 1,
+    "totalCommits": 408,
+    "filesChanged": 3,
     "insertions": 0,
     "deletions": 0
   },
@@ -17,6 +17,14 @@
   "fileChanges": [
     {
       "file": "dolphin-bungalow.html",
+      "type": "update"
+    },
+    {
+      "file": "dolphin-lounge.html",
+      "type": "update"
+    },
+    {
+      "file": "dolphin-restaurant.html",
       "type": "update"
     }
   ]

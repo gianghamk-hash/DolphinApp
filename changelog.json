@@ -1,13 +1,13 @@
 {
-  "version": "1.1.188",
-  "previousVersion": "1.1.187",
-  "commit": "ff1ac42",
-  "previousCommit": "990fedc",
-  "buildDate": "2026-12-12T08:47:59.276Z",
+  "version": "1.1.189",
+  "previousVersion": "1.1.188",
+  "commit": "137b6d4",
+  "previousCommit": "ff1ac42",
+  "buildDate": "2026-12-12T08:48:33.911Z",
   "summary": "Add files via upload",
   "changes": {
-    "totalCommits": 410,
-    "filesChanged": 1,
+    "totalCommits": 411,
+    "filesChanged": 2,
     "insertions": 0,
     "deletions": 0
   },
@@ -16,7 +16,11 @@
   ],
   "fileChanges": [
     {
-      "file": "manager/dashboard.html",
+      "file": "scripts/migrate-order-history.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/order-history.test.cjs",
       "type": "update"
     }
   ]

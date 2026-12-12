@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.188",
+      "releaseDate": "2026-12-12T08:47:59.276Z",
+      "summary": "Add files via upload",
+      "details": [
+        "Add files via upload"
+      ]
+    },
+    {
       "version": "1.1.187",
       "releaseDate": "2026-12-12T08:47:10.551Z",
       "summary": "Bungalow 15-day history",
@@ -390,14 +398,6 @@
       "summary": "feat: translate guest order requests into Vietnamese for staff (#285)",
       "details": [
         "feat: translate guest order requests into Vietnamese for staff (#285)"
-      ]
-    },
-    {
-      "version": "1.1.138",
-      "releaseDate": "2026-11-15T09:23:02.005Z",
-      "summary": "fix(bungalow): add drink can labels and correct I-ON WATER packaging (#284)",
-      "details": [
-        "fix(bungalow): add drink can labels and correct I-ON WATER packaging (#284)"
       ]
     }
   ]

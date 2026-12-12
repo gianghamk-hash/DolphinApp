@@ -2,9 +2,9 @@
 <html lang="vi">
 <head>
 <script src="./order-history.js"></script>
-<script src="dolphin-alerts.js?v=1.1.185"></script>
+<script src="dolphin-alerts.js?v=1.1.183"></script>
 <meta charset="UTF-8">
-<script src="./dolphin-navigation.js?v=1.1.185" defer></script>
+<script src="./dolphin-navigation.js?v=1.1.183" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Dolphin Premium Lounge </title>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -65,8 +65,8 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
 </style>
 <script src="master.js" defer></script>
 <script src="staff-sync.js" defer></script>
-<script src="theme-system.js?v=1.1.185" defer></script>
-<script src="dolphin-ui.js?v=1.1.185" defer></script>
+<script src="theme-system.js?v=1.1.183" defer></script>
+<script src="dolphin-ui.js?v=1.1.183" defer></script>
 
 <script src="./staff-id.js?v=crew-operational-auth-v1-manual-directory" defer></script>
 <script src="./dolphin-avatars.js?v=manual-directory-v1" defer></script>
@@ -119,19 +119,10 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
         <div class="text-center mb-6 relative z-10">
           <h1 class="text-3xl font-serif font-black logo-shimmer tracking-widest mb-1">DOLPHIN</h1>
           <p class="text-[9px] text-teal-300 uppercase font-bold tracking-[0.3em] mb-4">Premium Lounge</p>
-          <h2 id="welcome-title" class="font-black text-white uppercase tracking-widest text-sm md:text-base leading-relaxed">VUI LÒNG THIẾT LẬP BÀN<br><span class="text-[11px] md:text-xs text-gold-400 font-medium normal-case mt-1.5 block opacity-90">Xin chọn ngôn ngữ và số bàn để tiếp tục</span></h2>
-        </div>
-        <div class="mb-6 relative z-10">
-          <span id="welcome-step-1" class="block text-xs font-black text-teal-400 mb-3 uppercase tracking-wider flex items-center gap-2"><span class="w-4 h-px bg-teal-600"></span>1. SELECT LANGUAGE:<span class="flex-1 h-px bg-teal-800/50"></span></span>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div><input type="radio" name="lang" id="w-lang-EN" value="EN" class="hidden lang-radio" onchange="checkWelcomeForm()"><label for="w-lang-EN" class="block text-center py-3.5 rounded-xl border border-teal-700/50 bg-teal-900/40 text-teal-100 text-sm font-bold cursor-pointer transition-all hover:bg-teal-800/50">🇺🇸 English</label></div>
-            <div><input type="radio" name="lang" id="w-lang-VI" value="VI" class="hidden lang-radio" onchange="checkWelcomeForm()"><label for="w-lang-VI" class="block text-center py-3.5 rounded-xl border border-teal-700/50 bg-teal-900/40 text-teal-100 text-sm font-bold cursor-pointer transition-all hover:bg-teal-800/50">🇻🇳 Tiếng Việt</label></div>
-            <div><input type="radio" name="lang" id="w-lang-ZH" value="ZH" class="hidden lang-radio" onchange="checkWelcomeForm()"><label for="w-lang-ZH" class="block text-center py-3.5 rounded-xl border border-teal-700/50 bg-teal-900/40 text-teal-100 text-sm font-bold cursor-pointer transition-all hover:bg-teal-800/50">🇨🇳 中文</label></div>
-            <div><input type="radio" name="lang" id="w-lang-KO" value="KO" class="hidden lang-radio" onchange="checkWelcomeForm()"><label for="w-lang-KO" class="block text-center py-3.5 rounded-xl border border-teal-700/50 bg-teal-900/40 text-teal-100 text-sm font-bold cursor-pointer transition-all hover:bg-teal-800/50">🇰🇷 한국어</label></div>
-          </div>
+          <h2 id="welcome-title" class="font-black text-white uppercase tracking-widest text-sm md:text-base leading-relaxed">VUI LÒNG THIẾT LẬP BÀN<br><span class="text-[11px] md:text-xs text-gold-400 font-medium normal-case mt-1.5 block opacity-90">Xin chọn số bàn để tiếp tục</span></h2>
         </div>
         <div class="mb-8 relative z-10">
-          <span id="welcome-step-2" class="block text-xs font-black text-teal-400 mb-3 uppercase tracking-wider flex items-center gap-2"><span class="w-4 h-px bg-teal-600"></span>2. SELECT TABLE:<span class="flex-1 h-px bg-teal-800/50"></span></span>
+          <span id="welcome-step-2" class="block text-xs font-black text-teal-400 mb-3 uppercase tracking-wider flex items-center gap-2"><span class="w-4 h-px bg-teal-600"></span>CHỌN BÀN CỦA BẠN:<span class="flex-1 h-px bg-teal-800/50"></span></span>
           <div class="h-[200px] overflow-y-auto pr-3 bg-teal-950/30 rounded-2xl p-4 border border-teal-800/30">
             <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5" id="welcome-tables-lounge"></div>
           </div>
@@ -785,7 +776,7 @@ window.onload = function() {
   document.getElementById('welcome-tables-lounge').innerHTML = makeRadios(TABLES_LOUNGE,'l');
 
   const saved = sessionStorage.getItem('dolphinLoungeSetup');
-  if(saved){ const p = JSON.parse(saved); state.selectedTable = p.table; state.currentLanguage = p.lang; state.tableSelected = true; }
+  if(saved){ const p = JSON.parse(saved); state.selectedTable = p.table; state.currentLanguage = 'VI'; state.tableSelected = true; }
 
   // Explicitly clear former background-music preferences.
   localStorage.removeItem('dolphinSoundMode');
@@ -805,17 +796,13 @@ window.updateWelcomeLabels = function() {
 };
 
 window.checkWelcomeForm = function() {
-  const lc = document.querySelector('input[name="lang"]:checked');
   const tc = document.querySelector('input[name="table"]:checked');
   const btn = document.getElementById('btn-start-order');
-  if(lc){ const wt = WELCOME_TRANS[lc.value] || WELCOME_TRANS['EN']; document.getElementById('welcome-title').innerHTML = `${wt.title}<br><span class="text-[11px] md:text-xs text-gold-400 font-medium normal-case mt-1.5 block opacity-90">${wt.sub}</span>`; document.getElementById('welcome-step-1').innerHTML = `<span class="w-4 h-px bg-teal-600"></span>${wt.step1}<span class="flex-1 h-px bg-teal-800/50"></span>`; document.getElementById('welcome-step-2').innerHTML = `<span class="w-4 h-px bg-teal-600"></span>${wt.step2}<span class="flex-1 h-px bg-teal-800/50"></span>`; btn.innerText = wt.btn; }
-  if(lc && tc){ btn.disabled=false; btn.classList.remove('opacity-50','cursor-not-allowed','bg-gradient-to-r','from-teal-800','to-teal-900','text-teal-500','border-teal-800/50'); btn.classList.add('bg-gradient-to-r','from-gold-400','to-gold-500','text-black','shadow-[0_10px_30px_rgba(245,158,11,.4)]','hover:from-gold-300','hover:to-gold-400','active:scale-95'); }
+  if(tc){ btn.disabled=false; btn.classList.remove('opacity-50','cursor-not-allowed','bg-gradient-to-r','from-teal-800','to-teal-900','text-teal-500','border-teal-800/50'); btn.classList.add('bg-gradient-to-r','from-gold-400','to-gold-500','text-black','shadow-[0_10px_30px_rgba(245,158,11,.4)]','hover:from-gold-300','hover:to-gold-400','active:scale-95'); }
 };
 
 window.promptCustomerPassword = function() {
-  const lc = document.querySelector('input[name="lang"]:checked');
-  const lang = lc ? lc.value : 'EN';
-  const t = TRANSLATIONS[lang] || TRANSLATIONS['EN'];
+  const t = TRANSLATIONS['VI'];
   document.getElementById('pwd-modal-title').innerText = t.pwdTitle;
   document.getElementById('pwd-modal-desc').innerText = t.pwdDesc;
   document.getElementById('customer-pwd-input').placeholder = t.pwdPlaceholder;
@@ -835,8 +822,10 @@ window.verifyCustomerPwd = function(){
   else document.getElementById('customer-pwd-error').classList.remove('hidden');
 };
 window.completeOnboarding = function(){
-  const lang = document.querySelector('input[name="lang"]:checked').value;
-  const table = document.querySelector('input[name="table"]:checked').value;
+  const tc = document.querySelector('input[name="table"]:checked');
+  if(!tc) return;
+  const lang = 'VI';
+  const table = tc.value;
   state.currentLanguage = lang; state.selectedTable = table; state.tableSelected = true;
   sessionStorage.setItem('dolphinLoungeSetup', JSON.stringify({lang,table}));
   renderAll();

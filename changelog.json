@@ -1,18 +1,18 @@
 {
-  "version": "1.1.186",
-  "previousVersion": "1.1.185",
-  "commit": "76a727b",
-  "previousCommit": "67710e1",
-  "buildDate": "2026-12-12T05:24:36.896Z",
-  "summary": "Add files via upload",
+  "version": "1.1.187",
+  "previousVersion": "1.1.186",
+  "commit": "990fedc",
+  "previousCommit": "76a727b",
+  "buildDate": "2026-12-12T08:47:10.551Z",
+  "summary": "Bungalow 15-day history",
   "changes": {
-    "totalCommits": 408,
-    "filesChanged": 3,
+    "totalCommits": 409,
+    "filesChanged": 4,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Add files via upload"
+    "Bungalow 15-day history"
   ],
   "fileChanges": [
     {
@@ -25,6 +25,10 @@
     },
     {
       "file": "dolphin-restaurant.html",
+      "type": "update"
+    },
+    {
+      "file": "order-history.js",
       "type": "update"
     }
   ]

@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.186",
+      "releaseDate": "2026-12-12T05:24:36.896Z",
+      "summary": "Add files via upload",
+      "details": [
+        "Add files via upload"
+      ]
+    },
+    {
       "version": "1.1.185",
       "releaseDate": "2026-12-12T04:43:17.247Z",
       "summary": "Add files via upload",
@@ -390,14 +398,6 @@
       "summary": "Hồ sơ nền đen, ảnh Bungalow, Level 100 và XP mới ×3 (#283)",
       "details": [
         "Hồ sơ nền đen, ảnh Bungalow, Level 100 và XP mới ×3 (#283)"
-      ]
-    },
-    {
-      "version": "1.1.136",
-      "releaseDate": "2026-11-15T04:54:38.374Z",
-      "summary": "Merge pull request #282 from gianghamk-hash/fix/guest-gemini35-room-count",
-      "details": [
-        "Merge pull request #282 from gianghamk-hash/fix/guest-gemini35-room-count"
       ]
     }
   ]

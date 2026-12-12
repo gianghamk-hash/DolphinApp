@@ -1,34 +1,22 @@
 {
-  "version": "1.1.187",
-  "previousVersion": "1.1.186",
-  "commit": "990fedc",
-  "previousCommit": "76a727b",
-  "buildDate": "2026-12-12T08:47:10.551Z",
-  "summary": "Bungalow 15-day history",
+  "version": "1.1.188",
+  "previousVersion": "1.1.187",
+  "commit": "ff1ac42",
+  "previousCommit": "990fedc",
+  "buildDate": "2026-12-12T08:47:59.276Z",
+  "summary": "Add files via upload",
   "changes": {
-    "totalCommits": 409,
-    "filesChanged": 4,
+    "totalCommits": 410,
+    "filesChanged": 1,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Bungalow 15-day history"
+    "Add files via upload"
   ],
   "fileChanges": [
     {
-      "file": "dolphin-bungalow.html",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-lounge.html",
-      "type": "update"
-    },
-    {
-      "file": "dolphin-restaurant.html",
-      "type": "update"
-    },
-    {
-      "file": "order-history.js",
+      "file": "manager/dashboard.html",
       "type": "update"
     }
   ]

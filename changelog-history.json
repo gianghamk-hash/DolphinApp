@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.187",
+      "releaseDate": "2026-12-12T08:47:10.551Z",
+      "summary": "Bungalow 15-day history",
+      "details": [
+        "Bungalow 15-day history"
+      ]
+    },
+    {
       "version": "1.1.186",
       "releaseDate": "2026-12-12T05:24:36.896Z",
       "summary": "Add files via upload",
@@ -390,14 +398,6 @@
       "summary": "fix(bungalow): add drink can labels and correct I-ON WATER packaging (#284)",
       "details": [
         "fix(bungalow): add drink can labels and correct I-ON WATER packaging (#284)"
-      ]
-    },
-    {
-      "version": "1.1.137",
-      "releaseDate": "2026-11-15T09:11:04.013Z",
-      "summary": "Hồ sơ nền đen, ảnh Bungalow, Level 100 và XP mới ×3 (#283)",
-      "details": [
-        "Hồ sơ nền đen, ảnh Bungalow, Level 100 và XP mới ×3 (#283)"
       ]
     }
   ]

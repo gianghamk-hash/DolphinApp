@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.183",
+      "releaseDate": "2026-12-08T01:36:01.653Z",
+      "summary": "Show Level Top 3, alert for overdue support, and rename Coldbrew (#324)",
+      "details": [
+        "Show Level Top 3, alert for overdue support, and rename Coldbrew (#324)"
+      ]
+    },
+    {
       "version": "1.1.182",
       "releaseDate": "2026-12-08T01:03:45.009Z",
       "summary": "Restore guest booking sends for Lounge and Bungalow notes (#323)",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #280 from gianghamk-hash/feat/guest-list-audit",
       "details": [
         "Merge pull request #280 from gianghamk-hash/feat/guest-list-audit"
-      ]
-    },
-    {
-      "version": "1.1.133",
-      "releaseDate": "2026-11-15T02:17:12.791Z",
-      "summary": "Merge pull request #279 from gianghamk-hash/fix/saudi-and-area-nationality-flags",
-      "details": [
-        "Merge pull request #279 from gianghamk-hash/fix/saudi-and-area-nationality-flags"
       ]
     }
   ]

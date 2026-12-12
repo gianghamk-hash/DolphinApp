@@ -1481,12 +1481,13 @@ $('h-search-btn').onclick = async () => {
   const outlet = $('h-outlet').value;
   const search = ($('h-search').value || '').toLowerCase().trim();
   if (!date) { alert('Chọn ngày!'); return; }
-  if(!DolphinOrderHistory.includes(date)){alert('Lịch sử chỉ tra cứu trực tiếp trong 5 ngày gần nhất.');return;}
+  const targets = outlet ? [outlet] : ['bungalow', 'lounge', 'restaurant', 'show'];
+  const allowedTargets = targets.filter(key => DolphinOrderHistory.includes(date, key));
+  if(!allowedTargets.length){alert(outlet==='bungalow'?'Lịch sử Bungalow chỉ tra cứu trực tiếp trong 15 ngày gần nhất.':(outlet?'Lịch sử chỉ tra cứu trực tiếp trong 5 ngày gần nhất.':'Lịch sử chỉ tra cứu trực tiếp trong 5 ngày gần nhất (riêng Bungalow là 15 ngày).'));return;}
   $('h-body').innerHTML = `<tr><td colspan="6" class="text-center py-10 text-gold-400 font-bold animate-pulse">Đang tải...</td></tr>`;
   $('h-summary').textContent = '';
-  const targets = outlet ? [outlet] : ['bungalow', 'lounge', 'restaurant', 'show'];
   const allRows = [];
-  for (const key of targets) {
+  for (const key of allowedTargets) {
     const cfg = OUTLETS[key];
     if (!cfg.colHistory) continue;
     try {

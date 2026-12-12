@@ -29,10 +29,10 @@ async function migrate(name) {
     for (const doc of page.docs) {
       scanned++;
       const data = doc.data();
-      let expiry = expiresAt(data.date);
+      let expiry = expiresAt(data.date, name);
       const archived = data.timestamp?.toMillis?.() ?? data.timestamp;
       if (!Number.isFinite(expiry) && Number.isFinite(archived) && archived > 0 && Number.isFinite(new Date(archived).valueOf())) {
-        expiry = expiresAt(dateAt(archived));
+        expiry = expiresAt(dateAt(archived), name);
       }
       if (!Number.isFinite(expiry)) {
         skipped++;

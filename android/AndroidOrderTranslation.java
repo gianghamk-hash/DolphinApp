@@ -35,8 +35,8 @@ final class AndroidOrderTranslation implements AutoCloseable {
     private static final String ORIGIN = "https://dolphinfb.store";
     private static final String BRIDGE = "DolphinMLKit";
     private static final String TARGET = "vi";
-    private static final Set<String> SOURCES = new HashSet<>(Arrays.asList("en", "ko", "hi", "ja", "es", "fr", "zh"));
-    private static final List<String> DOWNLOADS = Arrays.asList(TARGET, "ko", "hi", "ja", "es", "fr", "zh");
+    private static final Set<String> SOURCES = new HashSet<>(Arrays.asList("en", "ko", "hi", "ja", "es", "fr", "zh", "th", "ru"));
+    private static final List<String> DOWNLOADS = Arrays.asList(TARGET, "ko", "hi", "ja", "es", "fr", "zh", "th", "ru");
     private static final int MAX_NOTES = 10;
     private static final int MAX_NOTE_LENGTH = 2000;
     private static final int MAX_MESSAGE_LENGTH = 125000;

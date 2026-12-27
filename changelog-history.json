@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.189",
+      "releaseDate": "2026-12-12T08:48:33.911Z",
+      "summary": "Add files via upload",
+      "details": [
+        "Add files via upload"
+      ]
+    },
+    {
       "version": "1.1.188",
       "releaseDate": "2026-12-12T08:47:59.276Z",
       "summary": "Add files via upload",
@@ -390,14 +398,6 @@
       "summary": "ci: deploy guest request AI independently and verify live endpoint (#286)",
       "details": [
         "ci: deploy guest request AI independently and verify live endpoint (#286)"
-      ]
-    },
-    {
-      "version": "1.1.139",
-      "releaseDate": "2026-11-15T09:48:19.569Z",
-      "summary": "feat: translate guest order requests into Vietnamese for staff (#285)",
-      "details": [
-        "feat: translate guest order requests into Vietnamese for staff (#285)"
       ]
     }
   ]

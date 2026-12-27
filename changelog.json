@@ -1,26 +1,34 @@
 {
-  "version": "1.1.189",
-  "previousVersion": "1.1.188",
-  "commit": "137b6d4",
-  "previousCommit": "ff1ac42",
-  "buildDate": "2026-12-12T08:48:33.911Z",
-  "summary": "Add files via upload",
+  "version": "1.1.190",
+  "previousVersion": "1.1.189",
+  "commit": "9541042",
+  "previousCommit": "137b6d4",
+  "buildDate": "2026-12-27T09:33:19.483Z",
+  "summary": "feat: display auto-translated Call Staff notes with instant bell alert",
   "changes": {
-    "totalCommits": 411,
-    "filesChanged": 2,
+    "totalCommits": 412,
+    "filesChanged": 4,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Add files via upload"
+    "feat: display auto-translated Call Staff notes with instant bell alert"
   ],
   "fileChanges": [
     {
-      "file": "scripts/migrate-order-history.cjs",
+      "file": "dolphin-bungalow.html",
       "type": "update"
     },
     {
-      "file": "scripts/order-history.test.cjs",
+      "file": "dolphin-lounge.html",
+      "type": "update"
+    },
+    {
+      "file": "dolphin-restaurant.html",
+      "type": "update"
+    },
+    {
+      "file": "index.html",
       "type": "update"
     }
   ]

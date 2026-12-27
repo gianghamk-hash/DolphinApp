@@ -1,7 +1,7 @@
 {
-  "version": "1.1.189",
-  "buildDate": "2026-12-12T08:48:33.911Z",
-  "commit": "137b6d4",
-  "notes": "Add files via upload",
+  "version": "1.1.190",
+  "buildDate": "2026-12-27T09:33:19.483Z",
+  "commit": "9541042",
+  "notes": "feat: display auto-translated Call Staff notes with instant bell alert",
   "forceUpdate": false
 }

@@ -519,7 +519,8 @@ if(saved){const p=JSON.parse(saved);state.selectedTable=p.table;state.currentLan
 window.startCloudConnection();window.updateClock();
 setInterval(window.updateClock,1000);
 setInterval(checkDelayedOrders,15000);setInterval(checkAutoArchive,30000);
-renderAll();
+const initRole=new URLSearchParams(location.search).get('role');
+if(initRole&&window.openTargetRole)window.openTargetRole(initRole);else renderAll();
 };
 
 window.updateWelcomeLabels=function(){[{arr:TABLES_B2,p:'b2'},{arr:TABLES_B3,p:'b3'},{arr:TABLES_B4,p:'b4'}].forEach(g=>g.arr.forEach(t=>{const l=document.querySelector(`label[for="w-t-${g.p}-${t}"]`);if(l){const a=state.tableAssignments[t];const n=a?a.customerName:null;const rt=a&&a.restaurantTable?`(${a.restaurantTable})`:'';if(n)l.innerHTML=`<span>${t}</span><span class="block text-[8px] md:text-[10px] text-gold-400 font-black truncate w-full">${n.substring(0,8)} ${rt}</span>`;else l.innerHTML=`<span>${t}</span>`;}}));};
@@ -674,6 +675,7 @@ window.confirmCancelItem=async function(){const q=parseInt(document.getElementBy
 window.toggleItemPrepared=async function(id,i){if(!db)return;const o=state.orders.find(x=>x.id===id);if(!o)return;const ni=[...o.items];ni[i].isPrepared=!ni[i].isPrepared;try{await updateDoc(doc(db,COL_ORDERS,id),{items:ni});}catch(e){}};
 
 window.changeRole=function(r){state.currentRole=r;['customer','reception','bungalow','admin'].forEach(x=>{const b=document.getElementById(`btn-role-${x}`);if(!b)return;if(x===r)b.classList.add('active');else b.classList.remove('active');});renderAll();};
+window.openTargetRole=function(role){if(role==='bungalow'){sessionStorage.setItem('dolphinBunAdminAuth','true');window.changeRole('bungalow');}};
 
 window.getUsage=function(tableName){let f=0,fr=0,d=0;state.orders.forEach(o=>{if(o.table===tableName&&o.status!=='cancelled'){o.items.forEach(it=>{const c=it.cancelledQty||(it.cancelled?it.qty:0);const aq=it.qty-c;if(aq>0){if(it.id==='b-m-1')f+=aq;if(it.id==='b-m-2')fr+=aq;if(it.id.startsWith('b-m-')&&it.id!=='b-m-1'&&it.id!=='b-m-2')d+=aq;}});}});return{fries:f,fruits:fr,drinks:d};};
 window.getCurrentUsage=function(){const u=window.getUsage(state.selectedTable);for(let id in state.cart){if(id==='b-m-1')u.fries+=state.cart[id];if(id==='b-m-2')u.fruits+=state.cart[id];if(id.startsWith('b-m-')&&id!=='b-m-1'&&id!=='b-m-2')u.drinks+=state.cart[id];}return u;};

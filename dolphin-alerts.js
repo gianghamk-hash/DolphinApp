@@ -77,7 +77,7 @@
   function parentHandlesOrders(){try{return root.parent!==root && !!root.parent.dolphinOrderNotificationsReady;}catch(e){return false;}}
   function announce(message, isNewOrder){
     if(!root.document)return;
-    if(!banner){banner=document.createElement('div');banner.setAttribute('role','alert');banner.style.cssText='position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#073d3a;color:#fff;padding:18px 24px;border:2px solid #fbd77a;border-radius:14px;max-width:90vw;box-shadow:0 8px 30px #0008;cursor:pointer';banner.onclick=function(){banner.hidden=true;};document.body.appendChild(banner);}
+    if(!banner){banner=document.createElement('div');banner.setAttribute('role','alert');banner.style.cssText='position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#073d3a;color:#fff;padding:18px 24px;border:2px solid #fbd77a;border-radius:14px;max-width:90vw;box-shadow:0 8px 30px #0008;cursor:pointer';banner.onclick=function(){banner.hidden=true;};document.body.appendChild(banner);}
     banner.textContent='🔔 '+message;banner.hidden=false;clearTimeout(timer);timer=setTimeout(function(){banner.hidden=true;},12000);
     if(isNewOrder&&!parentHandlesOrders())playNewOrder();
   }

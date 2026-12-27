@@ -367,7 +367,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
 
 /* ============ ORDER NOTIFICATION ============ */
 #orderNotif{
-  display:none;position:fixed;top:calc(20px + var(--dolphin-safe-top));left:50%;
+  display:none;position:fixed;top:calc(76px + var(--dolphin-safe-top));left:50%;
   transform:translateX(-50%) translateY(-120%);z-index:9998;
   background:linear-gradient(135deg,#B91C1C 0%,#7F1D1D 100%);
   border:2px solid #FBD77A;border-radius:16px;padding:14px 18px;
@@ -860,13 +860,22 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
     }, 600);
   })();
 
-  window.openApp = function(area){
+  window.openApp = function(area, targetRole){
     if (transitionLock) return;
     if (!APP_MAP[area]) return;
-    doOpenApp(area);
+    if (currentApp === area && targetRole) {
+      var existingFrame = document.getElementById('app-frame');
+      try {
+        if (existingFrame && existingFrame.contentWindow && typeof existingFrame.contentWindow.openTargetRole === 'function') {
+          existingFrame.contentWindow.openTargetRole(targetRole);
+          return;
+        }
+      } catch(e){}
+    }
+    doOpenApp(area, targetRole);
   };
 
-  function doOpenApp(area){
+  function doOpenApp(area, targetRole){
     if (transitionLock) return;
     var baseUrl = APP_MAP[area];
     if (!baseUrl) return;
@@ -876,7 +885,7 @@ body{background:#123634;color:#fff;font-family:'Nunito',sans-serif}
     var themeKey = (window.ThemeSystem && window.ThemeSystem.getCurrent)
                    ? window.ThemeSystem.getCurrent() : 'default';
     var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
-    var url = baseUrl + sep + 'theme=' + themeKey;
+    var url = baseUrl + sep + 'theme=' + themeKey + (targetRole ? '&role=' + encodeURIComponent(targetRole) : '');
 
     transitionLock = true;
     if (location.hash !== '#' + area) {
@@ -1239,8 +1248,9 @@ window.openOrderFromNotif = function(){
     'bun_orders': 'bungalow', 'lounge_orders': 'lounge', 'res_orders': 'restaurant',
     'bun_calls': 'bungalow', 'lounge_calls': 'lounge', 'res_calls': 'restaurant'
   };
+  var roleMap = { bungalow: 'bungalow', lounge: 'staff', restaurant: 'staff' };
   var k = map[n.dataset.collection];
-  if (k && window.openApp) window.openApp(k);
+  if (k && window.openApp) window.openApp(k, roleMap[k]);
   window.closeOrderNotif();
 };
 

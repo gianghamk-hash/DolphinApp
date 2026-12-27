@@ -472,7 +472,8 @@ if(saved){const p=JSON.parse(saved);state.selectedTable=p.table;state.currentLan
 window.startCloudConnection();window.updateClock();
 setInterval(window.updateClock,1000);
 setInterval(checkServiceEndingSoon,15000);setInterval(checkDelayedOrders,15000);setInterval(checkAutoArchive,30000);
-renderAll();
+const initRole=new URLSearchParams(location.search).get('role');
+if(initRole&&window.openTargetRole)window.openTargetRole(initRole);else renderAll();
 };
 
 window.updateWelcomeLabels=function(){[{arr:TABLES_J,p:'j'},{arr:TABLES_Q,p:'q'},{arr:TABLES_LOUNGE,p:'l'}].forEach(g=>g.arr.forEach(t=>{const l=document.querySelector(`label[for="w-t-${g.p}-${t}"]`);if(l){const a=state.tableAssignments[t];const n=a?a.customerName:null;if(n)l.innerHTML=`<span>${t}</span><span class="block text-[8px] md:text-[10px] text-gold-400 font-black truncate w-full">${n.substring(0,10)}</span>`;else l.innerHTML=`<span>${t}</span>`;}}));};
@@ -543,6 +544,7 @@ window.confirmCancelItem=async function(){const q=parseInt(document.getElementBy
 window.toggleItemPrepared=async function(id,i){if(!db)return;const o=state.orders.find(x=>x.id===id);if(!o)return;const ni=[...o.items];ni[i].isPrepared=!ni[i].isPrepared;try{await updateDoc(doc(db,COL_ORDERS,id),{items:ni});}catch(e){}};
 
 window.changeRole=function(r){state.currentRole=r;['customer','reception','staff','admin'].forEach(x=>{const b=document.getElementById(`btn-role-${x}`);if(!b)return;if(x===r)b.classList.add('active');else b.classList.remove('active');});renderAll();};
+window.openTargetRole=function(role){if(role==='staff'){sessionStorage.setItem('dolphinRestAdminAuth','true');window.changeRole('staff');}};
 window.updateCart=function(id,d){if(!window.isOrderingAllowed())return;const t=TRANSLATIONS[state.currentLanguage]||TRANSLATIONS['VI'];const cur=Object.values(state.cart).reduce((a,b)=>a+b,0);if(d>0&&cur>=6){window.showToast(t.toastMax6,'⚠️');return;}const q=(state.cart[id]||0)+d;if(q<=0)delete state.cart[id];else state.cart[id]=q;window.renderCustomer();if(!document.getElementById('modal-cart').classList.contains('hidden'))window.renderCartModalItems();};
 window.handleSearch=(v)=>{state.searchTerm=v;window.renderCustomer();};
 window.changeCategory=(c)=>{state.activeCategory=c;window.renderCustomer();};

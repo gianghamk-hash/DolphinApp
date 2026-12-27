@@ -100,7 +100,7 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
   </div>
 </div>
 
-<div id="toast" class="fixed top-16 right-4 z-[200] transform translate-y-2 opacity-0 pointer-events-none transition-all duration-300">
+<div id="toast" class="fixed top-24 right-4 z-[200] transform translate-y-2 opacity-0 pointer-events-none transition-all duration-300">
   <div class="px-5 py-3 rounded-2xl glass-card border border-gold-500/50 text-gold-200 text-xs font-bold flex flex-col gap-2 shadow-[0_10px_40px_rgba(0,0,0,.5)] min-w-[220px]">
     <div class="flex items-center gap-3">
       <span id="toast-icon" class="text-base drop-shadow-md">✨</span>
@@ -802,7 +802,9 @@ window.onload = function() {
   window.startCloudConnection();
   tickClock();
   setInterval(tickClock, 30000);
-  renderAll();
+  const initRole = new URLSearchParams(location.search).get('role');
+  if (initRole && window.openTargetRole) window.openTargetRole(initRole);
+  else renderAll();
 };
 
 window.updateWelcomeLabels = function() {
@@ -1256,6 +1258,7 @@ window.changeRole = function(role){
   }
   renderAll();
 };
+window.openTargetRole = function(role){ if(role==='staff'){ sessionStorage.setItem('dolphinAdminAuth','true'); window.changeRole('staff'); } };
 window.toggleStaffView = function(mode){ state.staffViewMode = mode; window.renderStaff(); };
 
 window.getTableComboUsage = function(tableName){

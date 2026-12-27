@@ -402,12 +402,12 @@
     s.id = 'delayAlertStyles';
     s.textContent = [
       '#delayAlert{',
-      '  position:fixed;top:calc(14px + var(--dolphin-safe-top,0px));left:50%;transform:translateX(-50%) translateY(-140%);',
+      '  position:fixed;top:calc(76px + var(--dolphin-safe-top,0px));left:50%;transform:translateX(-50%) translateY(-140%);',
       '  z-index:9997;max-width:min(92vw,560px);opacity:0;pointer-events:none;',
       '  transition:transform .55s cubic-bezier(.16,1,.3,1), opacity .35s ease;',
       '  font-family:"Nunito",sans-serif;',
       '}',
-      '#orderNotif.show ~ #delayAlert{top:calc(112px + var(--dolphin-safe-top,0px))}',
+      '#orderNotif.show ~ #delayAlert{top:calc(176px + var(--dolphin-safe-top,0px))}',
       '#delayAlert [hidden]{display:none!important}',
       '#delayedSupport:not(:first-child){margin-top:5px}',
       '#delayAlert .da-support-list{display:grid;gap:6px;margin-top:6px}',
@@ -460,7 +460,7 @@
       '    <div class="da-title" id="daTitle">CÓ ĐƠN QUÁ 5 PHÚT</div>' +
       '    <div class="da-sub" id="daSub"></div>' +
       '  </div>' +
-      '  <button class="da-btn" id="daBtn" type="button">Xem ngay</button>' +
+      '  <button class="da-btn" id="daBtn" type="button">Xem</button>' +
       '</div>' +
       '<div class="da-inner" id="delayedSupport" hidden>' +
       '  <span class="da-icon" aria-hidden="true">🛎️</span>' +
@@ -471,20 +471,24 @@
       '</div>';
     document.body.appendChild(el);
 
+    var roleMap = { lounge: 'staff', bungalow: 'bungalow', restaurant: 'staff' };
     el.querySelector('#daBtn').addEventListener('click', function(e){
       e.stopPropagation();
       var areaKey = el.dataset.targetArea;
-      if (areaKey && window.openApp) window.openApp(areaKey);
+      if (areaKey && window.openApp) window.openApp(areaKey, roleMap[areaKey]);
       el.querySelector('#delayedOrders').hidden=true;
       if(el.querySelector('#delayedSupport').hidden)el.classList.remove('show');
     });
     el.querySelector('#delayedOrders').addEventListener('click', function(){
       var areaKey = el.dataset.targetArea;
-      if (areaKey && window.openApp) window.openApp(areaKey);
+      if (areaKey && window.openApp) window.openApp(areaKey, roleMap[areaKey]);
     });
     el.querySelector('#delayedSupport').addEventListener('click',function(e){
       var button=e.target.closest('[data-support-area]');
-      if(button&&window.openApp)window.openApp(button.dataset.supportArea);
+      if(button&&window.openApp){
+        var areaKey = button.dataset.supportArea;
+        window.openApp(areaKey, roleMap[areaKey]);
+      }
     });
     return el;
   }
@@ -523,7 +527,7 @@
       if(tables.length>4)details+=' và '+(tables.length-4)+' vị trí khác';
       return '<div class="da-support-row"><span class="da-sub">'+area.label+' · '+calls.length+' yêu cầu'+
         (details?' · '+details:'')+'</span><button class="da-btn" type="button" data-support-area="'+area.key+
-        '">Mở '+area.label+'</button></div>';
+        '">Xem</button></div>';
     }).join('');
     var title=el.querySelector('#delayedSupportTitle'),list=el.querySelector('#delayedSupportList');
     var message=total?total+' yêu cầu hỗ trợ quá 5 phút chưa xử lý':'';

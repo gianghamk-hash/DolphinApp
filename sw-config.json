@@ -1,5 +1,5 @@
 {
-  "version": "1.1.190",
+  "version": "1.1.191",
   "releaseDate": "2026-12-27",
-  "notes": "feat: display auto-translated Call Staff notes with instant bell alert"
+  "notes": "feat: remove Gemini AI, use 9-lang ML Kit offline + Google Translate web button"
 }

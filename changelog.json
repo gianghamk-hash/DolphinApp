@@ -1,20 +1,24 @@
 {
-  "version": "1.1.190",
-  "previousVersion": "1.1.189",
-  "commit": "9541042",
-  "previousCommit": "137b6d4",
-  "buildDate": "2026-12-27T09:33:19.483Z",
-  "summary": "feat: display auto-translated Call Staff notes with instant bell alert",
+  "version": "1.1.191",
+  "previousVersion": "1.1.190",
+  "commit": "d22c36a",
+  "previousCommit": "9541042",
+  "buildDate": "2026-12-27T10:27:51.354Z",
+  "summary": "feat: remove Gemini AI, use 9-lang ML Kit offline + Google Translate web button",
   "changes": {
-    "totalCommits": 412,
-    "filesChanged": 4,
+    "totalCommits": 413,
+    "filesChanged": 15,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "feat: display auto-translated Call Staff notes with instant bell alert"
+    "feat: remove Gemini AI, use 9-lang ML Kit offline + Google Translate web button"
   ],
   "fileChanges": [
+    {
+      "file": "android/AndroidOrderTranslation.java",
+      "type": "update"
+    },
     {
       "file": "dolphin-bungalow.html",
       "type": "update"
@@ -24,11 +28,51 @@
       "type": "update"
     },
     {
+      "file": "dolphin-profile.html",
+      "type": "update"
+    },
+    {
+      "file": "dolphin-request-translation.js",
+      "type": "update"
+    },
+    {
       "file": "dolphin-restaurant.html",
       "type": "update"
     },
     {
+      "file": "functions/guest-note-summary.js",
+      "type": "update"
+    },
+    {
+      "file": "functions/guest-note-summary.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "functions/guest-request-translation.js",
+      "type": "update"
+    },
+    {
+      "file": "functions/guest-request-translation.test.cjs",
+      "type": "update"
+    },
+    {
+      "file": "functions/index.js",
+      "type": "update"
+    },
+    {
       "file": "index.html",
+      "type": "update"
+    },
+    {
+      "file": "scripts/prepare-guest-ai-deploy.cjs",
+      "type": "update"
+    },
+    {
+      "file": "scripts/verify-guest-ai-deploy.cjs",
+      "type": "update"
+    },
+    {
+      "file": "staff-id.js",
       "type": "update"
     }
   ]

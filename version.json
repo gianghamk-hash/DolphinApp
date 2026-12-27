@@ -1,7 +1,7 @@
 {
-  "version": "1.1.190",
-  "buildDate": "2026-12-27T09:33:19.483Z",
-  "commit": "9541042",
-  "notes": "feat: display auto-translated Call Staff notes with instant bell alert",
+  "version": "1.1.191",
+  "buildDate": "2026-12-27T10:27:51.354Z",
+  "commit": "d22c36a",
+  "notes": "feat: remove Gemini AI, use 9-lang ML Kit offline + Google Translate web button",
   "forceUpdate": false
 }

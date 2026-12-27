@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.190",
+      "releaseDate": "2026-12-27T09:33:19.483Z",
+      "summary": "feat: display auto-translated Call Staff notes with instant bell alert",
+      "details": [
+        "feat: display auto-translated Call Staff notes with instant bell alert"
+      ]
+    },
+    {
       "version": "1.1.189",
       "releaseDate": "2026-12-12T08:48:33.911Z",
       "summary": "Add files via upload",
@@ -390,14 +398,6 @@
       "summary": "fix(ci): verify guest AI with runtime identity rather than deployment identity",
       "details": [
         "fix(ci): verify guest AI with runtime identity rather than deployment identity"
-      ]
-    },
-    {
-      "version": "1.1.140",
-      "releaseDate": "2026-11-15T09:52:06.039Z",
-      "summary": "ci: deploy guest request AI independently and verify live endpoint (#286)",
-      "details": [
-        "ci: deploy guest request AI independently and verify live endpoint (#286)"
       ]
     }
   ]

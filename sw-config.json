@@ -1,5 +1,5 @@
 {
-  "version": "1.1.191",
+  "version": "1.1.192",
   "releaseDate": "2026-12-27",
-  "notes": "feat: remove Gemini AI, use 9-lang ML Kit offline + Google Translate web button"
+  "notes": "feat: lower notification banners below top menu and jump directly to target staff tab"
 }

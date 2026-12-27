@@ -1,7 +1,7 @@
 {
-  "version": "1.1.191",
-  "buildDate": "2026-12-27T10:27:51.354Z",
-  "commit": "d22c36a",
-  "notes": "feat: remove Gemini AI, use 9-lang ML Kit offline + Google Translate web button",
+  "version": "1.1.192",
+  "buildDate": "2026-12-27T13:11:11.226Z",
+  "commit": "179f33f",
+  "notes": "feat: lower notification banners below top menu and jump directly to target staff tab",
   "forceUpdate": false
 }

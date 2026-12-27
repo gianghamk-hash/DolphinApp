@@ -362,6 +362,23 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
 <div class="flex gap-2.5"><button onclick="closeResetModal()" class="flex-1 bg-teal-900 border border-teal-700 text-teal-300 py-3 rounded-xl text-[11.5px] font-bold">Hủy</button><button onclick="executeSystemReset()" class="flex-1 bg-gradient-to-r from-gold-400 to-gold-500 text-black py-3 rounded-xl text-[11.5px] font-black uppercase">XÁC NHẬN</button></div>
 </div>
 </div>
+<div id="modal-call-staff" class="fixed inset-0 z-[165] modal-backdrop hidden flex items-center justify-center p-3 md:p-6">
+<div class="glass-card premium border border-gold-500/40 rounded-2xl p-5 md:p-6 max-w-md w-full shadow-2xl">
+<div class="flex items-start justify-between gap-2 mb-3">
+<div>
+<h3 id="call-staff-modal-title" class="text-gold-400 font-black text-sm md:text-base uppercase tracking-wider">🛎️ GỌI NHÂN VIÊN HỖ TRỢ</h3>
+<p id="call-staff-modal-table" class="text-[11px] text-teal-300 font-bold mt-0.5"></p>
+</div>
+<button type="button" onclick="closeCallStaffModal()" class="text-teal-300 hover:text-white text-lg font-bold px-2 py-0.5 rounded-lg" aria-label="Close">✕</button>
+</div>
+<textarea id="call-staff-note-input" rows="3" maxlength="500" oninput="document.getElementById('call-staff-error').classList.add('hidden')" class="w-full bg-teal-950/80 border border-teal-700/70 focus:border-gold-400 rounded-xl p-3 text-white text-sm placeholder-teal-400/70 outline-none resize-none" placeholder="Nhập nội dung cần hỗ trợ..."></textarea>
+<p id="call-staff-error" class="hidden text-red-400 text-xs font-bold mt-2"></p>
+<div class="flex gap-2.5 mt-4">
+<button type="button" id="call-staff-cancel-btn" onclick="closeCallStaffModal()" class="flex-1 bg-teal-900/70 hover:bg-teal-800 text-teal-200 border border-teal-700/60 font-bold py-2.5 rounded-xl text-xs uppercase">Hủy</button>
+<button type="button" id="btn-submit-call-staff" onclick="submitCallStaffOnline()" class="flex-1 bg-gradient-to-r from-gold-400 to-gold-500 text-black font-black py-2.5 rounded-xl text-xs uppercase shadow-lg">Gửi yêu cầu</button>
+</div>
+</div>
+</div>
 <div id="modal-cart" class="fixed inset-0 z-[120] modal-backdrop hidden flex items-center justify-center p-3 md:p-6">
 <div class="glass-card premium border border-teal-700/50 w-full max-w-md md:max-w-2xl modal-content relative">
 <div class="flex justify-between items-center border-b border-teal-700/50 pb-3 mb-3.5"><h3 id="lbl-confirm-title" class="font-black text-gold-400 text-[14px] md:text-lg uppercase flex items-center gap-2"><span class="icon-badge">📝</span> XÁC NHẬN</h3><button onclick="toggleCartModal(false)" class="text-teal-400 text-lg bg-teal-900/50 rounded-lg w-8 h-8 flex items-center justify-center">✕</button></div>
@@ -533,7 +550,73 @@ window.toggleCartModal=(s)=>{const m=document.getElementById('modal-cart');if(s)
 window.renderCartModalItems=function(){const t=TRANSLATIONS[state.currentLanguage]||TRANSLATIONS['VI'];document.getElementById('lbl-confirm-title').innerHTML='<span class="icon-badge">📝</span> '+t.confirmOrderTitle;document.getElementById('lbl-btn-clear').innerText=t.clearCartBtn;document.getElementById('send-btn-label').innerText=t.sendToKitchenBtn;document.getElementById('lbl-notes').innerText=t.notesPlaceholder;const list=document.getElementById('cart-items-list');list.innerHTML=Object.entries(state.cart).map(([id,q])=>{const i=MENU_ITEMS.find(x=>x.id===id);return`<div class="flex justify-between items-center bg-teal-900/60 p-3 rounded-xl border border-teal-700/50 mb-2"><span class="text-[12.5px] md:text-base font-bold text-white flex-1 mr-2">${i.name[state.currentLanguage]||i.name['VI']}</span><div class="flex items-center gap-0.5 bg-teal-950/80 rounded-xl p-1 border border-teal-700/50"><button onclick="updateCart('${id}', -1)" class="w-8 h-8 flex items-center justify-center text-teal-400">➖</button><span class="text-gold-400 font-black text-[13px] px-2 w-7 text-center tabular">${q}</span><button onclick="updateCart('${id}', 1)" class="w-8 h-8 flex items-center justify-center text-gold-400">➕</button></div></div>`;}).join('');};
 window.clearCart=()=>{state.cart={};window.toggleCartModal(false);window.renderCustomer();};
 window.sendOrderOnline=async function(b){const t=TRANSLATIONS[state.currentLanguage]||TRANSLATIONS['VI'];if(!window.isOrderingAllowed()){window.showToast(t.toastOutHours,'🚫');return;}if(state.isSending)return;const lo=sessionStorage.getItem('lastOrderTime_'+state.selectedTable);if(lo){const p=Date.now()-parseInt(lo);if(p<180000){const rs=Math.ceil((180000-p)/1000);window.showToast(t.toastWait.replace('{min}',Math.floor(rs/60)).replace('{sec}',rs%60),'⏳');return;}}const ci=Object.entries(state.cart).map(([id,q])=>{const i=MENU_ITEMS.find(x=>x.id===id);return{id,name:i.name,qty:q,cancelled:false,cancelledQty:0,isPrepared:false};});if(ci.length===0)return;state.isSending=true;document.getElementById('send-btn-spinner').classList.remove('hidden');document.getElementById('send-btn-label').innerText=t.sending;b.disabled=true;try{if(!db)throw new Error('Chưa kết nối dữ liệu');await addDoc(collection(db,COL_ORDERS),{table:state.selectedTable,time:window.getVNTime().timeString,timestamp:Date.now(),items:ci,status:'pending',notes:document.getElementById('customer-notes-input').value});sessionStorage.setItem('lastOrderTime_'+state.selectedTable,Date.now());state.cart={};window.toggleCartModal(false);window.showToast(t.toastOrderSuccess,'🚀');}catch(e){window.showToast('Chưa gửi được đơn. Giữ nguyên giỏ hàng, vui lòng kiểm tra kết nối.','❌');console.error('[Send order]',e);}finally{state.isSending=false;document.getElementById('send-btn-spinner').classList.add('hidden');b.disabled=false;renderAll();}};
-window.callStaffOnline=async function(){const t=TRANSLATIONS[state.currentLanguage]||TRANSLATIONS['VI'];if(!window.isOrderingAllowed()){window.showToast(t.toastOutHours,'🚫');return;}if(state.isCallingStaff){window.showToast(t.toastStaffComing,'🏃');return;}state.isCallingStaff=true;const ct=window.getVNTime().timeString;try{if(!db)throw new Error('Chưa kết nối dữ liệu');await addDoc(collection(db,COL_CALLS),{table:state.selectedTable,time:ct,timestamp:Date.now(),status:'pending'});window.showToast(t.toastCallStaff.replace('{time}',ct),'🛎️');setTimeout(()=>state.isCallingStaff=false,30000);}catch(e){state.isCallingStaff=false;window.showToast('Chưa gửi được yêu cầu phục vụ. Vui lòng thử lại.','❌');console.error('[Call staff]',e);}};
+const CALL_STAFF_UI={
+  VI:{title:'🛎️ GỌI NHÂN VIÊN HỖ TRỢ',placeholder:'Nhập nội dung cần hỗ trợ (VD: thêm đá, khăn giấy, thanh toán...)',required:'Vui lòng nhập nội dung cần hỗ trợ!',cancel:'Hủy',send:'Gửi yêu cầu',sending:'Đang gửi...',errSend:'Chưa gửi được yêu cầu phục vụ. Vui lòng thử lại.'},
+  EN:{title:'🛎️ CALL STAFF',placeholder:'Please enter what you need help with...',required:'Please enter your request before sending!',cancel:'Cancel',send:'Send Request',sending:'Sending...',errSend:'Could not send request. Please try again.'},
+  ZH:{title:'🛎️ 呼叫服务员',placeholder:'请输入您需要协助的内容...',required:'发送前请输入您需要协助的内容！',cancel:'取消',send:'发送请求',sending:'发送中...',errSend:'发送失败，请重试。'},
+  KO:{title:'🛎️ 직원 호출',placeholder:'도움이 필요한 내용을 입력해 주세요...',required:'보내기 전에 요청 내용을 입력해 주세요!',cancel:'취소',send:'요청 보내기',sending:'전송 중...',errSend:'요청을 전송하지 못했습니다. 다시 시도해 주세요.'},
+  JA:{title:'🛎️ スタッフ呼出',placeholder:'ご用件を入力してください...',required:'送信前にご用件を入力してください！',cancel:'キャンセル',send:'送信する',sending:'送信中...',errSend:'送信できませんでした。もう一度お試しください。'},
+  TH:{title:'🛎️ เรียกพนักงาน',placeholder:'กรุณากรอกรายละเอียดที่ต้องการให้ช่วยเหลือ...',required:'กรุณากรอกรายละเอียดก่อนส่ง!',cancel:'ยกเลิก',send:'ส่งคำขอ',sending:'กำลังส่ง...',errSend:'ไม่สามารถส่งคำขอได้ กรุณาลองอีกครั้ง'},
+  RU:{title:'🛎️ ВЫЗОВ ПЕРСОНАЛА',placeholder:'Введите, чем мы можем вам помочь...',required:'Пожалуйста, введите текст запроса!',cancel:'Отмена',send:'Отправить',sending:'Отправка...',errSend:'Не удалось отправить запрос. Попробуйте еще раз.'}
+};
+function escCallText(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+window.closeCallStaffModal=function(){
+  const m=document.getElementById('modal-call-staff');
+  if(m)m.classList.add('hidden');
+};
+window.callStaffOnline=function(){
+  const t=TRANSLATIONS[state.currentLanguage]||TRANSLATIONS['VI'];
+  const ui=CALL_STAFF_UI[state.currentLanguage]||CALL_STAFF_UI['VI'];
+  if(!window.isOrderingAllowed()){window.showToast(t.toastOutHours,'🚫');return;}
+  if(state.isCallingStaff){window.showToast(t.toastStaffComing,'🏃');return;}
+  const m=document.getElementById('modal-call-staff');
+  const inp=document.getElementById('call-staff-note-input');
+  const err=document.getElementById('call-staff-error');
+  if(!m||!inp)return;
+  document.getElementById('call-staff-modal-title').innerText=ui.title;
+  document.getElementById('call-staff-modal-table').innerText=(t.tableLabel||'')+' '+(state.selectedTable||'');
+  inp.placeholder=ui.placeholder;
+  inp.value='';
+  if(err){err.innerText='';err.classList.add('hidden');}
+  document.getElementById('call-staff-cancel-btn').innerText=ui.cancel;
+  const sub=document.getElementById('btn-submit-call-staff');
+  if(sub){sub.disabled=false;sub.innerText=ui.send;}
+  m.classList.remove('hidden');
+  setTimeout(()=>inp.focus(),50);
+};
+window.submitCallStaffOnline=async function(){
+  const t=TRANSLATIONS[state.currentLanguage]||TRANSLATIONS['VI'];
+  const ui=CALL_STAFF_UI[state.currentLanguage]||CALL_STAFF_UI['VI'];
+  if(!window.isOrderingAllowed()){window.showToast(t.toastOutHours,'🚫');return;}
+  if(state.isCallingStaff){window.showToast(t.toastStaffComing,'🏃');return;}
+  const inp=document.getElementById('call-staff-note-input');
+  const err=document.getElementById('call-staff-error');
+  const sub=document.getElementById('btn-submit-call-staff');
+  const note=inp?inp.value.trim():'';
+  if(!note){
+    if(err){err.innerText=ui.required;err.classList.remove('hidden');}
+    if(inp)inp.focus();
+    return;
+  }
+  state.isCallingStaff=true;
+  if(sub){sub.disabled=true;sub.innerText=ui.sending;}
+
+  const ct=window.getVNTime().timeString;
+  try{
+    if(!db)throw new Error('Chưa kết nối dữ liệu');
+    await addDoc(collection(db,COL_CALLS),{table:state.selectedTable,time:ct,timestamp:Date.now(),status:'pending',note,lang:state.currentLanguage||'VI'});
+    window.closeCallStaffModal();
+    if(inp)inp.value='';
+    window.showToast(t.toastCallStaff.replace('{time}',ct),'🛎️');
+    setTimeout(()=>{state.isCallingStaff=false;},30000);
+  }catch(e){
+    state.isCallingStaff=false;
+    
+    if(sub){sub.disabled=false;sub.innerText=ui.send;}
+    window.showToast(ui.errSend,'❌');
+    console.error('[Call staff]',e);
+  }
+};
 window.resolveCallOnline=async(id)=>{try{if(db)await updateDoc(doc(db,COL_CALLS,id),{status:'resolved',resolvedBy:window.getStaffName()||'N/A'});}catch(e){}};
 window.setServiceStatus=async(s)=>{if(!db)return;try{await setDoc(doc(db,COL_SETTINGS,'service'),{status:s,updatedBy:window.getStaffName()||'N/A'});window.showToast('Cập nhật thành công!','⚙️');}catch(e){window.showToast('Lỗi!','❌');}};
 window.confirmResetSystem=function(){const vn=window.getVNTime();document.getElementById('archive-date').value=vn.fullYear+'-'+String(vn.month+1).padStart(2,'0')+'-'+String(vn.dateNum).padStart(2,'0');document.getElementById('modal-reset').classList.remove('hidden');};
@@ -552,7 +635,7 @@ window.renderCustomer=function(){const t=TRANSLATIONS[state.currentLanguage]||TR
 
 window.generateOrderGridHtml=function(list,isBung){if(list.length===0)return`<div class="col-span-full empty-state" style="padding:24px 16px;"><h4>Chưa có đơn hàng</h4><p>Đơn mới sẽ xuất hiện tại đây.</p></div>`;return list.map(o=>{const dly=o.status==='pending'&&o.timestamp&&(Date.now()-o.timestamp)>300000;const items=o.items.map((it,idx)=>{const c=it.cancelledQty||(it.cancelled?it.qty:0);if(c>=it.qty)return`<div class="flex justify-between items-center text-[10px] text-red-400 line-through px-2 py-1.5 bg-red-950/40 rounded-lg border border-red-900/50"><span>${it.name['VI']||it.name}</span><span class="font-bold tabular">(x${it.qty}) HỦY</span></div>`;const aq=it.qty-c;const ct=c>0?`<span class="text-red-400 text-[8px] line-through ml-1 opacity-80">(Hủy ${c})</span>`:'';const pc=it.isPrepared?'text-red-400 font-black':'text-teal-50';const bc=it.isPrepared?'bg-red-950/20 border-red-800/50':'bg-teal-950/80 border-teal-700/50';const bp=`<button onclick="toggleItemPrepared('${o.id}', ${idx})" class="${it.isPrepared?'bg-red-600 text-white border-red-500':'bg-teal-800 text-teal-200 border-teal-600'} text-[9px] font-bold px-2 py-1.5 rounded-lg border">${it.isPrepared?'☑':'☐'}</button>`;const bc2=`<button onclick="openCancelModal('${o.id}', ${idx}, ${it.qty}, ${c})" class="text-[9px] bg-red-950/80 text-red-300 font-bold px-1.5 py-1.5 rounded-lg border border-red-900/50">✕</button>`;return`<div class="flex flex-col gap-1.5 p-2 rounded-xl border ${bc}"><span class="${pc} text-[10.5px]">• ${it.name['VI']||it.name} ${ct}</span><div class="flex items-center gap-1.5 justify-end"><span class="font-black text-gold-400 text-[11.5px] mr-auto tabular">x${aq}</span>${bp}${bc2}</div></div>`;}).join('<div class="h-1.5"></div>');let btn='';if(o.status==='pending')btn=`<button onclick="openStaffNameModal('${o.id}', 'preparing')" class="order-btn bg-gradient-to-r from-gold-400 to-gold-500 text-black font-black w-full uppercase">🔥 ${isBung?'CHUẨN BỊ':'NẤU'}</button>`;else btn=`<button onclick="openStaffNameModal('${o.id}', 'completed')" class="order-btn bg-gradient-to-r from-emerald-400 to-emerald-500 text-black font-black w-full uppercase">✅ XONG</button>`;const bc3=o.status==='preparing'?'border-gold-500/60 shadow-lg':(dly?'border-red-500 shadow-[0_0_20px_rgba(239,68,68,0.5)] animate-pulse':'border-teal-700/50');return`<div class="glass-card premium border ${bc3} order-card flex flex-col"><div class="flex justify-between items-start mb-2.5 gap-2"><span class="bg-gradient-to-r from-gold-400 to-gold-500 text-black text-[10px] font-black px-2 py-1 rounded-lg">BÀN: ${o.table}</span><div class="text-right flex flex-col items-end gap-1"><span class="text-[9.5px] text-teal-300 bg-teal-950/50 px-2 py-1 rounded tabular">${o.time}</span>${o.status==='pending'?'<span class="state-chip state-pending"><span class="dot"></span>Chờ</span>':'<span class="state-chip state-cooking"><span class="dot"></span>'+(o.preparedBy||'NV').substring(0,12)+'</span>'}${dly?'<span class="state-chip state-alert animate-bounce">⚠️ 5P</span>':''}</div></div><div class="mb-3 flex-1 space-y-2">${items}</div>${window.DolphinRequestTranslation.render(o.notes)}${btn}</div>`;}).join('');};
 
-window.renderStaff=function(){const n=window.getStaffName();const d=document.getElementById('current-staff-name-display');if(d)d.innerText=n||'⚠️ Chưa đặt';const sc=state.activeCalls;const cs=document.getElementById('staff-calls-section');if(sc.length>0){cs.classList.remove('hidden');document.getElementById('staff-calls-grid').innerHTML=sc.map(c=>`<div class="bg-red-900/40 border border-red-700/50 p-3 rounded-xl flex justify-between items-center gap-2"><div><span class="text-[11.5px] font-black text-red-200 block">🛎️ BÀN ${c.table}</span><span class="text-[9.5px] text-red-300 font-mono mt-0.5 block tabular">🕒 ${c.time||'--:--'}</span></div><button onclick="resolveCallOnline('${c.id}')" class="bg-white text-red-800 text-[10.5px] font-black px-3 py-2 rounded-lg">XONG</button></div>`).join('');}else cs.classList.add('hidden');const sp=state.orders.filter(o=>o.status!=='completed');const mine=[],other=[];sp.forEach(o=>{if(o.status==='preparing'&&n&&o.preparedBy&&o.preparedBy.includes(n))mine.push(o);else other.push(o);});document.getElementById('staff-my-orders-grid').innerHTML=window.generateOrderGridHtml(mine,false);document.getElementById('staff-other-orders-grid').innerHTML=window.generateOrderGridHtml(other,false);};
+window.renderStaff=function(){const n=window.getStaffName();const d=document.getElementById('current-staff-name-display');if(d)d.innerText=n||'⚠️ Chưa đặt';const sc=state.activeCalls;const cs=document.getElementById('staff-calls-section');if(sc.length>0){cs.classList.remove('hidden');document.getElementById('staff-calls-grid').innerHTML=sc.map(c=>`<div class="bg-red-900/40 border border-red-700/50 p-3 rounded-xl flex flex-col gap-2"><div class="flex justify-between items-center gap-2"><div><span class="text-[11.5px] font-black text-red-200 block">🛎️ BÀN ${escCallText(c.table)}</span><span class="text-[9.5px] text-red-300 font-mono mt-0.5 block tabular">🕒 ${escCallText(c.time||'--:--')}</span></div><button onclick="resolveCallOnline('${c.id}')" class="bg-white text-red-800 text-[10.5px] font-black px-3 py-2 rounded-lg shrink-0">XONG</button></div>${c.note?(window.DolphinRequestTranslation?window.DolphinRequestTranslation.render(c.note):`<div class="text-[11px] text-amber-100 bg-black/30 border border-gold-500/30 rounded-lg p-2 whitespace-pre-wrap break-words">${escCallText(c.note)}</div>`):''}</div>`).join('');}else cs.classList.add('hidden');const sp=state.orders.filter(o=>o.status!=='completed');const mine=[],other=[];sp.forEach(o=>{if(o.status==='preparing'&&n&&o.preparedBy&&o.preparedBy.includes(n))mine.push(o);else other.push(o);});document.getElementById('staff-my-orders-grid').innerHTML=window.generateOrderGridHtml(mine,false);document.getElementById('staff-other-orders-grid').innerHTML=window.generateOrderGridHtml(other,false);};
 
 window.renderReception=function(){const d=document.getElementById('current-reception-staff-name-display');if(d)d.innerText=window.getStaffName()||'⚠️ Chưa đặt';const rt=(tables,id)=>{document.getElementById(id).innerHTML=tables.map(t=>{const a=state.tableAssignments[t];const n=a?a.customerName:null;const ho=state.orders.some(o=>o.table===t&&o.status!=='completed');let bg=n?'bg-gradient-to-br from-gold-400 to-gold-500 text-black border-transparent':'bg-teal-900/40 border-teal-700/50 text-teal-300';if(ho&&!n)bg='bg-red-950/80 border-red-500/50 text-red-300';return`<button onclick="openCustomerNameModal('${t}')" class="p-2 rounded-xl border text-center ${bg} flex flex-col justify-center items-center min-h-[54px]"><span class="block text-[11.5px] font-black mb-0.5 tabular">${t}</span><span class="block text-[8.5px] font-bold w-full break-words px-0.5 opacity-90 truncate">${n?n.substring(0,12):'Trống'}</span></button>`;}).join('');};rt(TABLES_J,'reception-tables-j');rt(TABLES_Q,'reception-tables-q');rt(TABLES_LOUNGE,'reception-tables-lounge');};
 

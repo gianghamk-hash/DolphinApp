@@ -1215,8 +1215,10 @@ function showNotif(cfg, data, type){
   const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const customer = esc(data.customerName || '');
   if (type === 'call'){
+    const rawNote = String(data.note || '').trim();
+    const notePreview = rawNote ? esc(rawNote.length > 90 ? rawNote.slice(0, 90) + '…' : rawNote) : '';
     t.textContent = '🛎️ KHÁCH GỌI PHỤC VỤ!';
-    s.innerHTML = col + ' · Bàn <span class="table-hl">' + table + '</span>' + (customer ? ' · ' + customer : '');
+    s.innerHTML = col + ' · Bàn <span class="table-hl">' + table + '</span>' + (customer ? ' · ' + customer : '') + (notePreview ? '<div style="margin-top:4px;color:#ffebb0;font-weight:600;white-space:normal">💬 ' + notePreview + '</div>' : '');
   } else {
     const c = Array.isArray(data.items) ? data.items.length : 0;
     t.textContent = '🔔 CÓ ĐƠN MỚI!';

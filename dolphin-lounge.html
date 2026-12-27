@@ -535,6 +535,23 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
     <button id="lt-submit" onclick="executeLoungeTransfer()" class="flex-1 bg-gold-400 text-teal-950 rounded-xl p-3 font-black text-xs disabled:opacity-40">XÁC NHẬN CHUYỂN</button></div>
   </div>
 </div>
+<div id="modal-call-staff" class="fixed inset-0 z-[165] bg-teal-950/90 backdrop-blur-xl hidden flex items-center justify-center p-4">
+  <div class="glass-card border border-gold-500/40 rounded-2xl p-6 max-w-md w-full shadow-2xl">
+    <div class="flex items-start justify-between gap-2 mb-3">
+      <div>
+        <h3 id="call-staff-modal-title" class="text-gold-400 font-black text-base uppercase tracking-wider">🛎️ GỌI NHÂN VIÊN HỖ TRỢ</h3>
+        <p id="call-staff-modal-table" class="text-xs text-teal-300 font-bold mt-1"></p>
+      </div>
+      <button type="button" onclick="closeCallStaffModal()" class="text-teal-300 hover:text-white text-lg font-bold px-2 py-0.5 rounded-lg" aria-label="Close">✕</button>
+    </div>
+    <textarea id="call-staff-note-input" rows="3" maxlength="500" oninput="document.getElementById('call-staff-error').classList.add('hidden')" class="w-full bg-teal-950/80 border border-teal-700/70 focus:border-gold-400 rounded-xl p-3.5 text-white text-sm placeholder-teal-400/70 outline-none resize-none" placeholder="Nhập nội dung cần hỗ trợ..."></textarea>
+    <p id="call-staff-error" class="hidden text-red-400 text-xs font-bold mt-2"></p>
+    <div class="flex gap-3 mt-4">
+      <button type="button" id="call-staff-cancel-btn" onclick="closeCallStaffModal()" class="flex-1 bg-teal-900/70 hover:bg-teal-800 text-teal-200 border border-teal-700/60 font-bold py-3 rounded-xl text-xs uppercase">Hủy</button>
+      <button type="button" id="btn-submit-call-staff" onclick="submitCallStaffOnline()" class="flex-1 bg-gradient-to-r from-gold-400 to-gold-500 text-black font-black py-3 rounded-xl text-xs uppercase shadow-lg">Gửi yêu cầu</button>
+    </div>
+  </div>
+</div>
 <div id="modal-cart" class="fixed inset-0 z-[120] bg-teal-950/90 backdrop-blur-xl hidden flex items-center justify-center p-4">
   <div class="glass-card border border-teal-700/50 w-full max-w-md rounded-[2rem] overflow-hidden p-6 shadow-2xl relative">
     <div class="absolute top-0 right-0 w-32 h-32 bg-gold-500/10 blur-[40px] pointer-events-none"></div>
@@ -1398,21 +1415,72 @@ window.sendOrderOnline = async function(btn){
   } catch(e){ console.error(e);window.showToast('Chưa gửi được đơn. Giữ nguyên giỏ hàng, vui lòng kiểm tra kết nối.','❌'); }
   finally{ state.isSending=false; document.getElementById('send-btn-spinner').classList.add('hidden'); btn.disabled=false; renderAll(); }
 };
-window.callStaffOnline = async function(){
-  const t = TRANSLATIONS[state.currentLanguage] || TRANSLATIONS['EN'];
-  if(state.isCallingStaff){ window.showToast(t.toastStaffComing,'🏃'); return; }
-  state.isCallingStaff = true;
-  const time = window.getVNTime().timeString;
-  const btn = document.getElementById('btn-call-staff');
-  btn.classList.add('call-pulse');
-  try{
-    if(!db) throw new Error('Chưa kết nối dữ liệu');
-    await addDoc(collection(db,'lounge_calls'),{table:state.selectedTable,time,timestamp:Date.now(),status:'pending'});
-    window.showToast(t.toastCallStaff.replace('{time}',time),'🛎️');
-    setTimeout(()=>{ state.isCallingStaff=false; btn.classList.remove('call-pulse'); }, 30000);
-  } catch(e){ state.isCallingStaff=false; btn.classList.remove('call-pulse');window.showToast('Chưa gửi được yêu cầu phục vụ. Vui lòng thử lại.','❌');console.error('[Call staff]',e); }
+const CALL_STAFF_UI={
+  VI:{title:'🛎️ GỌI NHÂN VIÊN HỖ TRỢ',placeholder:'Nhập nội dung cần hỗ trợ (VD: thêm đá, khăn giấy, thanh toán...)',required:'Vui lòng nhập nội dung cần hỗ trợ!',cancel:'Hủy',send:'Gửi yêu cầu',sending:'Đang gửi...',errSend:'Chưa gửi được yêu cầu phục vụ. Vui lòng thử lại.'},
+  EN:{title:'🛎️ CALL STAFF',placeholder:'Please enter what you need help with...',required:'Please enter your request before sending!',cancel:'Cancel',send:'Send Request',sending:'Sending...',errSend:'Could not send request. Please try again.'},
+  ZH:{title:'🛎️ 呼叫服务员',placeholder:'请输入您需要协助的内容...',required:'发送前请输入您需要协助的内容！',cancel:'取消',send:'发送请求',sending:'发送中...',errSend:'发送失败，请重试。'},
+  KO:{title:'🛎️ 직원 호출',placeholder:'도움이 필요한 내용을 입력해 주세요...',required:'보내기 전에 요청 내용을 입력해 주세요!',cancel:'취소',send:'요청 보내기',sending:'전송 중...',errSend:'요청을 전송하지 못했습니다. 다시 시도해 주세요.'},
+  JA:{title:'🛎️ スタッフ呼出',placeholder:'ご用件を入力してください...',required:'送信前にご用件を入力してください！',cancel:'キャンセル',send:'送信する',sending:'送信中...',errSend:'送信できませんでした。もう一度お試しください。'},
+  TH:{title:'🛎️ เรียกพนักงาน',placeholder:'กรุณากรอกรายละเอียดที่ต้องการให้ช่วยเหลือ...',required:'กรุณากรอกรายละเอียดก่อนส่ง!',cancel:'ยกเลิก',send:'ส่งคำขอ',sending:'กำลังส่ง...',errSend:'ไม่สามารถส่งคำขอได้ กรุณาลองอีกครั้ง'},
+  RU:{title:'🛎️ ВЫЗОВ ПЕРСОНАЛА',placeholder:'Введите, чем мы можем вам помочь...',required:'Пожалуйста, введите текст запроса!',cancel:'Отмена',send:'Отправить',sending:'Отправка...',errSend:'Не удалось отправить запрос. Попробуйте еще раз.'}
 };
-window.resolveCallOnline = async function(id){ try{ if(db) await updateDoc(doc(db,'lounge_calls',id),{status:'resolved'}); }catch(e){} };
+function escCallText(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+window.closeCallStaffModal=function(){
+  const m=document.getElementById('modal-call-staff');
+  if(m)m.classList.add('hidden');
+};
+window.callStaffOnline=function(){
+  const t=TRANSLATIONS[state.currentLanguage]||TRANSLATIONS['VI'];
+  const ui=CALL_STAFF_UI[state.currentLanguage]||CALL_STAFF_UI['VI'];
+  if(state.isCallingStaff){window.showToast(t.toastStaffComing,'🏃');return;}
+  const m=document.getElementById('modal-call-staff');
+  const inp=document.getElementById('call-staff-note-input');
+  const err=document.getElementById('call-staff-error');
+  if(!m||!inp)return;
+  document.getElementById('call-staff-modal-title').innerText=ui.title;
+  document.getElementById('call-staff-modal-table').innerText=(t.tableLabel||'')+' '+(state.selectedTable||'');
+  inp.placeholder=ui.placeholder;
+  inp.value='';
+  if(err){err.innerText='';err.classList.add('hidden');}
+  document.getElementById('call-staff-cancel-btn').innerText=ui.cancel;
+  const sub=document.getElementById('btn-submit-call-staff');
+  if(sub){sub.disabled=false;sub.innerText=ui.send;}
+  m.classList.remove('hidden');
+  setTimeout(()=>inp.focus(),50);
+};
+window.submitCallStaffOnline=async function(){
+  const t=TRANSLATIONS[state.currentLanguage]||TRANSLATIONS['VI'];
+  const ui=CALL_STAFF_UI[state.currentLanguage]||CALL_STAFF_UI['VI'];
+  if(state.isCallingStaff){window.showToast(t.toastStaffComing,'🏃');return;}
+  const inp=document.getElementById('call-staff-note-input');
+  const err=document.getElementById('call-staff-error');
+  const sub=document.getElementById('btn-submit-call-staff');
+  const note=inp?inp.value.trim():'';
+  if(!note){
+    if(err){err.innerText=ui.required;err.classList.remove('hidden');}
+    if(inp)inp.focus();
+    return;
+  }
+  state.isCallingStaff=true;
+  if(sub){sub.disabled=true;sub.innerText=ui.sending;}
+  const btnCall=document.getElementById('btn-call-staff'); if(btnCall)btnCall.classList.add('call-pulse');
+  const ct=window.getVNTime().timeString;
+  try{
+    if(!db)throw new Error('Chưa kết nối dữ liệu');
+    await addDoc(collection(db,'lounge_calls'),{table:state.selectedTable,time:ct,timestamp:Date.now(),status:'pending',note,lang:state.currentLanguage||'VI'});
+    window.closeCallStaffModal();
+    if(inp)inp.value='';
+    window.showToast(t.toastCallStaff.replace('{time}',ct),'🛎️');
+    setTimeout(()=>{state.isCallingStaff=false;if(btnCall)btnCall.classList.remove('call-pulse');},30000);
+  }catch(e){
+    state.isCallingStaff=false;
+    if(btnCall)btnCall.classList.remove('call-pulse');
+    if(sub){sub.disabled=false;sub.innerText=ui.send;}
+    window.showToast(ui.errSend,'❌');
+    console.error('[Call staff]',e);
+  }
+};
+window.resolveCallOnline = async function(id){ try{ if(db) await updateDoc(doc(db,'lounge_calls',id),{status:'resolved',resolvedBy:window.getStaffName()||'N/A'}); }catch(e){} };
 
 window.confirmResetSystem = function(){
   const t = window.getVNTime();
@@ -1634,7 +1702,7 @@ window.renderStaff = function(){
   const cSec = document.getElementById('staff-calls-section');
   if(state.activeCalls.length){
     cSec.classList.remove('hidden');
-    document.getElementById('staff-calls-grid').innerHTML = state.activeCalls.map(c=>`<div class="bg-red-900/40 border border-red-700/50 p-4 rounded-xl flex justify-between items-center shadow-inner"><div><span class="text-xs font-black text-red-200 block drop-shadow-sm">🛎️ BÀN ${c.table}</span><span class="text-[10px] text-red-300 font-mono mt-1.5 block opacity-90">🕒 ${c.time||'--:--'}</span></div><button onclick="resolveCallOnline('${c.id}')" class="bg-white text-red-800 text-[10px] font-black px-4 py-2.5 rounded-lg shadow-md hover:bg-red-50 transition-colors">Xong</button></div>`).join('');
+    document.getElementById('staff-calls-grid').innerHTML = state.activeCalls.map(c=>`<div class="bg-red-900/40 border border-red-700/50 p-4 rounded-xl flex flex-col gap-2.5 shadow-inner"><div class="flex justify-between items-center gap-2"><div><span class="text-xs font-black text-red-200 block drop-shadow-sm">🛎️ BÀN ${escCallText(c.table)}</span><span class="text-[10px] text-red-300 font-mono mt-1.5 block opacity-90">🕒 ${escCallText(c.time||'--:--')}</span></div><button onclick="resolveCallOnline('${c.id}')" class="bg-white text-red-800 text-[10px] font-black px-4 py-2.5 rounded-lg shadow-md hover:bg-red-50 transition-colors shrink-0">Xong</button></div>${c.note?(window.DolphinRequestTranslation?window.DolphinRequestTranslation.render(c.note):`<div class="text-xs text-amber-100 bg-black/30 border border-gold-500/30 rounded-lg p-2.5 whitespace-pre-wrap break-words">${escCallText(c.note)}</div>`):''}</div>`).join('');
   } else cSec.classList.add('hidden');
 
   const pending = state.orders.filter(o=>o.status!=='completed');

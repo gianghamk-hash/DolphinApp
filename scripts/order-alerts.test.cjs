@@ -48,7 +48,7 @@ test('FCM only de-duplicates order/call alerts; Manager reminder alarms still no
   window.DolphinPush.active=false;
   assert.equal(await alerts.systemNotify('Khách gọi','BGL 201','bun_calls-call1'),true);
   assert.equal(await alerts.systemNotify('Đơn mới','BGL 201','bun_orders-order1'),true);
-  assert.deepEqual(emitted,[['Báo thức Manager',true],['Khách gọi',true],['Đơn mới',false]]);
+  assert.deepEqual(emitted,[['Báo thức Manager',true],['Khách gọi',false],['Đơn mới',false]]);
 });
 
 test('support requests ring once after five minutes and clear when handled',()=>{

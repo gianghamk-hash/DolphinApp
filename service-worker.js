@@ -250,7 +250,7 @@ self.addEventListener('push', event => {
       badge: BASE + '/pwa-icons/icon-96.png.png',
       data: {url: payload.url || BASE + '/'},
       renotify: false,
-      silent: payload.kind !== 'order'
+      silent: payload.kind !== 'order' && payload.kind !== 'call'
     };
     await self.registration.showNotification(String(payload.title || 'Dolphin · Thông báo mới').slice(0,100),options);
   })());

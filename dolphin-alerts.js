@@ -71,8 +71,9 @@
     try{
       if(root.parent!==root && root.parent.DolphinAlerts)root.parent.DolphinAlerts.unlock();
       if(!ctx)ctx=new(root.AudioContext||root.webkitAudioContext)();
-      if(ctx.state==='suspended')ctx.resume().catch(function(){});
+      if(ctx.state==='suspended')return ctx.resume().catch(function(){});
     }catch(e){}
+    return Promise.resolve();
   }
   function parentHandlesOrders(){try{return root.parent!==root && !!root.parent.dolphinOrderNotificationsReady;}catch(e){return false;}}
   function announce(message, isNewOrder){
@@ -81,9 +82,8 @@
     banner.textContent='🔔 '+message;banner.hidden=false;clearTimeout(timer);timer=setTimeout(function(){banner.hidden=true;},12000);
     if(isNewOrder&&!parentHandlesOrders())playNewOrder();
   }
-  function playNewOrder(){
+  function ringBell(){
     try {
-      unlock();
       if(!ctx||ctx.state!=='running')return;
       const now = ctx.currentTime;
       const master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination);
@@ -112,6 +112,15 @@
       if (navigator.vibrate){ try { navigator.vibrate([200,100,200,100,400]); } catch(e){} }
     } catch(e){ console.warn('[Notif]', e); }
   }
+  function playNewOrder(){
+    try {
+      var ready = unlock();
+      if(ctx && ctx.state==='running'){ ringBell(); return; }
+      if(ready && typeof ready.then==='function'){
+        ready.then(function(){ if(ctx && ctx.state==='running') ringBell(); });
+      }
+    } catch(e){ console.warn('[Notif]', e); }
+  }
 
   function connectionError(error){
     console.error('[Realtime notification]',error);
@@ -130,7 +139,7 @@
     var isOrderOrCall=/^(bun|lounge|res)_(orders|calls)-/.test(String(tag||''));
     if(isOrderOrCall && root.DolphinPush && root.DolphinPush.active)return false;
     if(!('Notification' in root)||Notification.permission!=='granted')return false;
-    var options={body:body,tag:tag,silent:!/^(bun|lounge|res)_orders-/.test(String(tag||'')),icon:base+'pwa-icons/icon-192.png.png',badge:base+'pwa-icons/icon-96.png.png'};
+    var options={body:body,tag:tag,silent:!/^(bun|lounge|res)_(orders|calls)-/.test(String(tag||'')),icon:base+'pwa-icons/icon-192.png.png',badge:base+'pwa-icons/icon-96.png.png'};
     try{
       var reg=navigator.serviceWorker && await navigator.serviceWorker.getRegistration(base);
       if(reg && reg.active){await reg.showNotification(title,options);return true;}

@@ -18,7 +18,7 @@ import java.util.Map;
 /** Receives FCM even when the WebView is suspended or the Android screen is locked. */
 public class DolphinMessagingService extends FirebaseMessagingService {
     private static final String CHANNEL = "dolphin_manager_orders";
-    private static final String QUIET_CHANNEL = "dolphin_service_requests";
+    private static final String CALL_CHANNEL = "dolphin_service_requests_v2";
 
     @Override public void onNewToken(@NonNull String token) {
         super.onNewToken(token);
@@ -39,15 +39,12 @@ public class DolphinMessagingService extends FirebaseMessagingService {
         NotificationManager mgr = getSystemService(NotificationManager.class);
         if (mgr == null) return;
         boolean isOrder = "order".equals(data.get("kind"));
-        String channelId = isOrder ? CHANNEL : QUIET_CHANNEL;
+        String channelId = isOrder ? CHANNEL : CALL_CHANNEL;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(channelId,
-                    isOrder ? "Dolphin · Order mới" : "Dolphin · Gọi phục vụ",
-                    isOrder ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW);
-            if (!isOrder) {
-                channel.setSound(null, null);
-                channel.enableVibration(false);
-            }
+                    isOrder ? "Dolphin · Order mới" : "Dolphin · Yêu cầu hỗ trợ",
+                    NotificationManager.IMPORTANCE_HIGH);
+            channel.enableVibration(true);
             mgr.createNotificationChannel(channel);
         }
         Intent intent = new Intent(this, MainActivity.class);
@@ -61,8 +58,8 @@ public class DolphinMessagingService extends FirebaseMessagingService {
                 .setContentTitle(data.get("title") == null ? "Dolphin" : data.get("title"))
                 .setContentText(data.get("body") == null ? "Có yêu cầu mới." : data.get("body"))
                 .setAutoCancel(true)
-                .setPriority(isOrder ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_LOW)
-                .setSilent(!isOrder)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setSilent(false)
                 .setContentIntent(tap);
         try {
             mgr.notify(id, n.build());

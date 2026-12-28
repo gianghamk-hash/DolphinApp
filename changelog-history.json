@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.192",
+      "releaseDate": "2026-12-27T13:11:11.226Z",
+      "summary": "feat: lower notification banners below top menu and jump directly to target staff tab",
+      "details": [
+        "feat: lower notification banners below top menu and jump directly to target staff tab"
+      ]
+    },
+    {
       "version": "1.1.191",
       "releaseDate": "2026-12-27T10:27:51.354Z",
       "summary": "feat: remove Gemini AI, use 9-lang ML Kit offline + Google Translate web button",
@@ -390,14 +398,6 @@
       "summary": "Fix guest AI surcharge and itemised lobster summaries",
       "details": [
         "Fix guest AI surcharge and itemised lobster summaries"
-      ]
-    },
-    {
-      "version": "1.1.142",
-      "releaseDate": "2026-11-15T10:26:02.971Z",
-      "summary": "Level 100: ascending visual effects, full XP sandbox and XP ×5 (#287)",
-      "details": [
-        "Level 100: ascending visual effects, full XP sandbox and XP ×5 (#287)"
       ]
     }
   ]

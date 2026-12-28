@@ -1,7 +1,7 @@
 {
-  "version": "1.1.192",
-  "buildDate": "2026-12-27T13:11:11.226Z",
-  "commit": "179f33f",
-  "notes": "feat: lower notification banners below top menu and jump directly to target staff tab",
+  "version": "1.1.193",
+  "buildDate": "2026-12-28T09:55:11.365Z",
+  "commit": "2cf1bbd",
+  "notes": "fix: enable Bungalow and Call Staff notification sounds across APK, Web, and Reception tab",
   "forceUpdate": false
 }

@@ -15,7 +15,7 @@ const namePolicy=require('./staff-name-policy.cjs');
 const {recordRanking}=require('./staff-ranking-history.cjs');
 const opts={region:'asia-southeast1',maxInstances:8,timeoutSeconds:60};
 const KINDS=new Set(['lounge_tables','bun_tables','show_tables','res_tables','lounge_orders','bun_orders','res_orders']);
-const SHOW=new Set(['combo1','combo2','combo3','singer1','singer2','singer3']);
+const SHOW=new Set(['combo1','combo2','combo3','singer1','singer2','singer3','countdown1','countdown2','countdown3']);
 const EXCLUDED=new Set(['FOC','TA_UNPAID','KTOUR']);
 function fail(msg){throw new HttpsError('invalid-argument',msg);}
 function str(x,n=100){if(typeof x!=='string')return '';return x.normalize('NFC').trim().replace(/\s+/g,' ').slice(0,n);}

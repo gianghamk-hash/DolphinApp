@@ -267,7 +267,7 @@ const payTxt = b => b.payment ? (b.payment === 'FOC' ? `FOC${b.focNote ? ' (' + 
 window.togglePay = () => $('b-foc-wrap').classList.toggle('hidden', $('b-pay').value !== 'FOC');
 
 /* ===== DAILY SHOW (GIỮ NGUYÊN ID CŨ) & SHOW CA SĨ ===== */
-const SHOW_GROUPS = {daily:'DAILY SHOW',singer:'SHOW CA SĨ'};
+const SHOW_GROUPS = {daily:'DAILY SHOW',singer:'SHOW CA SĨ',countdown:'COUNTDOWN COMBO'};
 const COMBOS = {
   'combo1': {
     group: 'daily', name: 'COMBO 1', price: '1390K', icon: '🥇',
@@ -307,6 +307,27 @@ const COMBOS = {
     allowedDrinks:['COKE','I-ON WATER 300ML','BIA TIGER'],
     fixedFoods:{'HẠT ĐIỀU TẨM VỊ':1,'MỰC KHÔ':1,'PHÔ MAI SỢI':1},
     drinkLabel:'Chọn đúng 08 đồ uống'
+  },
+  'countdown1': {
+    group:'countdown',name:'COMBO 1',price:'2.290.000 VND',icon:'🎆',
+    guests:'2–4 người',maxDrinks:4,maxFoods:0,
+    allowedDrinks:['VIRGIN COLADA (MOCKTAIL)','SHIRLEY TEMPLE (MOCKTAIL)','DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)'],
+    fixedFoods:{'ĐĨA COLDCUT':1},
+    drinkLabel:'Chọn đúng 04 đồ uống'
+  },
+  'countdown2': {
+    group:'countdown',name:'COMBO 2',price:'2.290.000 VND',icon:'🥂',
+    guests:'2–4 người',maxDrinks:1,maxFoods:0,
+    allowedDrinks:['DE BORTOLI DB FAMILY SELECTION SHIRAZ CABERNET (RIVERINA)','DE BORTOLI DB FAMILY SELECTION SEMILLON CHARDONNAY (RIVERINA)'],
+    fixedFoods:{'ĐĨA COLDCUT':1},
+    drinkLabel:'Chọn đúng 01 chai rượu vang'
+  },
+  'countdown3': {
+    group:'countdown',name:'COMBO 3',price:'3.290.000 VND',icon:'🎉',
+    guests:'6–8 người',maxDrinks:12,maxFoods:1,
+    allowedDrinks:['COKE','I-ON WATER 300ML','BIA TIGER'],
+    singleFoodChoices:['ĐĨA COLDCUT','ĐĨA HOA QUẢ'],
+    drinkLabel:'Tối đa 12 đồ uống'
   }
 };
 const comboGroup = id => COMBOS[id]?.group || 'daily';
@@ -592,7 +613,7 @@ window.openService = label => {
         <div class="font-black text-sm text-gold-400 mt-1">${c.name}</div>
         <div class="text-[10px] text-teal-200 font-bold">${c.price}</div>
         <div class="text-[9px] text-teal-300 mt-1">${c.guests||'Daily Show'}</div>
-        <div class="text-[9px] text-teal-400 mt-1">🥤 ${c.maxDrinks}${c.fixedFoods?' • 🍢 Có sẵn đồ ăn':' • 🍢 Tối đa '+c.maxFoods+' set'}</div>
+        <div class="text-[9px] text-teal-400 mt-1">🥤 ${c.maxDrinks}${c.fixedFoods?' • 🍢 Có sẵn đồ ăn':c.singleFoodChoices?' • 🍢 Chọn 1 món ăn':' • 🍢 Tối đa '+c.maxFoods+' set'}</div>
       </div>`).join('')}
   `).join('');
 
@@ -612,13 +633,18 @@ window.openService = label => {
       const qty=Object.values(b.service.foods).map(v=>Number(v));
       setInput.value=qty.some(n=>n>0)?'1':'0';
     }
+    const pickInputs=document.querySelectorAll('input[data-g="foods_pick"]');
+    if(pickInputs.length && b.service.foods){
+      const savedFood=Object.keys(b.service.foods).find(k=>Number(b.service.foods[k])>0);
+      pickInputs.forEach(r=>{ r.checked=(r.value===savedFood); });
+    }
 
     updCounters();
   } else {
     $('s-detail-wrap').classList.add('hidden');
   }
 
-  document.querySelectorAll('.s-inp').forEach(i => i.disabled = svcLocked);
+  document.querySelectorAll('.s-inp, input[data-g="foods_pick"]').forEach(i => i.disabled = svcLocked);
   document.querySelectorAll('.combo-card').forEach(c => { if(svcLocked) c.style.pointerEvents = 'none'; });
 
   openM('m-service');
@@ -642,13 +668,19 @@ window.selectCombo = (comboId, resetInputs = true) => {
   `).join('');
 
   // Một set bao gồm TẤT CẢ món: mỗi món đúng 01 đĩa. Không bán riêng trong combo.
-  const list=c.fixedFoods?Object.keys(c.fixedFoods):c.allowedFoods;
+  const list=c.fixedFoods?Object.keys(c.fixedFoods):(c.singleFoodChoices||c.allowedFoods||[]);
   const foodDetail=list.map(name=>'01 '+esc(name)).join(' · ');
   $('s-foods').innerHTML=c.fixedFoods?
     '<div class="bg-black/30 border border-gold-500/50 rounded-xl p-3 mt-1">'+
     '<div class="text-[11px] text-gold-400 font-black">🎁 ĐỒ ĂN ĐI KÈM (ĐÃ BAO GỒM, KHÔNG ĐƯỢC TĂNG)</div>'+
     '<div class="text-[11px] text-teal-100 mt-2">'+foodDetail+'</div>'+
     '<div class="text-[11px] text-gold-300 mt-2">Số lượng: 01 set cố định</div></div>' :
+    c.singleFoodChoices?
+    '<div class="bg-black/30 border border-gold-500/50 rounded-xl p-3 mt-1">'+
+    '<div class="text-[11px] text-gold-400 font-black">🍽️ CHỌN 01 MÓN ĐỒ ĂN ĐI KÈM (CHỈ CHỌN 1)</div>'+
+    '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">'+
+    c.singleFoodChoices.map(name=>'<label class="flex items-center gap-2.5 bg-teal-950/70 border border-gold-500/40 rounded-xl px-3 py-2.5 cursor-pointer hover:border-gold-400"><input type="radio" name="s-food-pick" data-g="foods_pick" value="'+esc(name)+'" onchange="updCounters()" class="accent-amber-400 w-4 h-4"><span class="text-xs font-bold text-teal-100">'+esc(name)+'</span></label>').join('')+
+    '</div></div>' :
     '<div class="bg-black/30 border border-teal-700/50 rounded-xl p-3 mt-1">'+
     '<div class="text-[11px] text-gold-400 font-black">🍢 ĐỒ ĂN ĐI KÈM (GỒM: '+foodDetail+')</div>'+
     '<div class="text-[11px] text-teal-200 mt-2">01 set gồm đầy đủ các món trên, mỗi món 01 đĩa. Không chọn riêng lẻ.</div>'+
@@ -684,15 +716,21 @@ window.updCounters = () => {
   $('s-drinks-count').title=c.drinkLabel||'Số đồ uống đã chọn';
   $('s-drinks-count').className = `text-xs font-black px-2 py-1 rounded ${dTotal === c.maxDrinks ? 'text-red-400 bg-red-900/40' : 'text-emerald-400 bg-black/40'}`;
 
-  const setInput=document.querySelector('.s-inp[data-g="foods_set"]');
-  let setQty=setInput?Number(setInput.value||0):1;
-  if(setInput && (!Number.isInteger(setQty)||setQty<0||setQty>1)){
-    toast('Đồ ăn đi kèm chỉ được tối đa 01 set!', '⚠️');
-    setQty=Math.min(1,Math.max(0,Number.isFinite(setQty)?Math.floor(setQty):0));
-    setInput.value=String(setQty);
+  if(c.singleFoodChoices){
+    const picked=document.querySelector('input[data-g="foods_pick"]:checked');
+    $('s-foods-count').innerText=picked?'1/1 món':'0/1 món';
+    $('s-foods-count').className='text-xs font-black px-2 py-1 rounded '+(picked?'text-emerald-400 bg-black/40':'text-gold-400 bg-black/40');
+  } else {
+    const setInput=document.querySelector('.s-inp[data-g="foods_set"]');
+    let setQty=setInput?Number(setInput.value||0):1;
+    if(setInput && (!Number.isInteger(setQty)||setQty<0||setQty>1)){
+      toast('Đồ ăn đi kèm chỉ được tối đa 01 set!', '⚠️');
+      setQty=Math.min(1,Math.max(0,Number.isFinite(setQty)?Math.floor(setQty):0));
+      setInput.value=String(setQty);
+    }
+    $('s-foods-count').innerText=c.fixedFoods?'01 set (cố định)':setQty+'/1 set';
+    $('s-foods-count').className='text-xs font-black px-2 py-1 rounded text-gold-400 bg-black/40';
   }
-  $('s-foods-count').innerText=c.fixedFoods?'01 set (cố định)':setQty+'/1 set';
-  $('s-foods-count').className='text-xs font-black px-2 py-1 rounded text-gold-400 bg-black/40';
 };
 
 window.saveService = async () => {
@@ -716,6 +754,11 @@ window.saveService = async () => {
   if(drinkTotal>selected.maxDrinks)return toast('Vượt số đồ uống cho phép!', '⚠️');
   if(selected.fixedFoods){
     service.foods={...selected.fixedFoods};
+  } else if(selected.singleFoodChoices){
+    const picked=document.querySelector('input[data-g="foods_pick"]:checked')?.value||'';
+    if(!selected.singleFoodChoices.includes(picked))
+      return toast('Vui lòng chọn 1 món đồ ăn ('+selected.singleFoodChoices.join(' hoặc ')+')!', '⚠️');
+    service.foods[picked]=1;
   } else {
     const foodInput=document.querySelector('.s-inp[data-g="foods_set"]');
     const raw=foodInput?.value.trim()??'';

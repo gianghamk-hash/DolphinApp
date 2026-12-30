@@ -20,7 +20,7 @@ test('Singer Show has three unique combo IDs and printed prices',()=>{
   assert.deepEqual(['singer1','singer2','singer3'].map(id=>combos[id].price),
     ['2.290.000 VND','2.290.000 VND','3.290.000 VND']);
   assert(['singer1','singer2','singer3'].every(id=>combos[id].group==='singer'));
-  assert.equal(Object.keys(combos).length,6);
+  assert.equal(Object.keys(combos).length,9);
 });
 test('Singer Combo 1 has two fixed dishes and four cocktail/mocktail selections',()=>{
   const c=combos.singer1;
@@ -91,4 +91,18 @@ test('Historical Daily combo IDs and order schema remain backward-compatible',()
 test('Invalid drink amounts rejected before Firestore write',()=>{
   assert.match(html,/Number\.isSafeInteger\(Number\(i\.value\)\)/);
   assert.match(html,/Số đồ uống phải là số nguyên không âm/);
+});
+
+test('Countdown Combo group has three combos with Coldcut / single food choice rules',()=>{
+  assert.equal(context.SHOW_GROUPS.countdown,'COUNTDOWN COMBO');
+  assert(['countdown1','countdown2','countdown3'].every(id=>combos[id].group==='countdown'));
+  assert.deepEqual(Array.from(combos.countdown1.allowedDrinks),Array.from(combos.singer1.allowedDrinks));
+  assert.equal(combos.countdown1.maxDrinks,4);
+  assert.deepEqual(Object.keys(combos.countdown1.fixedFoods),['ĐĨA COLDCUT']);
+  assert.deepEqual(Array.from(combos.countdown2.allowedDrinks),Array.from(combos.singer2.allowedDrinks));
+  assert.equal(combos.countdown2.maxDrinks,1);
+  assert.deepEqual(Object.keys(combos.countdown2.fixedFoods),['ĐĨA COLDCUT']);
+  assert.deepEqual(Array.from(combos.countdown3.allowedDrinks),Array.from(combos.singer3.allowedDrinks));
+  assert.equal(combos.countdown3.maxDrinks,12);
+  assert.deepEqual(Array.from(combos.countdown3.singleFoodChoices),['ĐĨA COLDCUT','ĐĨA HOA QUẢ']);
 });

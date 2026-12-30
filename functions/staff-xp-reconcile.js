@@ -36,7 +36,7 @@ function workRate(at,date){
  if(time)return {factor:time<WORK_RATE_ROLLOUT_START?0.01:1,uncertain:time>=WORK_RATE_ROLLOUT_START&&time<WORK_RATE_ROLLOUT_END};
  return {factor:date<'2026-11-03'?0.01:1,uncertain:date==='2026-11-03'};
 }
-const showPrices=Object.freeze({combo1:1390000,combo2:790000,combo3:2000000,singer1:2290000,singer2:2290000,singer3:3290000});
+const showPrices=Object.freeze({combo1:1390000,combo2:790000,combo3:2000000,singer1:2290000,singer2:2290000,singer3:3290000,countdown1:2290000,countdown2:2290000,countdown3:3290000});
 async function assertManager(req){
  const uid=req.auth?.uid;
  if(!uid)throw new HttpsError('unauthenticated','Chưa đăng nhập');

@@ -3,7 +3,7 @@
 // NOTE: source Firestore collections must be protected from forged staff writes before enabling automatic XP.
 const crypto=require('node:crypto');
 const xp=require('./staff-xp-engine.cjs');
-const SHOW_PRICES=Object.freeze({combo1:1390000,combo2:790000,combo3:2000000,singer1:2290000,singer2:2290000,singer3:3290000});
+const SHOW_PRICES=Object.freeze({combo1:1390000,combo2:790000,combo3:2000000,singer1:2290000,singer2:2290000,singer3:3290000,countdown1:2290000,countdown2:2290000,countdown3:3290000});
 const EXCLUDED=new Set(['FOC','TA_UNPAID','KTOUR']);
 function clean(v){return String(v||'').normalize('NFC').trim().replace(/\s+/g,' ');}
 function names(v){return [...new Map(clean(v).split('&').map(clean).filter(Boolean).map(n=>[n.toLocaleLowerCase('vi-VN'),n])).values()];}

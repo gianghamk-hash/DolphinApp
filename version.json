@@ -1,7 +1,7 @@
 {
-  "version": "1.1.195",
-  "buildDate": "2026-12-30T09:39:52.218Z",
-  "commit": "c37ccbf",
-  "notes": "feat(show): add exclusive cocktails to Countdown Combo 3",
+  "version": "1.1.196",
+  "buildDate": "2026-12-30T09:47:25.327Z",
+  "commit": "c2621f5",
+  "notes": "feat(show): cap Countdown Combo 3 exclusive cocktails at 2 total",
   "forceUpdate": false
 }

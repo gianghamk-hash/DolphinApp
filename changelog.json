@@ -1,18 +1,18 @@
 {
-  "version": "1.1.195",
-  "previousVersion": "1.1.194",
-  "commit": "c37ccbf",
-  "previousCommit": "3dbdd57",
-  "buildDate": "2026-12-30T09:39:52.218Z",
-  "summary": "feat(show): add exclusive cocktails to Countdown Combo 3",
+  "version": "1.1.196",
+  "previousVersion": "1.1.195",
+  "commit": "c2621f5",
+  "previousCommit": "c37ccbf",
+  "buildDate": "2026-12-30T09:47:25.327Z",
+  "summary": "feat(show): cap Countdown Combo 3 exclusive cocktails at 2 total",
   "changes": {
-    "totalCommits": 417,
+    "totalCommits": 418,
     "filesChanged": 2,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "feat(show): add exclusive cocktails to Countdown Combo 3"
+    "feat(show): cap Countdown Combo 3 exclusive cocktails at 2 total"
   ],
   "fileChanges": [
     {

@@ -3,7 +3,7 @@
 <head>
 <script src="./order-history.js"></script>
 <meta charset="UTF-8">
-<script src="./dolphin-navigation.js?v=1.1.194" defer></script>
+<script src="./dolphin-navigation.js?v=1.1.193" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dolphin Halong Cruise - Quản Lý Show</title>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -28,7 +28,7 @@ body{background:#240509;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;-w
 .combo-card{border:2px solid rgba(229,180,85,.3);border-radius:12px;padding:12px;cursor:pointer;transition:.2s;background:rgba(0,0,0,.3)}
 .combo-card.active{border-color:#FBBF24;background:rgba(251,191,36,.15);box-shadow:0 0 15px rgba(251,191,36,.2)}
 </style>
-<script src="master.js?v=1.1.194-manager-show" defer></script>
+<script src="master.js?v=1.1.193-manager-show" defer></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#123634">
 <meta name="color-scheme" content="dark">
@@ -325,9 +325,13 @@ const COMBOS = {
   'countdown3': {
     group:'countdown',name:'COMBO 3',price:'3.290.000 VND',icon:'🎉',
     guests:'6–8 người',maxDrinks:12,maxFoods:1,
-    allowedDrinks:['COKE','I-ON WATER 300ML','BIA TIGER'],
+    allowedDrinks:['COKE','I-ON WATER 300ML','BIA TIGER','DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)'],
+    exclusiveDrinkGroups:[
+      ['COKE','I-ON WATER 300ML','BIA TIGER'],
+      ['DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)']
+    ],
     singleFoodChoices:['ĐĨA COLDCUT','ĐĨA HOA QUẢ'],
-    drinkLabel:'Tối đa 12 đồ uống'
+    drinkLabel:'Tối đa 12 đồ uống (chọn Cocktail thì chỉ chọn Cocktail)'
   }
 };
 const comboGroup = id => COMBOS[id]?.group || 'daily';
@@ -639,12 +643,12 @@ window.openService = label => {
       pickInputs.forEach(r=>{ r.checked=(r.value===savedFood); });
     }
 
+    document.querySelectorAll('.s-inp, input[data-g="foods_pick"]').forEach(i => i.disabled = svcLocked);
     updCounters();
   } else {
     $('s-detail-wrap').classList.add('hidden');
+    document.querySelectorAll('.s-inp, input[data-g="foods_pick"]').forEach(i => i.disabled = svcLocked);
   }
-
-  document.querySelectorAll('.s-inp, input[data-g="foods_pick"]').forEach(i => i.disabled = svcLocked);
   document.querySelectorAll('.combo-card').forEach(c => { if(svcLocked) c.style.pointerEvents = 'none'; });
 
   openM('m-service');
@@ -661,8 +665,11 @@ window.selectCombo = (comboId, resetInputs = true) => {
   $('s-detail-wrap').classList.remove('hidden');
   
   // Render Đồ uống
-  $('s-drinks').innerHTML = c.allowedDrinks.map(n => `
-    <label class="text-[10px] font-bold text-teal-200 uppercase">${n}
+  const exNote = c.exclusiveDrinkGroups
+    ? '<div class="col-span-full text-[10px] font-bold text-gold-300 bg-black/35 border border-gold-500/40 rounded-xl px-3 py-2 mb-1">🍸 Lưu ý: Chọn Cocktail thì chỉ được chọn trong 2 loại Cocktail (không chọn chung với Coke / Nước / Bia Tiger). Xóa về 0 để đổi nhóm.</div>'
+    : '';
+  $('s-drinks').innerHTML = exNote + c.allowedDrinks.map(n => `
+    <label data-drink-wrap="${n}" class="text-[10px] font-bold ${n.includes('COCKTAIL')?'text-gold-300':'text-teal-200'} uppercase transition-opacity">${n}
       <input type="number" min="0" data-k="${n}" data-g="drinks" oninput="updCounters()" class="s-inp inp mt-1" placeholder="0">
     </label>
   `).join('');
@@ -701,6 +708,27 @@ window.updCounters = () => {
   if (!currentCombo) return;
   const c = COMBOS[currentCombo];
   
+  // Nhóm đồ uống loại trừ (VD: Cocktail không chọn chung với Coke/Nước/Bia)
+  if (c.exclusiveDrinkGroups) {
+    const inputs = [...document.querySelectorAll('.s-inp[data-g="drinks"]')];
+    let activeGroupIdx = -1;
+    for (let gi = 0; gi < c.exclusiveDrinkGroups.length; gi++) {
+      const grp = c.exclusiveDrinkGroups[gi];
+      if (inputs.some(i => grp.includes(i.dataset.k) && (parseInt(i.value) || 0) > 0)) {
+        activeGroupIdx = gi;
+        break;
+      }
+    }
+    inputs.forEach(i => {
+      const grpIdx = c.exclusiveDrinkGroups.findIndex(g => g.includes(i.dataset.k));
+      const blocked = activeGroupIdx !== -1 && grpIdx !== -1 && grpIdx !== activeGroupIdx;
+      if (blocked) i.value = '';
+      i.disabled = svcLocked || blocked;
+      const wrap = i.closest('label');
+      if (wrap) wrap.classList.toggle('opacity-40', blocked);
+    });
+  }
+
   // Đếm Đồ uống
   let dTotal = 0;
   document.querySelectorAll('.s-inp[data-g="drinks"]').forEach(i => { dTotal += parseInt(i.value) || 0; });
@@ -752,6 +780,10 @@ window.saveService = async () => {
   if(selected.fixedFoods && drinkTotal!==selected.maxDrinks)
     return toast(selected.drinkLabel+'!', '⚠️');
   if(drinkTotal>selected.maxDrinks)return toast('Vượt số đồ uống cho phép!', '⚠️');
+  if(selected.exclusiveDrinkGroups){
+    const usedGroups=selected.exclusiveDrinkGroups.filter(g=>g.some(k=>(service.drinks[k]||0)>0));
+    if(usedGroups.length>1)return toast('Chỉ được chọn Cocktail HOẶC Coke/Nước/Bia, không chọn chung!', '⚠️');
+  }
   if(selected.fixedFoods){
     service.foods={...selected.fixedFoods};
   } else if(selected.singleFoodChoices){
@@ -995,6 +1027,6 @@ window.__masterExecuteClearAll = async function(){
   } catch(e){ console.warn('masterHook clear:', e); }
 };
 </script>
-<script src="theme-system.js?v=1.1.194"></script>
+<script src="theme-system.js?v=1.1.193"></script>
 </body>
 </html>

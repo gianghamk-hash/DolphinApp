@@ -103,7 +103,7 @@ test('Countdown Combo group has three combos with Coldcut / single food choice r
   assert.equal(combos.countdown2.maxDrinks,1);
   assert.deepEqual(Object.keys(combos.countdown2.fixedFoods),['ĐĨA COLDCUT']);
   assert.deepEqual(Array.from(combos.countdown3.allowedDrinks),['COKE','I-ON WATER 300ML','BIA TIGER','DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)']);
-  assert.deepEqual(combos.countdown3.exclusiveDrinkGroups.map(g=>Array.from(g)),[['COKE','I-ON WATER 300ML','BIA TIGER'],['DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)']]);
+  assert.deepEqual(Array.from(combos.countdown3.exclusiveDrinkGroups,g=>({items:Array.from(g.items),maxDrinks:g.maxDrinks})),[{items:['COKE','I-ON WATER 300ML','BIA TIGER'],maxDrinks:12},{items:['DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)'],maxDrinks:2}]);
   assert.equal(combos.countdown3.maxDrinks,12);
   assert.deepEqual(Array.from(combos.countdown3.singleFoodChoices),['ĐĨA COLDCUT','ĐĨA HOA QUẢ']);
 });

@@ -3,7 +3,7 @@
 <head>
 <script src="./order-history.js"></script>
 <meta charset="UTF-8">
-<script src="./dolphin-navigation.js?v=1.1.195" defer></script>
+<script src="./dolphin-navigation.js?v=1.1.193" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dolphin Halong Cruise - Quản Lý Show</title>
 <script src="https://cdn.tailwindcss.com"></script>
@@ -28,7 +28,7 @@ body{background:#240509;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;-w
 .combo-card{border:2px solid rgba(229,180,85,.3);border-radius:12px;padding:12px;cursor:pointer;transition:.2s;background:rgba(0,0,0,.3)}
 .combo-card.active{border-color:#FBBF24;background:rgba(251,191,36,.15);box-shadow:0 0 15px rgba(251,191,36,.2)}
 </style>
-<script src="master.js?v=1.1.195-manager-show" defer></script>
+<script src="master.js?v=1.1.193-manager-show" defer></script>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#123634">
 <meta name="color-scheme" content="dark">
@@ -327,11 +327,11 @@ const COMBOS = {
     guests:'6–8 người',maxDrinks:12,maxFoods:1,
     allowedDrinks:['COKE','I-ON WATER 300ML','BIA TIGER','DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)'],
     exclusiveDrinkGroups:[
-      ['COKE','I-ON WATER 300ML','BIA TIGER'],
-      ['DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)']
+      {items:['COKE','I-ON WATER 300ML','BIA TIGER'],maxDrinks:12},
+      {items:['DOLPHIN ON THE BAY (COCKTAIL)','DOLPHIN DREAM (COCKTAIL)'],maxDrinks:2}
     ],
     singleFoodChoices:['ĐĨA COLDCUT','ĐĨA HOA QUẢ'],
-    drinkLabel:'Tối đa 12 đồ uống (chọn Cocktail thì chỉ chọn Cocktail)'
+    drinkLabel:'Tối đa 12 Coke/Nước/Bia hoặc tối đa 02 Cocktail'
   }
 };
 const comboGroup = id => COMBOS[id]?.group || 'daily';
@@ -666,7 +666,7 @@ window.selectCombo = (comboId, resetInputs = true) => {
   
   // Render Đồ uống
   const exNote = c.exclusiveDrinkGroups
-    ? '<div class="col-span-full text-[10px] font-bold text-gold-300 bg-black/35 border border-gold-500/40 rounded-xl px-3 py-2 mb-1">🍸 Lưu ý: Chọn Cocktail thì chỉ được chọn trong 2 loại Cocktail (không chọn chung với Coke / Nước / Bia Tiger). Xóa về 0 để đổi nhóm.</div>'
+    ? '<div class="col-span-full text-[10px] font-bold text-gold-300 bg-black/35 border border-gold-500/40 rounded-xl px-3 py-2 mb-1">🍸 Lưu ý: Chọn Cocktail thì chỉ được chọn trong 2 loại Cocktail (tối đa tổng 2 đơn vị), không chọn chung với Coke / Nước / Bia Tiger (tối đa 12). Xóa về 0 để đổi nhóm.</div>'
     : '';
   $('s-drinks').innerHTML = exNote + c.allowedDrinks.map(n => `
     <label data-drink-wrap="${n}" class="text-[10px] font-bold ${n.includes('COCKTAIL')?'text-gold-300':'text-teal-200'} uppercase transition-opacity">${n}
@@ -708,19 +708,23 @@ window.updCounters = () => {
   if (!currentCombo) return;
   const c = COMBOS[currentCombo];
   
-  // Nhóm đồ uống loại trừ (VD: Cocktail không chọn chung với Coke/Nước/Bia)
+  // Nhóm đồ uống loại trừ (VD: Cocktail tối đa 2 đơn vị, không chọn chung với Coke/Nước/Bia)
+  let maxAllowedDrinks = c.maxDrinks;
   if (c.exclusiveDrinkGroups) {
     const inputs = [...document.querySelectorAll('.s-inp[data-g="drinks"]')];
     let activeGroupIdx = -1;
     for (let gi = 0; gi < c.exclusiveDrinkGroups.length; gi++) {
-      const grp = c.exclusiveDrinkGroups[gi];
+      const grp = c.exclusiveDrinkGroups[gi].items;
       if (inputs.some(i => grp.includes(i.dataset.k) && (parseInt(i.value) || 0) > 0)) {
         activeGroupIdx = gi;
         break;
       }
     }
+    if (activeGroupIdx !== -1 && c.exclusiveDrinkGroups[activeGroupIdx].maxDrinks) {
+      maxAllowedDrinks = c.exclusiveDrinkGroups[activeGroupIdx].maxDrinks;
+    }
     inputs.forEach(i => {
-      const grpIdx = c.exclusiveDrinkGroups.findIndex(g => g.includes(i.dataset.k));
+      const grpIdx = c.exclusiveDrinkGroups.findIndex(g => g.items.includes(i.dataset.k));
       const blocked = activeGroupIdx !== -1 && grpIdx !== -1 && grpIdx !== activeGroupIdx;
       if (blocked) i.value = '';
       i.disabled = svcLocked || blocked;
@@ -732,17 +736,17 @@ window.updCounters = () => {
   // Đếm Đồ uống
   let dTotal = 0;
   document.querySelectorAll('.s-inp[data-g="drinks"]').forEach(i => { dTotal += parseInt(i.value) || 0; });
-  if (dTotal > c.maxDrinks) {
-    toast(`Combo này tối đa ${c.maxDrinks} đồ uống!`, '⚠️');
+  if (dTotal > maxAllowedDrinks) {
+    toast(`Combo này tối đa ${maxAllowedDrinks} đồ uống!`, '⚠️');
     const lastInput = document.activeElement;
     if (lastInput && lastInput.dataset.g === 'drinks') {
-      lastInput.value = Math.max(0, parseInt(lastInput.value) - (dTotal - c.maxDrinks));
-      dTotal = c.maxDrinks;
+      lastInput.value = Math.max(0, parseInt(lastInput.value) - (dTotal - maxAllowedDrinks));
+      dTotal = maxAllowedDrinks;
     }
   }
-  $('s-drinks-count').innerText = `${dTotal}/${c.maxDrinks}`;
+  $('s-drinks-count').innerText = `${dTotal}/${maxAllowedDrinks}`;
   $('s-drinks-count').title=c.drinkLabel||'Số đồ uống đã chọn';
-  $('s-drinks-count').className = `text-xs font-black px-2 py-1 rounded ${dTotal === c.maxDrinks ? 'text-red-400 bg-red-900/40' : 'text-emerald-400 bg-black/40'}`;
+  $('s-drinks-count').className = `text-xs font-black px-2 py-1 rounded ${dTotal === maxAllowedDrinks ? 'text-red-400 bg-red-900/40' : 'text-emerald-400 bg-black/40'}`;
 
   if(c.singleFoodChoices){
     const picked=document.querySelector('input[data-g="foods_pick"]:checked');
@@ -779,11 +783,13 @@ window.saveService = async () => {
   const drinkTotal=Object.values(service.drinks).reduce((sum,n)=>sum+n,0);
   if(selected.fixedFoods && drinkTotal!==selected.maxDrinks)
     return toast(selected.drinkLabel+'!', '⚠️');
-  if(drinkTotal>selected.maxDrinks)return toast('Vượt số đồ uống cho phép!', '⚠️');
+  let maxAllowedDrinks=selected.maxDrinks;
   if(selected.exclusiveDrinkGroups){
-    const usedGroups=selected.exclusiveDrinkGroups.filter(g=>g.some(k=>(service.drinks[k]||0)>0));
+    const usedGroups=selected.exclusiveDrinkGroups.filter(g=>g.items.some(k=>(service.drinks[k]||0)>0));
     if(usedGroups.length>1)return toast('Chỉ được chọn Cocktail HOẶC Coke/Nước/Bia, không chọn chung!', '⚠️');
+    if(usedGroups.length===1 && usedGroups[0].maxDrinks)maxAllowedDrinks=usedGroups[0].maxDrinks;
   }
+  if(drinkTotal>maxAllowedDrinks)return toast('Vượt số đồ uống cho phép (tối đa '+maxAllowedDrinks+')!', '⚠️');
   if(selected.fixedFoods){
     service.foods={...selected.fixedFoods};
   } else if(selected.singleFoodChoices){
@@ -1027,6 +1033,6 @@ window.__masterExecuteClearAll = async function(){
   } catch(e){ console.warn('masterHook clear:', e); }
 };
 </script>
-<script src="theme-system.js?v=1.1.195"></script>
+<script src="theme-system.js?v=1.1.193"></script>
 </body>
 </html>

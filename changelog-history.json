@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.194",
+      "releaseDate": "2026-12-30T08:34:23.300Z",
+      "summary": "feat(show): add COUNTDOWN COMBO package group with Coldcut and single-choice food",
+      "details": [
+        "feat(show): add COUNTDOWN COMBO package group with Coldcut and single-choice food"
+      ]
+    },
+    {
       "version": "1.1.193",
       "releaseDate": "2026-12-28T09:55:11.365Z",
       "summary": "fix: enable Bungalow and Call Staff notification sounds across APK, Web, and Reception tab",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #289 from gianghamk-hash/fix/dolphin-smooth-orbit",
       "details": [
         "Merge pull request #289 from gianghamk-hash/fix/dolphin-smooth-orbit"
-      ]
-    },
-    {
-      "version": "1.1.144",
-      "releaseDate": "2026-11-18T04:35:04.919Z",
-      "summary": "Merge pull request #288 from gianghamk-hash/feat/dolphin-companion",
-      "details": [
-        "Merge pull request #288 from gianghamk-hash/feat/dolphin-companion"
       ]
     }
   ]

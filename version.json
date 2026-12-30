@@ -1,7 +1,7 @@
 {
-  "version": "1.1.194",
-  "buildDate": "2026-12-30T08:34:23.300Z",
-  "commit": "3dbdd57",
-  "notes": "feat(show): add COUNTDOWN COMBO package group with Coldcut and single-choice food",
+  "version": "1.1.195",
+  "buildDate": "2026-12-30T09:39:52.218Z",
+  "commit": "c37ccbf",
+  "notes": "feat(show): add exclusive cocktails to Countdown Combo 3",
   "forceUpdate": false
 }

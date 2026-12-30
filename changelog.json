@@ -1,38 +1,22 @@
 {
-  "version": "1.1.194",
-  "previousVersion": "1.1.193",
-  "commit": "3dbdd57",
-  "previousCommit": "2cf1bbd",
-  "buildDate": "2026-12-30T08:34:23.300Z",
-  "summary": "feat(show): add COUNTDOWN COMBO package group with Coldcut and single-choice food",
+  "version": "1.1.195",
+  "previousVersion": "1.1.194",
+  "commit": "c37ccbf",
+  "previousCommit": "3dbdd57",
+  "buildDate": "2026-12-30T09:39:52.218Z",
+  "summary": "feat(show): add exclusive cocktails to Countdown Combo 3",
   "changes": {
-    "totalCommits": 416,
-    "filesChanged": 6,
+    "totalCommits": 417,
+    "filesChanged": 2,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "feat(show): add COUNTDOWN COMBO package group with Coldcut and single-choice food"
+    "feat(show): add exclusive cocktails to Countdown Combo 3"
   ],
   "fileChanges": [
     {
       "file": "dolphin-show.html",
-      "type": "update"
-    },
-    {
-      "file": "functions/staff-xp-actions.js",
-      "type": "update"
-    },
-    {
-      "file": "functions/staff-xp-live-engine.cjs",
-      "type": "update"
-    },
-    {
-      "file": "functions/staff-xp-reconcile.js",
-      "type": "update"
-    },
-    {
-      "file": "manager/dashboard.html",
       "type": "update"
     },
     {

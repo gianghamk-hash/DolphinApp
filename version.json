@@ -1,7 +1,7 @@
 {
-  "version": "1.1.193",
-  "buildDate": "2026-12-28T09:55:11.365Z",
-  "commit": "2cf1bbd",
-  "notes": "fix: enable Bungalow and Call Staff notification sounds across APK, Web, and Reception tab",
+  "version": "1.1.194",
+  "buildDate": "2026-12-30T08:34:23.300Z",
+  "commit": "3dbdd57",
+  "notes": "feat(show): add COUNTDOWN COMBO package group with Coldcut and single-choice food",
   "forceUpdate": false
 }

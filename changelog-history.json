@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.193",
+      "releaseDate": "2026-12-28T09:55:11.365Z",
+      "summary": "fix: enable Bungalow and Call Staff notification sounds across APK, Web, and Reception tab",
+      "details": [
+        "fix: enable Bungalow and Call Staff notification sounds across APK, Web, and Reception tab"
+      ]
+    },
+    {
       "version": "1.1.192",
       "releaseDate": "2026-12-27T13:11:11.226Z",
       "summary": "feat: lower notification banners below top menu and jump directly to target staff tab",
@@ -390,14 +398,6 @@
       "summary": "Merge pull request #288 from gianghamk-hash/feat/dolphin-companion",
       "details": [
         "Merge pull request #288 from gianghamk-hash/feat/dolphin-companion"
-      ]
-    },
-    {
-      "version": "1.1.143",
-      "releaseDate": "2026-11-18T01:09:11.223Z",
-      "summary": "Fix guest AI surcharge and itemised lobster summaries",
-      "details": [
-        "Fix guest AI surcharge and itemised lobster summaries"
       ]
     }
   ]

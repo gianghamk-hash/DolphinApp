@@ -1,38 +1,42 @@
 {
-  "version": "1.1.193",
-  "previousVersion": "1.1.192",
-  "commit": "2cf1bbd",
-  "previousCommit": "179f33f",
-  "buildDate": "2026-12-28T09:55:11.365Z",
-  "summary": "fix: enable Bungalow and Call Staff notification sounds across APK, Web, and Reception tab",
+  "version": "1.1.194",
+  "previousVersion": "1.1.193",
+  "commit": "3dbdd57",
+  "previousCommit": "2cf1bbd",
+  "buildDate": "2026-12-30T08:34:23.300Z",
+  "summary": "feat(show): add COUNTDOWN COMBO package group with Coldcut and single-choice food",
   "changes": {
-    "totalCommits": 415,
-    "filesChanged": 5,
+    "totalCommits": 416,
+    "filesChanged": 6,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "fix: enable Bungalow and Call Staff notification sounds across APK, Web, and Reception tab"
+    "feat(show): add COUNTDOWN COMBO package group with Coldcut and single-choice food"
   ],
   "fileChanges": [
     {
-      "file": "android/manager/DolphinMessagingService.java",
+      "file": "dolphin-show.html",
       "type": "update"
     },
     {
-      "file": "dolphin-alerts.js",
+      "file": "functions/staff-xp-actions.js",
       "type": "update"
     },
     {
-      "file": "dolphin-bungalow.html",
+      "file": "functions/staff-xp-live-engine.cjs",
       "type": "update"
     },
     {
-      "file": "scripts/order-alerts.test.cjs",
+      "file": "functions/staff-xp-reconcile.js",
       "type": "update"
     },
     {
-      "file": "service-worker.js",
+      "file": "manager/dashboard.html",
+      "type": "update"
+    },
+    {
+      "file": "scripts/show-package.test.cjs",
       "type": "update"
     }
   ]

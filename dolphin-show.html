@@ -19,8 +19,18 @@ body{background:#240509;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;-w
 .tbl{min-height:84px;border-radius:14px;padding:8px 6px;text-align:center;transition:.2s;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:2px;border:1px solid}
 .tbl:hover{transform:translateY(-2px)}
 .tbl.free{background:rgba(255,243,214,.07);border-color:rgba(229,180,85,.45);color:#F2CD82}
-.tbl.mine{background:linear-gradient(135deg,#FBBF24,#D97706);border-color:transparent;color:#000}
+.tbl.mine,.tbl.round1{background:linear-gradient(135deg,#FBBF24,#D97706);border-color:transparent;color:#000}
+.tbl.round2{background:linear-gradient(135deg,#E9D5FF,#C084FC);border-color:rgba(192,132,252,.85);color:#1E1033}
 .tbl.other{background:rgba(0,0,0,.55);border-color:rgba(248,113,113,.7);color:#FFD9D9}
+.round-pill{display:inline-flex;align-items:center;justify-content:center;gap:3px;font-size:9px;font-weight:900;letter-spacing:.05em;padding:2px 7px;border-radius:999px;text-transform:uppercase;line-height:1.2}
+.round-pill.r1{background:rgba(0,0,0,.18);color:#1c1100;border:1px solid rgba(0,0,0,.22)}
+.round-pill.r2{background:rgba(59,7,100,.16);color:#2e1065;border:1px solid rgba(88,28,135,.32)}
+.round-pill.r1-dark{background:rgba(251,191,36,.2);color:#FDE68A;border:1px solid rgba(251,191,36,.55)}
+.round-pill.r2-dark{background:rgba(216,180,254,.24);color:#F3E8FF;border:1px solid rgba(192,132,252,.7)}
+.round-btn{border:2px solid rgba(229,180,85,.35);border-radius:12px;padding:10px 8px;font-size:12px;font-weight:900;cursor:pointer;transition:.2s;background:rgba(18,2,5,.85);color:#F2CD82}
+.round-btn:disabled{opacity:.55;cursor:not-allowed}
+.round-btn.active-r1{background:linear-gradient(135deg,#FBBF24,#D97706);border-color:#FDE68A;color:#000;box-shadow:0 0 14px rgba(251,191,36,.35)}
+.round-btn.active-r2{background:linear-gradient(135deg,#E9D5FF,#C084FC);border-color:#F3E8FF;color:#1E1033;box-shadow:0 0 14px rgba(192,132,252,.4)}
 .inp{width:100%;background:rgba(18,2,5,.9);border:1px solid rgba(229,180,85,.5);border-radius:12px;padding:12px;font-size:14px;color:#fff;outline:none}
 .inp:focus{border-color:#F59E0B}.inp:disabled{opacity:.6}
 .lbl{display:block;font-size:10px;font-weight:700;color:#F2CD82;text-transform:uppercase;letter-spacing:.1em;margin:12px 0 6px}
@@ -97,7 +107,7 @@ body{background:#240509;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;-w
       <div class="flex flex-wrap justify-between gap-2 border-b border-teal-700/50 pb-4 mb-5">
         <h3 class="font-black text-white text-sm uppercase tracking-wider">🗺️ SƠ ĐỒ BÀN SHOW</h3>
         <div class="flex gap-2 text-[10px] font-bold">
-          <span class="text-teal-300">■ Trống</span><span class="text-gold-400">■ Của tôi</span><span class="text-red-400">■ Người khác (khóa)</span>
+          <span class="text-teal-300">■ Trống</span><span class="text-gold-400">■ Round 1</span><span class="text-purple-300">■ Round 2</span><span class="text-red-400">■ Người khác (khóa)</span>
         </div>
       </div>
       <div id="layout-reception"></div>
@@ -118,7 +128,7 @@ body{background:#240509;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;-w
     <div class="glass-card p-5 rounded-[2rem] border border-emerald-500/30">
       <div class="flex flex-wrap justify-between gap-2 border-b border-teal-700/50 pb-4 mb-5">
         <h3 class="font-black text-emerald-400 text-sm uppercase tracking-wider">🎭 SƠ ĐỒ SHOW</h3>
-        <span class="text-[10px] text-teal-300 bg-teal-900/50 px-3 py-1.5 rounded-lg">Bấm vào bàn để nhập Combo đồ uống / đồ ăn</span>
+        <div class="flex flex-wrap items-center gap-2 text-[10px] font-bold"><span class="text-gold-400">■ Round 1</span><span class="text-purple-300">■ Round 2</span><span class="text-teal-300 bg-teal-900/50 px-3 py-1.5 rounded-lg">Bấm vào bàn để nhập Combo</span></div>
       </div>
       <div id="layout-show"></div>
     </div>
@@ -227,6 +237,12 @@ body{background:#240509;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;-w
     <label class="lbl">Phương thức thanh toán</label>
     <select id="b-pay" class="inp" onchange="togglePay()"><option value="">-- Chọn phương thức --</option><option>Tiền mặt</option><option>Chuyển khoản</option><option>Visa</option><option>FOC</option><option>TA đã thanh toán</option><option>TA chưa thanh toán</option></select>
     <div id="b-foc-wrap" class="hidden"><label class="lbl !text-gold-400">Lý do FOC (bắt buộc)</label><input id="b-foc" class="inp" placeholder="VD: Khách VIP, đối tác, bù lỗi dịch vụ..."></div>
+    <label class="lbl">Lưu ý khách đi Show (Round)</label>
+    <input type="hidden" id="b-round">
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" id="b-round-1" onclick="pickBookingRound('round1')" class="round-btn">🟡 ROUND 1</button>
+      <button type="button" id="b-round-2" onclick="pickBookingRound('round2')" class="round-btn">🟣 ROUND 2</button>
+    </div>
     <p class="text-[11px] text-teal-300 mt-4 bg-black/30 rounded-lg px-3 py-2">👤 Người bán: <b id="b-seller-show" class="text-gold-400"></b></p>
     <div class="flex gap-3 mt-5">
       <button onclick="closeM('m-book')" class="w-1/3 bg-teal-900 border border-teal-700 text-teal-300 py-3.5 rounded-xl text-xs font-bold">Đóng</button>
@@ -257,7 +273,7 @@ body{background:#240509;color:#fff;font-family:'Plus Jakarta Sans',sans-serif;-w
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore, collection, addDoc, deleteDoc, doc, getDocFromServer, onSnapshot, getDocs, query, where, runTransaction, Timestamp, limit, startAfter } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore, collection, addDoc, setDoc, deleteDoc, doc, getDocFromServer, onSnapshot, getDocs, query, where, runTransaction, Timestamp, limit, startAfter } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ===== CẤU HÌNH ===== */
 const firebaseConfig = { apiKey: "AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ", authDomain: "dolphin-f6d67.firebaseapp.com", projectId: "dolphin-f6d67" };
@@ -265,6 +281,18 @@ const COL_LIVE = 'show_tables', COL_HISTORY = 'show_history';
 
 const payTxt = b => b.payment ? (b.payment === 'FOC' ? `FOC${b.focNote ? ' (' + b.focNote + ')' : ''}` : b.payment) : '-';
 window.togglePay = () => $('b-foc-wrap').classList.toggle('hidden', $('b-pay').value !== 'FOC');
+const roundMeta = r => r === 'round1' ? { key: 'round1', label: 'ROUND 1', cls: 'round1', pill: 'r1', darkPill: 'r1-dark' }
+  : r === 'round2' ? { key: 'round2', label: 'ROUND 2', cls: 'round2', pill: 'r2', darkPill: 'r2-dark' } : null;
+window.setBookingRoundUI = r => {
+  const val = (r === 'round1' || r === 'round2') ? r : '';
+  $('b-round').value = val;
+  $('b-round-1').className = 'round-btn' + (val === 'round1' ? ' active-r1' : '');
+  $('b-round-2').className = 'round-btn' + (val === 'round2' ? ' active-r2' : '');
+};
+window.pickBookingRound = r => {
+  if ($('b-round-1').disabled) return;
+  window.setBookingRoundUI($('b-round').value === r ? '' : r);
+};
 
 /* ===== DAILY SHOW (GIỮ NGUYÊN ID CŨ) & SHOW CA SĨ ===== */
 const SHOW_GROUPS = {daily:'DAILY SHOW',singer:'SHOW CA SĨ',countdown:'COUNTDOWN COMBO'};
@@ -419,8 +447,12 @@ function cell(label) {
   const b = bookings[key(label)];
   if (!b) return `<div class="tbl free" onclick="openBook('${label}')"><b class="text-sm">${label}</b><span class="text-[9px] opacity-70">Trống</span></div>`;
   const mine = isManager() || norm(b.seller) === norm(me());
-  return `<div class="tbl ${mine ? 'mine' : 'other'}" onclick="openBook('${label}')">
+  const rm = roundMeta(b.round);
+  const cardCls = rm ? rm.cls : (mine ? 'mine' : 'other');
+  const badge = rm ? `<span class="round-pill ${rm.pill} self-center">${rm.label}</span>` : '';
+  return `<div class="tbl ${cardCls}" onclick="openBook('${label}')">
     <b class="text-sm">${label}${mine ? '' : ' 🔒'}</b>
+    ${badge}
     <span class="text-[10px] font-black leading-tight break-words">${esc(b.leader)}</span>
     <span class="text-[9px] font-bold">👥 ${esc(b.guests)} • 💳 ${esc(payTxt(b))}</span>
     <span class="text-[9px] opacity-80">🍽 ${esc(b.dining)} • ${esc(b.seller)}</span></div>`;
@@ -465,8 +497,13 @@ function showCell(label) {
   const action=sv?(status==='pending'?`<button class="btn-gold text-[10px] px-2 py-2 rounded-lg" onclick="updateShowServiceStatus('${label}','preparing',event)">🔥 Bắt đầu chuẩn bị</button>`:status==='preparing'?`<button class="btn-gold text-[10px] px-2 py-2 rounded-lg" onclick="updateShowServiceStatus('${label}','completed',event)">✅ Hoàn thành</button>`:'<span class="text-emerald-400 text-[10px]">✅ Đã hoàn thành</span>'):'';
   const none = '<i class="opacity-70">Chưa chọn</i>';
   
-  return `<div class="tbl ${sv ? '!bg-black/55 !border-gold-400 !text-gold-400' : 'mine'} !text-left !items-stretch !gap-1 !p-3" onclick="openService('${label}')">
-    <div class="flex justify-between items-center"><b class="text-sm">${label}</b><span class="text-[10px] font-black">${sv ? '🔒 Đã lưu' : '⏳ Chờ nhập'}</span></div>
+  const rm = roundMeta(b.round);
+  const showCardCls = sv
+    ? (rm?.key === 'round2' ? '!bg-[#241236]/85 !border-[#C084FC] !text-[#E9D5FF]' : '!bg-black/55 !border-gold-400 !text-gold-400')
+    : (rm ? rm.cls : 'mine');
+  const roundBadge = rm ? `<span class="round-pill ${sv ? rm.darkPill : rm.pill}">${rm.label}</span>` : '';
+  return `<div class="tbl ${showCardCls} !text-left !items-stretch !gap-1 !p-3" onclick="openService('${label}')">
+    <div class="flex justify-between items-center gap-1"><div class="flex items-center gap-1.5 flex-wrap"><b class="text-sm">${label}</b>${roundBadge}</div><span class="text-[10px] font-black">${sv ? '🔒 Đã lưu' : '⏳ Chờ nhập'}</span></div>
     <span class="text-[12px] font-black leading-tight break-words">👤 ${esc(b.leader)}</span>
     <span class="text-[10px] font-bold">🍽 Bàn ăn: ${esc(b.dining)} • 👥 ${esc(b.guests)} khách</span>
     <span class="text-[10px] font-bold">🧑‍💼 NV: ${esc(b.seller)}</span>
@@ -502,8 +539,9 @@ window.openBook = label => {
   $('b-id').value = label; $('b-label').innerText = label;
   $('b-leader').value = b?.leader || ''; $('b-dining').value = b?.dining || '';
   $('b-guests').value = b?.guests || ''; $('b-pay').value = b?.payment || ''; $('b-foc').value = b?.focNote || ''; togglePay();
+  window.setBookingRoundUI(b?.round || '');
   $('b-seller-show').innerText = b ? b.seller : me();
-  ['b-leader', 'b-dining', 'b-guests', 'b-pay', 'b-foc'].forEach(i => $(i).disabled = !!locked);
+  ['b-leader', 'b-dining', 'b-guests', 'b-pay', 'b-foc', 'b-round-1', 'b-round-2'].forEach(i => $(i).disabled = !!locked);
   $('b-save').classList.toggle('hidden', !!locked);
   $('b-del').classList.toggle('hidden', !b || !canDeleteShowTable());
   $('b-move').classList.toggle('hidden', !b || !!locked);
@@ -518,6 +556,7 @@ window.saveBooking = async () => {
   const data = { label, leader: $('b-leader').value.trim(), dining: $('b-dining').value.trim(),
     guests: parseInt($('b-guests').value), payment: $('b-pay').value,
     focNote: $('b-pay').value === 'FOC' ? $('b-foc').value.trim() : '',
+    round: $('b-round').value || '',
     seller: window.DolphinStaffId?.get?.()?.name||me(), updatedAt: Date.now() };
   if (!data.leader || !data.dining || !data.guests || data.guests < 1 || !data.payment)
     return toast('Vui lòng nhập đủ thông tin khách!', '⚠️');
@@ -533,6 +572,7 @@ window.saveBooking = async () => {
     if(typeof window.DolphinStaffId?.performLiveAction!=='function')
       throw Error('Chưa tải Staff ID. Mở lại ứng dụng để xác minh.');
     await window.DolphinStaffId.performLiveAction({kind:COL_LIVE,id:key(label),action:'booking',data});
+    try { await setDoc(ref, { round: data.round }, { merge: true }); } catch(_) {}
     toast('Đã lưu bàn ' + label,'✅'); closeM('m-book'); fireworkBurst();
   } catch (e) {
     if (String(e.message).startsWith('LOCKED')) { toast('Bàn đã có khách đặt trước bởi ' + e.message.split(':')[1] + '!', '🔒'); closeM('m-book'); }
@@ -827,7 +867,7 @@ window.saveService = async () => {
           if(sellerMatches&&bookingValid){
             await window.DolphinStaffId.performLiveAction({kind:COL_LIVE,id:key(label),action:'booking',
               data:{label,leader:table.leader,dining:table.dining,guests:table.guests,
-                payment:table.payment,focNote:table.focNote||''}});
+                payment:table.payment,focNote:table.focNote||'',round:table.round||''}});
             reward=await window.DolphinStaffId.performLiveAction({kind:COL_LIVE,id:key(label),action:'combo',data:service});
           }
         }catch(recoveryError){
@@ -961,7 +1001,7 @@ window.fetchHistory = async (next=false) => {
       const sv = r.service || {};
       const comboName = sv.combo ? comboDisplay(sv.combo) : '-';
       return `<tr class="hover:bg-teal-800/40">
-      <td class="p-3 font-black text-gold-400 whitespace-nowrap">${esc(r.label)}</td><td class="p-3 font-bold">${esc(r.leader)}</td>
+      <td class="p-3 font-black text-gold-400 whitespace-nowrap">${esc(r.label)}${roundMeta(r.round)?`<div class="mt-1"><span class="round-pill ${roundMeta(r.round).darkPill}">${roundMeta(r.round).label}</span></div>`:""}</td><td class="p-3 font-bold">${esc(r.leader)}</td>
       <td class="p-3">${esc(r.dining)}</td><td class="p-3">${esc(r.guests)}</td><td class="p-3">${esc(payTxt(r))}</td>
       <td class="p-3 text-teal-200">${esc(r.seller)}</td>
       <td class="p-3"><b class="text-yellow-400 text-[10px] block">${esc(comboName)}</b>${sv.drinks ? Object.entries(sv.drinks).map(([k,v])=>`${esc(k)}: <b class="text-gold-400">${v}</b>`).join('<br>') : '-'}</td>

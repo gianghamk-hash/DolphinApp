@@ -217,7 +217,8 @@ async function booking(kind,id,data,who,{editOnly=false}={}){
    const guests=Number(data.guests);
    if(!Number.isSafeInteger(guests)||guests<1||guests>300)fail('Số khách không hợp lệ');
    if(!str(data.leader)||!str(data.dining))fail('Thiếu trưởng đoàn hoặc bàn nhà hàng');
-   update={label:str(data.label||id,70),leader:str(data.leader),dining:str(data.dining,50),guests,payment:pay,focNote:str(data.focNote||'',200),seller:preserveOwner?owner:who.name,...(preserveOwner?{}:{sellerStaffId:who.id}),updatedAt:Date.now()};
+   const showRound=['round1','round2'].includes(str(data.round,16))?str(data.round,16):'';
+   update={label:str(data.label||id,70),leader:str(data.leader),dining:str(data.dining,50),guests,payment:pay,focNote:str(data.focNote||'',200),round:showRound,seller:preserveOwner?owner:who.name,...(preserveOwner?{}:{sellerStaffId:who.id}),updatedAt:Date.now()};
   }
   const existingOpened=Number(v?.rankingOpenedAt)||previousAt;
   update.rankingOpenedAt=newTourOpening||!existingOpened?update.updatedAt:existingOpened;

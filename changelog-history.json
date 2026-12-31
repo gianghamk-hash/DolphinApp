@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.197",
+      "releaseDate": "2026-12-31T05:04:15.779Z",
+      "summary": "feat(guest): use Dinner DOLPHIN 31.12 R1 sheet for 2026-12-31 dinner",
+      "details": [
+        "feat(guest): use Dinner DOLPHIN 31.12 R1 sheet for 2026-12-31 dinner"
+      ]
+    },
+    {
       "version": "1.1.196",
       "releaseDate": "2026-12-30T09:47:25.327Z",
       "summary": "feat(show): cap Countdown Combo 3 exclusive cocktails at 2 total",
@@ -390,14 +398,6 @@
       "summary": "Animate Eternal Dolphin on landing",
       "details": [
         "Animate Eternal Dolphin on landing"
-      ]
-    },
-    {
-      "version": "1.1.147",
-      "releaseDate": "2026-11-22T04:55:56.352Z",
-      "summary": "feat: Dolphin Living Pet Sprint 2 — 10 signature skills, avatar interaction and treasure (#291)",
-      "details": [
-        "feat: Dolphin Living Pet Sprint 2 — 10 signature skills, avatar interaction and treasure (#291)"
       ]
     }
   ]

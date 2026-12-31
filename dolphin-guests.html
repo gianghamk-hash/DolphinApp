@@ -1779,6 +1779,12 @@ async function getTabs(){
   return tabs;
 }
 function pickTab(tabs){
+  if(curDate==='2026-12-31'&&tour==='dn'){
+    var r1=tabs.find(function(tab){
+      return tab.name.toLowerCase().trim().replace(/\s+/g,' ')==='dinner dolphin 31.12 r1';
+    });
+    if(r1)return r1;
+  }
   var date=curDate.split('-').map(Number);
   return tabs.find(function(tab){
     var name=tab.name.toLowerCase().trim();

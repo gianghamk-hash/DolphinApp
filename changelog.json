@@ -1,18 +1,18 @@
 {
-  "version": "1.1.198",
-  "previousVersion": "1.1.197",
-  "commit": "fc601eb",
-  "previousCommit": "c1a0604",
-  "buildDate": "2026-12-31T10:05:16.145Z",
-  "summary": "feat(show): add Round 1 (yellow) and Round 2 (light purple) indicators",
+  "version": "1.1.199",
+  "previousVersion": "1.1.198",
+  "commit": "48433d9",
+  "previousCommit": "fc601eb",
+  "buildDate": "2026-12-31T11:42:23.351Z",
+  "summary": "feat(show): allow all verified Staff IDs to create and update combo orders on any table",
   "changes": {
-    "totalCommits": 420,
-    "filesChanged": 2,
+    "totalCommits": 421,
+    "filesChanged": 3,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "feat(show): add Round 1 (yellow) and Round 2 (light purple) indicators"
+    "feat(show): allow all verified Staff IDs to create and update combo orders on any table"
   ],
   "fileChanges": [
     {
@@ -21,6 +21,10 @@
     },
     {
       "file": "functions/staff-xp-actions.js",
+      "type": "update"
+    },
+    {
+      "file": "functions/staff-xp-actions.test.cjs",
       "type": "update"
     }
   ]

@@ -1,7 +1,7 @@
 {
-  "version": "1.1.198",
-  "buildDate": "2026-12-31T10:05:16.145Z",
-  "commit": "fc601eb",
-  "notes": "feat(show): add Round 1 (yellow) and Round 2 (light purple) indicators",
+  "version": "1.1.199",
+  "buildDate": "2026-12-31T11:42:23.351Z",
+  "commit": "48433d9",
+  "notes": "feat(show): allow all verified Staff IDs to create and update combo orders on any table",
   "forceUpdate": false
 }

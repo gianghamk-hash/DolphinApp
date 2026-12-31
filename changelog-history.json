@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.198",
+      "releaseDate": "2026-12-31T10:05:16.145Z",
+      "summary": "feat(show): add Round 1 (yellow) and Round 2 (light purple) indicators",
+      "details": [
+        "feat(show): add Round 1 (yellow) and Round 2 (light purple) indicators"
+      ]
+    },
+    {
       "version": "1.1.197",
       "releaseDate": "2026-12-31T05:04:15.779Z",
       "summary": "feat(guest): use Dinner DOLPHIN 31.12 R1 sheet for 2026-12-31 dinner",
@@ -390,14 +398,6 @@
       "summary": "Fix landing overlap and publish ten level assets",
       "details": [
         "Fix landing overlap and publish ten level assets"
-      ]
-    },
-    {
-      "version": "1.1.148",
-      "releaseDate": "2026-11-22T05:18:16.773Z",
-      "summary": "Animate Eternal Dolphin on landing",
-      "details": [
-        "Animate Eternal Dolphin on landing"
       ]
     }
   ]

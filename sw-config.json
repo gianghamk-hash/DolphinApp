@@ -1,5 +1,5 @@
 {
-  "version": "1.1.198",
+  "version": "1.1.199",
   "releaseDate": "2026-12-31",
-  "notes": "feat(show): add Round 1 (yellow) and Round 2 (light purple) indicators"
+  "notes": "feat(show): allow all verified Staff IDs to create and update combo orders on any table"
 }

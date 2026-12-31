@@ -258,29 +258,28 @@ async function combo(id,data,who){
  const code=str(data.combo,24);
  if(!SHOW.has(code))fail('Combo không được hỗ trợ');
  const db=getFirestore(),ref=db.collection('show_tables').doc(id),day=vnDay();
- const queue=db.collection(OUTBOX).doc(obligationKey('show_tables',id,'sale',who,day));
  const proof=(await getDatabase().ref('staffXpShowProofs/'+hash(id)).once('value')).val();
- const currentProof=!!proof&&proof.employeeId===who.id&&proof.day===vnDay();
- const service={combo:code,package:str(data.package||'',50),drinks:stringMap(data.drinks),foods:stringMap(data.foods),status:'pending',savedAt:Date.now()};
+ const service={combo:code,package:str(data.package||'',50),drinks:stringMap(data.drinks),foods:stringMap(data.foods),status:'pending',orderedBy:who.name,orderedByStaffId:who.id,savedAt:Date.now()};
  if(!Object.keys(service.drinks).length&&!Object.keys(service.foods).length)fail('Combo phải có món');
  return db.runTransaction(async tx=>{
-  const snap=await tx.get(ref),queued=await tx.get(queue);
+  const snap=await tx.get(ref);
   if(!snap.exists)throw new HttpsError('not-found','Không tìm thấy bàn Show');
   const table=snap.data()||{};
   const ownerId=str(table.sellerStaffId,70);
-  // Stable Staff ID is authoritative. For old name-only bookings use only
-  // aliases provided by the authenticated employee's server-side profile.
-  const matches=ownerId?ownerId===who.id:
-   [who.name,...who.nameAliases].some(n=>namePolicy.key(n)===namePolicy.key(str(table.seller)));
-  if(!matches&&!who.admin)throw new HttpsError('permission-denied','Bàn thuộc nhân viên khác');
+  const validProof=!!proof&&proof.day===day&&(!ownerId||proof.employeeId===ownerId);
+  const xpTargetId=validProof?str(proof.employeeId,70):'';
+  const queue=xpTargetId?db.collection(OUTBOX).doc(obligationKey('show_tables',id,'sale',{id:xpTargetId},day)):null;
+  const queued=queue?await tx.get(queue):null;
   const sold={...service,rankingSoldAt:table.service?.rankingSoldAt||table.service?.savedAt||service.savedAt};
   tx.update(ref,{service:sold});
-  if(currentProof||ownerId)recordRanking(tx,db,'showHistory','sale',id,{...table,service:sold},service.savedAt);
+  if(validProof||ownerId)recordRanking(tx,db,'showHistory','sale',id,{...table,service:sold},service.savedAt);
   // Saving a client-created booking's combo remains valid, but only a
-  // verified booking can earn revenue XP.
-  if(!currentProof)return {saved:true,xpAwarded:0,requiresVerifiedBooking:true,managerOverride:who.admin};
-  return obligation(tx,queue,queued,{kind:'show_tables',id,day,action:'sale',employeeId:who.id,
-   amount:proof.payment.toUpperCase()==='FOC'?0:xp.revenueXP(live.tableValue('show_tables',{seller:who.name,payment:proof.payment,service}))});
+  // verified booking can earn revenue XP (always credited to the original seller).
+  if(!validProof||!xpTargetId)return {saved:true,xpAwarded:0,requiresVerifiedBooking:true,managerOverride:who.admin};
+  const res=obligation(tx,queue,queued,{kind:'show_tables',id,day,action:'sale',employeeId:xpTargetId,
+   amount:proof.payment.toUpperCase()==='FOC'?0:xp.revenueXP(live.tableValue('show_tables',{seller:str(table.seller)||who.name,payment:proof.payment,service}))});
+  if(xpTargetId!==who.id)return {saved:true,xpAwarded:0,creditedToSeller:xpTargetId};
+  return res;
  });
 }
 async function work(kind,id,action,who){

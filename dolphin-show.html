@@ -636,8 +636,8 @@ window.openService = label => {
   if (!b) return toast('Bàn này chưa có khách đặt!', '⚠️');
   
   $('s-id').value = label; $('s-label').innerText = label; $('s-leader').innerText = b.leader;
-  const isOwner = norm(b.seller) === norm(me());
-  svcLocked = b.service && !isOwner && !isManager();
+  // Tất cả các Staff ID đều được phép mở và tạo/cập nhật order Combo cho mọi bàn Show
+  svcLocked = false;
   
   $('s-lock').classList.toggle('hidden', !svcLocked);
   if (svcLocked) {
@@ -874,7 +874,7 @@ window.saveService = async () => {
           console.warn('[Dolphin Show] Combo saved but booking re-verification failed:',recoveryError);
         }
       }
-      if(reward.requiresVerifiedBooking){
+      if(reward.requiresVerifiedBooking && norm(bookings[key(label)]?.seller)===norm(identity?.name)){
         toast('Combo đã lưu. Chưa ghi XP: mở Thông tin đặt bàn và lưu lại bằng Staff ID xác minh.','⚠️');
       }else if(reward.xpAwarded>0)toast('+'+reward.xpAwarded+' XP doanh thu Show','⭐');
     }

@@ -96,13 +96,16 @@ test('legacy Show booking can save combo with no invented XP, then verified book
  assert.equal(earned.xpPending,true);
  assert.equal((await h.call('verified',combo)).xpAwarded,0);
 });
-test('legacy Show combo cannot be saved by a different verified employee',async()=>{
+test('any verified employee can save a Show combo for another seller table without stealing XP',async()=>{
  const h=harness();
  h.docs.set('show_tables/S-legacy',{label:'S-legacy',seller:'Another Employee',
   sellerStaffId:'DOL-0005',leader:'X',dining:'A1',guests:3,payment:'TM'});
- await assert.rejects(()=>h.call('owner',{kind:'show_tables',id:'S-legacy',
-  action:'combo',data:{combo:'combo1',foods:{set:1}}}),e=>e.code==='permission-denied');
- assert.equal(h.docs.get('show_tables/S-legacy').service,undefined);
+ const saved=await h.call('owner',{kind:'show_tables',id:'S-legacy',
+  action:'combo',data:{combo:'combo1',foods:{set:1}}});
+ assert.equal(saved.saved,true);
+ assert.equal(saved.xpAwarded,0);
+ assert.equal(h.docs.get('show_tables/S-legacy').service.combo,'combo1');
+ assert.equal(h.docs.get('show_tables/S-legacy').seller,'Another Employee');
 });
 test('Work credits verified prepare and remaining completion XP once',async()=>{
  const h=harness();h.docs.set('lounge_orders/o1',{status:'pending'});

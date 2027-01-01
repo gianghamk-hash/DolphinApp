@@ -72,7 +72,7 @@ body{background:linear-gradient(160deg,var(--theme-bg1) 0%,var(--theme-bg2) 100%
 <script src="./dolphin-avatars.js?v=manual-directory-v1" defer></script>
 <script src="./staff-prestige-client.js?v=daily-rankings-v1" defer></script>
 <script src="dolphin-request-translation.js?v=mlkit-v1"></script>
-<script src="./dolphin-lounge-menu-photos.js?v=menu-photos-v1" defer></script>
+<script src="./dolphin-lounge-menu-photos.js?v=menu-photos-v2" defer></script>
 </head>
 <body class="min-h-screen flex flex-col justify-between selection:bg-gold-500 selection:text-black relative z-0">
 
@@ -644,7 +644,8 @@ const LOUNGE_ITEMS = [
   {id:'l-m-23',category_id:'cat-pastry',name:{VI:'Bánh Kem Việt Quất',EN:'Blueberry Cream Cake',ZH:'蓝莓蛋糕',KO:'블루베리 케이크'}}
 ];
 
-const HOT_COLD_REQUIRED = ['l-m-1','l-m-2','l-m-3','l-m-7','l-m-8','l-m-13','l-m-14','l-m-15','l-m-16','l-m-17','l-m-18','l-m-19'];
+const HOT_COLD_REQUIRED = ['l-m-1','l-m-2','l-m-3','l-m-7','l-m-8','l-m-13','l-m-14','l-m-15','l-m-16','l-m-17'];
+const COLD_ONLY_ITEMS = ['l-m-18','l-m-19'];
 const HOT_COLD_TRANS = {HOT:{VI:'Nóng',EN:'Hot',ZH:'热',KO:'따뜻한'},COLD:{VI:'Lạnh',EN:'Cold',ZH:'冷',KO:'차가운'}};
 
 const firebaseConfig = { apiKey:"AIzaSyAtBNp9WBnyIkCiVjXfUpjH2d7-9dbg-JQ", authDomain:"dolphin-f6d67.firebaseapp.com", projectId:"dolphin-f6d67" };
@@ -1330,7 +1331,7 @@ window.handleMenuClick = function(itemId,delta){
     if(delta<0){
       const variants = Object.keys(state.cart).filter(k=>k===itemId || k.startsWith(itemId+'_'));
       if(variants.length) window.updateCart(variants[0],-1);
-    } else window.updateCart(itemId,delta);
+    } else window.updateCart(COLD_ONLY_ITEMS.includes(itemId) ? `${itemId}_COLD` : itemId, delta);
   }
 };
 window.confirmHotColdSelection = function(variant){

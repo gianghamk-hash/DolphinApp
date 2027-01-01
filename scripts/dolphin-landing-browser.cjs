@@ -171,7 +171,7 @@ const firebaseModules={
     const image=new Image();image.src=url;await image.decode();return [new URL(url).pathname.split('/').at(-1),image.naturalWidth];
    }));
   });
-  assert.deepEqual(assets.map(([name])=>name).sort(),['blueberry-cake-v1.webp','coffee-hot-v1.webp','coffee-iced-v1.webp','green-tea-cake-v1.webp','juice-v2.webp','tea-hot-v1.webp']);
+  assert.deepEqual(assets.map(([name])=>name).sort(),['blueberry-cake-v1.webp','coffee-hot-v1.webp','coffee-iced-v1.webp','green-tea-cake-v1.webp','juice-v2.webp','tea-hot-v1.webp','tea-iced-v1.webp']);
   assert(assets.every(([,width])=>width>=480));
   await menu.evaluate(()=>window.changeCategory('cat-pastry'));
   assert.equal(await menu.locator('.lounge-menu-pastry').count(),2);
@@ -182,7 +182,7 @@ const firebaseModules={
   const positionFor=photo=>photo.evaluate(el=>getComputedStyle(el).backgroundPosition);
   let americanoHotPosition;
   let cappuccinoPositions;
-  for(const [group,ids] of [['coffee',[1,2,3,7,8]],['tea',[13,14,15,16,17,18,19]]]){
+  for(const [group,ids] of [['coffee',[1,2,3,7,8]],['tea',[13,14,15,16,17]]]){
    await menu.evaluate((_,group)=>window.changeCategory('cat-'+group),group);
    for(const id of ids){
     await menu.locator('#card-l-m-'+id).evaluate((_,id)=>window.handleMenuClick('l-m-'+id,1),id);

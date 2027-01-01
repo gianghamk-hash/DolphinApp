@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.201",
+      "releaseDate": "2027-01-01T08:48:45.458Z",
+      "summary": "Restaurant: add Admin floor 1 (A1-A15) / floor 2 selector synced to Guest",
+      "details": [
+        "Restaurant: add Admin floor 1 (A1-A15) / floor 2 selector synced to Guest"
+      ]
+    },
+    {
       "version": "1.1.200",
       "releaseDate": "2027-01-01T04:42:18.661Z",
       "summary": "Lounge: Matcha Latte & Matcha Nut Milk cold-only and remove hot photos",
@@ -390,14 +398,6 @@
       "summary": "Enlarge the landing dolphin and add effects for every form (#296)",
       "details": [
         "Enlarge the landing dolphin and add effects for every form (#296)"
-      ]
-    },
-    {
-      "version": "1.1.151",
-      "releaseDate": "2026-11-22T08:00:35.095Z",
-      "summary": "Render the landing dolphin with a rigged 3D model (#295)",
-      "details": [
-        "Render the landing dolphin with a rigged 3D model (#295)"
       ]
     }
   ]

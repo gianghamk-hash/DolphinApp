@@ -1,18 +1,18 @@
 {
-  "version": "1.1.201",
-  "previousVersion": "1.1.200",
-  "commit": "aeaf5a3",
-  "previousCommit": "dfd5791",
-  "buildDate": "2027-01-01T08:48:45.458Z",
-  "summary": "Restaurant: add Admin floor 1 (A1-A15) / floor 2 selector synced to Guest",
+  "version": "1.1.202",
+  "previousVersion": "1.1.201",
+  "commit": "076905b",
+  "previousCommit": "aeaf5a3",
+  "buildDate": "2027-01-01T09:05:10.097Z",
+  "summary": "Restaurant: update menu items and 5-star 5-language translations",
   "changes": {
-    "totalCommits": 423,
+    "totalCommits": 424,
     "filesChanged": 1,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Restaurant: add Admin floor 1 (A1-A15) / floor 2 selector synced to Guest"
+    "Restaurant: update menu items and 5-star 5-language translations"
   ],
   "fileChanges": [
     {

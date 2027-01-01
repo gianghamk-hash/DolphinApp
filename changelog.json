@@ -1,30 +1,30 @@
 {
-  "version": "1.1.199",
-  "previousVersion": "1.1.198",
-  "commit": "48433d9",
-  "previousCommit": "fc601eb",
-  "buildDate": "2026-12-31T11:42:23.351Z",
-  "summary": "feat(show): allow all verified Staff IDs to create and update combo orders on any table",
+  "version": "1.1.200",
+  "previousVersion": "1.1.199",
+  "commit": "dfd5791",
+  "previousCommit": "48433d9",
+  "buildDate": "2027-01-01T04:42:18.661Z",
+  "summary": "Lounge: Matcha Latte & Matcha Nut Milk cold-only and remove hot photos",
   "changes": {
-    "totalCommits": 421,
+    "totalCommits": 422,
     "filesChanged": 3,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "feat(show): allow all verified Staff IDs to create and update combo orders on any table"
+    "Lounge: Matcha Latte & Matcha Nut Milk cold-only and remove hot photos"
   ],
   "fileChanges": [
     {
-      "file": "dolphin-show.html",
+      "file": "dolphin-lounge-menu-photos.js",
       "type": "update"
     },
     {
-      "file": "functions/staff-xp-actions.js",
+      "file": "dolphin-lounge.html",
       "type": "update"
     },
     {
-      "file": "functions/staff-xp-actions.test.cjs",
+      "file": "scripts/dolphin-landing-browser.cjs",
       "type": "update"
     }
   ]

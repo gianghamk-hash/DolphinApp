@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.199",
+      "releaseDate": "2026-12-31T11:42:23.351Z",
+      "summary": "feat(show): allow all verified Staff IDs to create and update combo orders on any table",
+      "details": [
+        "feat(show): allow all verified Staff IDs to create and update combo orders on any table"
+      ]
+    },
+    {
       "version": "1.1.198",
       "releaseDate": "2026-12-31T10:05:16.145Z",
       "summary": "feat(show): add Round 1 (yellow) and Round 2 (light purple) indicators",
@@ -390,14 +398,6 @@
       "summary": "Fix Dolphin landing swim animation",
       "details": [
         "Fix Dolphin landing swim animation"
-      ]
-    },
-    {
-      "version": "1.1.149",
-      "releaseDate": "2026-11-22T05:38:43.433Z",
-      "summary": "Fix landing overlap and publish ten level assets",
-      "details": [
-        "Fix landing overlap and publish ten level assets"
       ]
     }
   ]

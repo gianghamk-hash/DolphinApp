@@ -1,18 +1,18 @@
 {
-  "version": "1.1.202",
-  "previousVersion": "1.1.201",
-  "commit": "076905b",
-  "previousCommit": "aeaf5a3",
-  "buildDate": "2027-01-01T09:05:10.097Z",
-  "summary": "Restaurant: update menu items and 5-star 5-language translations",
+  "version": "1.1.203",
+  "previousVersion": "1.1.202",
+  "commit": "c95c459",
+  "previousCommit": "076905b",
+  "buildDate": "2027-01-01T09:08:59.172Z",
+  "summary": "Restaurant: add Brown Rice, Steamed Root Vegetables, Kimchi, and Potato Pizza",
   "changes": {
-    "totalCommits": 424,
+    "totalCommits": 425,
     "filesChanged": 1,
     "insertions": 0,
     "deletions": 0
   },
   "details": [
-    "Restaurant: update menu items and 5-star 5-language translations"
+    "Restaurant: add Brown Rice, Steamed Root Vegetables, Kimchi, and Potato Pizza"
   ],
   "fileChanges": [
     {

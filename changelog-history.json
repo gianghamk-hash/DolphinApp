@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.202",
+      "releaseDate": "2027-01-01T09:05:10.097Z",
+      "summary": "Restaurant: update menu items and 5-star 5-language translations",
+      "details": [
+        "Restaurant: update menu items and 5-star 5-language translations"
+      ]
+    },
+    {
       "version": "1.1.201",
       "releaseDate": "2027-01-01T08:48:45.458Z",
       "summary": "Restaurant: add Admin floor 1 (A1-A15) / floor 2 selector synced to Guest",
@@ -390,14 +398,6 @@
       "summary": "Add water-ball rallies and curious dolphin gestures on landing (#297)",
       "details": [
         "Add water-ball rallies and curious dolphin gestures on landing (#297)"
-      ]
-    },
-    {
-      "version": "1.1.152",
-      "releaseDate": "2026-11-22T09:13:11.335Z",
-      "summary": "Enlarge the landing dolphin and add effects for every form (#296)",
-      "details": [
-        "Enlarge the landing dolphin and add effects for every form (#296)"
       ]
     }
   ]

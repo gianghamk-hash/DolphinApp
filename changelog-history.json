@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "version": "1.1.200",
+      "releaseDate": "2027-01-01T04:42:18.661Z",
+      "summary": "Lounge: Matcha Latte & Matcha Nut Milk cold-only and remove hot photos",
+      "details": [
+        "Lounge: Matcha Latte & Matcha Nut Milk cold-only and remove hot photos"
+      ]
+    },
+    {
       "version": "1.1.199",
       "releaseDate": "2026-12-31T11:42:23.351Z",
       "summary": "feat(show): allow all verified Staff IDs to create and update combo orders on any table",
@@ -390,14 +398,6 @@
       "summary": "Render the landing dolphin with a rigged 3D model (#295)",
       "details": [
         "Render the landing dolphin with a rigged 3D model (#295)"
-      ]
-    },
-    {
-      "version": "1.1.150",
-      "releaseDate": "2026-11-22T06:04:28.865Z",
-      "summary": "Fix Dolphin landing swim animation",
-      "details": [
-        "Fix Dolphin landing swim animation"
       ]
     }
   ]

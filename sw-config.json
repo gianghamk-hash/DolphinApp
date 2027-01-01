@@ -1,5 +1,5 @@
 {
-  "version": "1.1.200",
+  "version": "1.1.201",
   "releaseDate": "2027-01-01",
-  "notes": "Lounge: Matcha Latte & Matcha Nut Milk cold-only and remove hot photos"
+  "notes": "Restaurant: add Admin floor 1 (A1-A15) / floor 2 selector synced to Guest"
 }

@@ -1,7 +1,7 @@
 {
-  "version": "1.1.200",
-  "buildDate": "2027-01-01T04:42:18.661Z",
-  "commit": "dfd5791",
-  "notes": "Lounge: Matcha Latte & Matcha Nut Milk cold-only and remove hot photos",
+  "version": "1.1.201",
+  "buildDate": "2027-01-01T08:48:45.458Z",
+  "commit": "aeaf5a3",
+  "notes": "Restaurant: add Admin floor 1 (A1-A15) / floor 2 selector synced to Guest",
   "forceUpdate": false
 }
